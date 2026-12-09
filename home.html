@@ -683,7 +683,36 @@ function applyThemeAndLanguage() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(friends));
   }
 
-  function renderFriends() {
+  function savePosts(){ try{ localStorage.setItem(STORAGE_POSTS_KEY, JSON.stringify(posts)); }catch(e){} }
+function loadPosts(){ try{ var s = localStorage.getItem(STORAGE_POSTS_KEY); if(s) posts = JSON.parse(s) || []; }catch(e){ posts = []; } }
+function renderPosts(){
+  var feed = document.getElementById('feedList');
+  if(!feed) return;
+  if(!posts || posts.length===0){
+    feed.innerHTML = '<p style="font-size:12px;opacity:0.8;text-align:center">এখনো কোনো পোস্ট নাই। উপরে লিখে Post দাও।</p>';
+    return;
+  }
+  feed.innerHTML = posts.map(function(p){
+    var t = p && p.text ? String(p.text) : '';
+    t = t.replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    return '<div class="feed-card"><div class="post-head"><div class="small-avatar">'+(currentDisplayName?currentDisplayName.charAt(0):'M')+'</div><div><div class="post-author">'+currentDisplayName+'</div><div class="post-meta">এখনই</div></div></div><div class="post-body">'+t+'</div></div>';
+  }).join('');
+}
+var _postBtn = document.getElementById('createPostBtn');
+if(_postBtn){
+  _postBtn.addEventListener('click', function(){
+    var inp = document.getElementById('postInput');
+    var txt = inp ? inp.value.trim() : '';
+    if(!txt){ alert('দয়া করে পোস্টে কিছু লিখুন।'); return; }
+    posts.unshift({text: txt, time: Date.now()});
+    savePosts();
+    renderPosts();
+    inp.value = '';
+    alert('পোস্ট প্রকাশ হয়েছে!');
+  });
+}
+loadPosts();
+renderPosts();function renderFriends() {
     const friends = getFriends();
     if (friends.length === 0) {
       listEl.innerHTML = '<p style="font-size:13px; opacity:0.75;">এখনো কোনো বন্ধু যোগ করা হয়নি।</p>';
