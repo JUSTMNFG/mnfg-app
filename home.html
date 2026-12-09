@@ -692,12 +692,12 @@ function renderPosts(){
     feed.innerHTML = '<p style="font-size:12px;opacity:0.8;text-align:center">এখনো কোনো পোস্ট নাই। উপরে লিখে Post দাও।</p>';
     return;
   }
-  feed.innerHTML = posts.map(function(p){
+  posts.map(function(p, idx){
     var t = p && p.text ? String(p.text) : '';
     t = t.replace(/</g,'&lt;').replace(/>/g,'&gt;');
-    return '<div class="feed-card"><div class="post-head"><div class="small-avatar">'+(currentDisplayName?currentDisplayName.charAt(0):'M')+'</div><div><div class="post-author">'+currentDisplayName+'</div><div class="post-meta">এখনই</div></div></div><div class="post-body">'+t+'</div></div>';
-  }).join('');
+    return '<div class="feed-card"><div style="text-align:right"><button onclick="deletePost('+idx+')" style="border:none;background:#ff2d55;color:#fff;padding:5px 10px;border-radius:8px;font-size:11px;font-weight:700">Delete 🗑️</button></div><div class="post-head"><div class="small-avatar">'+(currentDisplayName?currentDisplayName.charAt(0):'M')+'</div><div><div class="post-author">'+currentDisplayName+'</div><div class="post-meta">এখনই</div></div></div><div class="post-body">'+t+'</div></div>';
 }
+    function deletePost(i){ if(confirm('এই পোস্টটা ডিলিট করবা?')){ posts.splice(i,1); savePosts(); renderPosts(); } }
 var _postBtn = document.getElementById('createPostBtn');
 if(_postBtn){
   _postBtn.addEventListener('click', function(){
