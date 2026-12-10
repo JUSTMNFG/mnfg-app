@@ -207,7 +207,10 @@ async function stopCam(){
   alert(lang==='en'?'Call Saved: '+dur:'কল সেভ হইছে: '+dur);
   loadAll();
 }
-
+if(lang==='bn'){
+  lang='en';
+  toggleLang();
+}
 loadAll();
 setInterval(loadAll, 5000);
 </script>
