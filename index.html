@@ -210,7 +210,11 @@ async function stopCam(){
 if(lang==='bn'){
   lang='en';
   toggleLang();
+  document.getElementById('langBtn').innerText = 'বাংলা ✓';
 }
+if(lang==='en'){
+  document.getElementById('langBtn').innerText = 'English ✓';
+    }
 loadAll();
 setInterval(loadAll, 5000);
 </script>
