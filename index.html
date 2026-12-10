@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MNFG - Online App</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:sans-serif}
+body{background:#f0f2f5;padding-bottom:80px}
+.top{background:#1877f2;color:#fff;padding:12px;text-align:center;position:sticky;top:0;z-index:10}
+.top b{font-size:20px}.top span{font-size:12px;background:#42b72a;padding:3px 8px;border-radius:10px}
+.tabs{display:flex;gap:8px;padding:10px;position:sticky;top:48px;background:#f0f2f5;z-index:9}
+.tabs button{flex:1;padding:10px;border:none;border-radius:20px;background:#fff;font-weight:bold;cursor:pointer}
+.tabs button.active{background:#1877f2;color:#fff}
+.card{background:#fff;margin:10px;border-radius:12px;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+input,textarea{width:100%;padding:11px;border:1px solid #ddd;border-radius:10px;margin-bottom:8px;font-size:15px}
+.btn{background:#1877f2;color:#fff;border:none;padding:11px;border-radius:10px;width:100%;font-weight:bold;font-size:16px;cursor:pointer}
+.btn.green{background:#42b72a}.btn.red{background:#e74c3c}
+.item{border-bottom:1px solid #eee;padding:10px 0}
+.item:last-child{border:none}
+.item small{color:#888}
+video{width:100%;border-radius:10px;background:#000;max-height:300px}
+.badge{background:#e7f3ff;color:#1877f2;padding:2px 8px;border-radius:10px;font-size:12px}
+.online{color:#42b72a;font-weight:bold}
+</style>
+</head>
+<body>
+
+<div class="top"><b>MNFG Online</b><br><span>● ONLINE - সবাই দেখবে</span></div>
+
+<div class="tabs">
+<button id="t-post" class="active" onclick="show('post')">📝 Post</button>
+<button id="t-chat" onclick="show('chat')">💬 Chat</button>
+<button id="t-video" onclick="show('video')">🎥 Video</button>
+<button id="t-history" onclick="show('history')">📜 History</button>
+</div>
+
+<!-- POST -->
+<div id="page-post">
+  <div class="card">
+    <h3>নতুন পোস্ট (অনলাইন)</h3><br>
+    <textarea id="postText" placeholder="কি ভাবতেছো বস?"></textarea>
+    <button class="btn" onclick="addPost()">Post করো</button>
+  </div>
+  <div class="card"><h3>সবার পোস্ট</h3><div id="postList">লোড হচ্ছে...</div></div>
+</div>
+
+<!-- CHAT -->
+<div id="page-chat" style="display:none">
+  <div class="card">
+    <h3>লাইভ চ্যাট (অনলাইন)</h3><br>
+    <input id="chatName" placeholder="তোমার নাম">
+    <input id="chatText" placeholder="মেসেজ লেখো...">
+    <button class="btn green" onclick="sendChat()">পাঠাও</button>
+  </div>
+  <div class="card"><h3>চ্যাট</h3><div id="chatList">লোড হচ্ছে...</div></div>
+</div>
+
+<!-- VIDEO -->
+<div id="page-video" style="display:none">
+  <div class="card">
+    <h3>ভিডিও কল</h3><br>
+    <video id="myVideo" autoplay muted playsinline></video><br><br>
+    <button class="btn green" onclick="startCam()">📷 ক্যামেরা চালু</button><br><br>
+    <button class="btn red" onclick="stopCam()">📷 বন্ধ + হিস্ট্রিতে সেভ</button>
+  </div>
+  <div class="card">
+    <h3>ভিডিও লিংক পোস্ট করো</h3><br>
+    <input id="vTitle" placeholder="ভিডিওর নাম">
+    <input id="vUrl" placeholder="YouTube লিংক">
+    <button class="btn" onclick="addVideo()">ভিডিও পোস্ট করো</button>
+    <div id="videoList" style="margin-top:10px">লোড হচ্ছে...</div>
+  </div>
+</div>
+
+<!-- HISTORY -->
+<div id="page-history" style="display:none">
+  <div class="card"><h3>📜 কল হিস্ট্রি</h3><div id="callList">লোড হচ্ছে...</div></div>
+  <div class="card"><h3>📜 সব হিস্ট্রি</h3><div id="historyList">লোড হচ্ছে...</div></div>
+  <div class="card"><button class="btn red" onclick="clearHistory()">সব হিস্ট্রি মুছো</button></div>
+</div>
+
+<script>
+const SUPABASE_URL = "https://ujhjloihskutkazhaydc.supabase.co";
+const SUPABASE_KEY = "sb_publishable_EqE3D3fqYSf5C13Ds0wNyQ_ZeDHoJfH";
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+function show(p){
+  ['post','chat','video','history'].forEach(x=>{
+    document.getElementById('page-'+x).style.display = x===p?'block':'none';
+    document.getElementById('t-'+x).classList.toggle('active', x===p);
+  });
+  loadAll();
+}
+
+async function addPost(){
+  let t = document.getElementById('postText').value.trim();
+  if(!t) return alert('লেখো কিছু');
+  await sb.from('posts').insert([{text:t}]);
+  await sb.from('history').insert([{type:'POST', detail:t}]);
+  document.getElementById('postText').value='';
+  loadAll();
+}
+async function loadPosts(){
+  let {data} = await sb.from('posts').select('*').order('created_at',{ascending:false}).limit(50);
+  document.getElementById('postList').innerHTML = (data||[]).map(p=>`<div class="item"><b>${p.text}</b><br><small>${new Date(p.created_at).toLocaleString('bn-BD')} <span class="badge">ONLINE</span></small></div>`).join('') || 'এখনো পোস্ট নাই';
+}
+async function sendChat(){
+  let n = document.getElementById('chatName').value.trim() || 'অতিথি';
+  let t = document.getElementById('chatText').value.trim();
+  if(!t) return;
+  await sb.from('chats').insert([{name:n, text:t}]);
+  document.getElementById('chatText').value='';
+  loadAll();
+}
+async function loadChats(){
+  let {data} = await sb.from('chats').select('*').order('created_at',{ascending:false}).limit(50);
+  document.getElementById('chatList').innerHTML = (data||[]).map(c=>`<div class="item"><b>${c.name}:</b> ${c.text}<br><small>${new Date(c.created_at).toLocaleString('bn-BD')}</small></div>`).join('') || 'চ্যাট খালি';
+}
+async function addVideo(){
+  let title = document.getElementById('vTitle').value.trim();
+  let url = document.getElementById('vUrl').value.trim();
+  if(!title || !url) return alert('নাম + লিংক দাও');
+  await sb.from('videos').insert([{title:title, url:url}]);
+  await sb.from('history').insert([{type:'VIDEO', detail:title}]);
+  document.getElementById('vTitle').value=''; document.getElementById('vUrl').value='';
+  loadAll();
+}
+async function loadVideos(){
+  let {data} = await sb.from('videos').select('*').order('created_at',{ascending:false});
+  document.getElementById('videoList').innerHTML = (data||[]).map(v=>`<div class="item"><b>${v.title}</b><br><a href="${v.url}" target="_blank">${v.url}</a><br><small>${new Date(v.created_at).toLocaleString('bn-BD')}</small></div>`).join('') || 'ভিডিও নাই';
+}
+async function loadHistory(){
+  let {data: calls} = await sb.from('call_history').select('*').order('created_at',{ascending:false});
+  document.getElementById('callList').innerHTML = (calls||[]).map(c=>`<div class="item"><b>${c.name}</b> - ${c.type} - ${c.duration}<br><small>${new Date(c.created_at).toLocaleString('bn-BD')}</small></div>`).join('') || 'কল হিস্ট্রি খালি';
+  let {data: h} = await sb.from('history').select('*').order('created_at',{ascending:false}).limit(50);
+  document.getElementById('historyList').innerHTML = (h||[]).map(x=>`<div class="item"><span class="badge">${x.type}</span> ${x.detail}<br><small>${new Date(x.created_at).toLocaleString('bn-BD')}</small></div>`).join('') || 'হিস্ট্রি খালি';
+}
+async function clearHistory(){
+  if(!confirm('সব মুছবা?')) return;
+  await sb.from('history').delete().neq('id',0);
+  await sb.from('call_history').delete().neq('id',0);
+  loadAll();
+}
+async function loadAll(){ loadPosts(); loadChats(); loadVideos(); loadHistory(); }
+
+// Video Call
+let stream = null, startTime = null;
+async function startCam(){
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({video:true, audio:true});
+    document.getElementById('myVideo').srcObject = stream;
+    startTime = Date.now();
+    alert('ক্যামেরা চালু হইছে');
+  }catch(e){ alert('ক্যামেরা অনুমতি দাও'); }
+}
+async function stopCam(){
+  if(stream){ stream.getTracks().forEach(t=>t.stop()); document.getElementById('myVideo').srcObject=null; }
+  let dur = startTime ? Math.round((Date.now()-startTime)/1000)+' সেকেন্ড' : '0 সেকেন্ড';
+  await sb.from('call_history').insert([{name:'Mamun', type:'Video Call', duration:dur}]);
+  await sb.from('history').insert([{type:'CALL', detail:'Video Call - '+dur}]);
+  alert('কল শেষ, হিস্ট্রিতে সেভ হইছে: '+dur);
+  loadAll();
+}
+
+loadAll();
+setInterval(loadAll, 5000); // ৫ সেকেন্ড পর পর অটো আপডেট
+</script>
+</body>
+</html>
