@@ -25,7 +25,11 @@ video{width:100%;border-radius:10px;background:#000;max-height:300px}
 </style>
 </head>
 <body>
-
+<script>
+if(localStorage.getItem('mnfg_login')!=='yes'){
+  location.href='login.html';
+}
+</script>
 <div class="top" style="position:relative">
 <button class="lang" onclick="toggleLang()" id="langBtn">বাংলা</button>
 <b>MNFG Online</b><br><span id="onlineTxt">● ONLINE - Everyone can see</span>
