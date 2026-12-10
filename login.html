@@ -61,6 +61,18 @@ function login(){
     location.href='index.html';
   } else { alert('আইডি বা পাসওয়ার্ড ভুল'); }
 }
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const supabase = window.supabase.createClient('https://ujhjloihskutkazhaydc.supabase.co','sb_publishable_EqE3D3fqYSf5C13Ds0wNyQ_ZeDHoJfH');
+
+async function loginWithGoogle(){
+  const { error } = await supabase.auth.signInWithOAuth({ provider:'google', options:{ redirectTo: window.location.origin + '/index.html' } });
+  if(error) alert(error.message);
+}
+async function loginWithFacebook(){
+  const { error } = await supabase.auth.signInWithOAuth({ provider:'facebook', options:{ redirectTo: window.location.origin + '/index.html' } });
+  if(error) alert('Facebook চালু করতে Supabase এ Facebook Enable করতে হবে');
+}
 </script>
 </body>
 </html>
