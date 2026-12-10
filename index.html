@@ -102,7 +102,7 @@ const SUPABASE_KEY = "sb_publishable_EqE3D3fqYSf5C13Ds0wNyQ_ZeDHoJfH";
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 // LANGUAGE - Default English, Choice Bangla
-let lang = 'en';
+let lang = localStorage.getItem('mnfg_lang') || 'en';
 const dict = {
   en: {post:"Post",chat:"Chat",video:"Video",contact:"Contact",history:"History",newPost:"New Post (Online)",postPh:"What are you thinking?",postBtn:"Post Now",allPost:"All Posts",liveChat:"Live Chat (Online)",namePh:"Your Name",msgPh:"Write message...",sendBtn:"Send",videoCall:"Video Call",camOn:"📷 Start Camera",camOff:"📷 Stop + Save History",videoPost:"Post Video Link",vTitlePh:"Video Title",vUrlPh:"YouTube Link",videoBtn:"Post Video",saveContact:"Save Name & Address",phonePh:"Phone Number",addrPh:"Full Address",saveBtn:"Save Contact",savedContacts:"Saved Contacts",callHistory:"Call History",allHistory:"All History",clearBtn:"Clear All History"},
   bn: {post:"পোস্ট",chat:"চ্যাট",video:"ভিডিও",contact:"কন্টাক্ট",history:"হিস্ট্রি",newPost:"নতুন পোস্ট (অনলাইন)",postPh:"কি ভাবতেছো?",postBtn:"পোস্ট করো",allPost:"সবার পোস্ট",liveChat:"লাইভ চ্যাট (অনলাইন)",namePh:"তোমার নাম",msgPh:"মেসেজ লেখো...",sendBtn:"পাঠাও",videoCall:"ভিডিও কল",camOn:"📷 ক্যামেরা চালু",camOff:"📷 বন্ধ + হিস্ট্রিতে সেভ",videoPost:"ভিডিও লিংক পোস্ট করো",vTitlePh:"ভিডিওর নাম",vUrlPh:"YouTube লিংক",videoBtn:"ভিডিও পোস্ট করো",saveContact:"নাম ও ঠিকানা সেভ করো",phonePh:"ফোন নাম্বার",addrPh:"সম্পূর্ণ ঠিকানা",saveBtn:"সেভ করো",savedContacts:"সেভ করা কন্টাক্ট",callHistory:"কল হিস্ট্রি",allHistory:"সব হিস্ট্রি",clearBtn:"সব হিস্ট্রি মুছো"}
