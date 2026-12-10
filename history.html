@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>History - MNFG Online</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial}
+body{background:#f0f2f5;padding:10px;padding-bottom:80px}
+.top{background:#1877f2;color:#fff;padding:12px;border-radius:10px;text-align:center}
+.card{background:#fff;padding:10px;border-radius:10px;margin-top:8px;display:flex;justify-content:space-between;align-items:center}
+.smallBtn{font-size:11px;padding:4px 8px;border:none;border-radius:5px;color:#fff;cursor:pointer}
+.del{background:#ff3b30}
+.clear{background:#ff9800;font-size:11px;padding:5px 10px;border:none;border-radius:5px;color:#fff}
+.bottom{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #ddd}
+.bottom a{flex:1;text-align:center;padding:12px;text-decoration:none;color:#000;font-size:13px}
+</style>
+</head>
+<body>
+<div class="top"><b>MNFG Online - History</b>
+<div style="margin-top:6px"><button class="clear" onclick="clearAll()">Clear All</button></div>
+</div>
+
+<div id="list"></div>
+
+<div class="bottom">
+<a href="index.html">🏠 Home</a>
+<a href="post.html">📝 Post</a>
+<a href="chat.html">💬 Chat</a>
+<a href="video.html">📹 Video</a>
+<a href="contact.html">📞 Contact</a>
+<a href="history.html" style="color:#1877f2;font-weight:bold">🕒 History</a>
+</div>
+
+<script>
+let data = JSON.parse(localStorage.getItem('mnfg_history')||'[{"t":"Post - Hello","d":"10 Dec 2026"},{"t":"Video - My Video","d":"10 Dec 2026"},{"t":"Download - bKash","d":"09 Dec 2026"}]');
+function render(){
+  document.getElementById('list').innerHTML = data.map((x,i)=>`
+  <div class="card">
+    <div><b style="font-size:13px">${x.t}</b><br><span style="font-size:11px;color:#666">${x.d}</span></div>
+    <button class="smallBtn del" onclick="delOne(${i})">Delete</button>
+  </div>`).join('') || '<p style="text-align:center;margin-top:20px">No History</p>';
+}
+function delOne(i){ if(confirm('Eita delete korbo?')){ data.splice(i,1); localStorage.setItem('mnfg_history',JSON.stringify(data)); render(); } }
+function clearAll(){ if(confirm('Sob delete korbo?')){ data=[]; localStorage.setItem('mnfg_history',JSON.stringify(data)); render(); } }
+render();
+</script>
+</body>
+</html>
