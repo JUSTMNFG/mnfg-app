@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Login - MNFG Online</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial}
+body{background:#f0f2f5;padding:15px}
+.box{background:#fff;padding:18px;border-radius:12px;max-width:400px;margin:20px auto}
+input{width:100%;padding:11px;margin-top:10px;border:1px solid #ddd;border-radius:8px}
+.btn{width:100%;padding:12px;margin-top:12px;background:#1877f2;color:#fff;border:none;border-radius:8px;font-weight:bold;font-size:15px}
+.btn2{background:#25D366}
+.tab{display:flex;gap:8px}
+.tab button{flex:1;padding:10px;border:none;border-radius:8px;font-weight:bold}
+</style>
+</head>
+<body>
+<div class="box">
+<h2 style="text-align:center">MNFG Online</h2>
+<p style="text-align:center;font-size:13px;color:#666;margin-top:5px">Account ছাড়া Post / Video দেখা যাইবো না</p>
+
+<div class="tab" style="margin-top:15px">
+<button id="t1" onclick="show(1)" style="background:#1877f2;color:#fff">Login</button>
+<button id="t2" onclick="show(2)">নতুন Account</button>
+</div>
+
+<div id="loginBox">
+<input id="l_id" placeholder="আইডি / মোবাইল নাম্বার">
+<input id="l_pass" type="password" placeholder="পাসওয়ার্ড">
+<button class="btn" onclick="login()">Login</button>
+</div>
+
+<div id="regBox" style="display:none">
+<input id="r_name" placeholder="তোমার নাম">
+<input id="r_addr" placeholder="ঠিকানা">
+<input id="r_id" placeholder="আইডি / মোবাইল নাম্বার">
+<input id="r_pass" type="password" placeholder="পাসওয়ার্ড বানাও">
+<button class="btn btn2" onclick="register()">Account বানাও</button>
+</div>
+</div>
+
+<script>
+function show(n){
+  document.getElementById('loginBox').style.display = n==1?'block':'none';
+  document.getElementById('regBox').style.display = n==2?'block':'none';
+}
+function register(){
+  let name=document.getElementById('r_name').value, addr=document.getElementById('r_addr').value, id=document.getElementById('r_id').value, pass=document.getElementById('r_pass').value;
+  if(!name||!addr||!id||!pass){alert('সব ঘর পূরণ করো');return;}
+  localStorage.setItem('mnfg_user', JSON.stringify({name,addr,id,pass}));
+  localStorage.setItem('mnfg_login','yes');
+  alert('Account হইছে বস! এখন ভিতরে যাইতেছো');
+  location.href='index.html';
+}
+function login(){
+  let id=document.getElementById('l_id').value, pass=document.getElementById('l_pass').value;
+  let u=JSON.parse(localStorage.getItem('mnfg_user')||'null');
+  if(u && u.id==id && u.pass==pass){
+    localStorage.setItem('mnfg_login','yes');
+    location.href='index.html';
+  } else { alert('আইডি বা পাসওয়ার্ড ভুল'); }
+}
+</script>
+</body>
+</html>
