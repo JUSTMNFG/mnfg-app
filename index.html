@@ -43,11 +43,11 @@ if(localStorage.getItem('mnfg_login')!=='yes'){
 <button id="t-post" class="active" onclick="location.href='post.html'">📝 Post</button>
 <button id="t-chat" onclick="location.href='chat.html'">💬 Chat</button>
 <button id="t-video" onclick="location.href='video.html'">🎥 Video</button>
-<button id="t-contact" onclick="location.href='contact.html'">📞 Contact</button>
+onclick="show('contact')"
 <button id="t-history" onclick="location.href='history.html'">📜 History</button>
 </div>
 <!-- CONTACT - NAME ADDRESS -->
-<div id="page-contact" style="display:none">
+  <div id="page-contact" style="display:block">
   <div class="card">
     <h3 data-i18n="saveContact">Save Name & Address</h3><br>
     <input id="cName" data-i18n-ph="namePh" placeholder="Full Name">
