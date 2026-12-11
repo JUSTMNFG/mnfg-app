@@ -39,7 +39,6 @@ if(localStorage.getItem('mnfg_login')!=='yes'){
 <button class="lang" onclick="toggleLang()" id="langBtn">বাংলা</button>
 <b>MNFG Online</b><br><span id="onlineTxt">● ONLINE - Everyone can see</span>
 </div>
-
 <div class="tabs">
 <button id="t-post" class="active" onclick="location.href='post.html'">📝 Post</button>
 <button id="t-chat" onclick="location.href='chat.html'">💬 Chat</button>
@@ -47,45 +46,6 @@ if(localStorage.getItem('mnfg_login')!=='yes'){
 <button id="t-contact" onclick="location.href='contact.html'">📞 Contact</button>
 <button id="t-history" onclick="location.href='history.html'">📜 History</button>
 </div>
-
-<!-- POST -->
-<div id="page-post">
-  <div class="card">
-    <h3 data-i18n="newPost">New Post (Online)</h3><br>
-    <textarea id="postText" data-i18n-ph="postPh" placeholder="What are you thinking?"></textarea>
-    <button class="btn" onclick="addPost()" data-i18n="postBtn">Post Now</button>
-  </div>
-  <div class="card"><h3 data-i18n="allPost">All Posts</h3><div id="postList">Loading...</div></div>
-</div>
-
-<!-- CHAT -->
-<div id="page-chat" style="display:none">
-  <div class="card">
-    <h3 data-i18n="liveChat">Live Chat (Online)</h3><br>
-    <input id="chatName" data-i18n-ph="namePh" placeholder="Your Name">
-    <input id="chatText" data-i18n-ph="msgPh" placeholder="Write message...">
-    <button class="btn green" onclick="sendChat()" data-i18n="sendBtn">Send</button>
-  </div>
-  <div class="card"><h3 data-i18n="chat">Chat</h3><div id="chatList">Loading...</div></div>
-</div>
-
-<!-- VIDEO -->
-<div id="page-video" style="display:none">
-  <div class="card">
-    <h3 data-i18n="videoCall">Video Call</h3><br>
-    <video id="myVideo" autoplay muted playsinline></video><br><br>
-    <button class="btn green" onclick="startCam()" data-i18n="camOn">📷 Start Camera</button><br><br>
-    <button class="btn red" onclick="stopCam()" data-i18n="camOff">📷 Stop + Save History</button>
-  </div>
-  <div class="card">
-    <h3 data-i18n="videoPost">Post Video Link</h3><br>
-    <input id="vTitle" data-i18n-ph="vTitlePh" placeholder="Video Title">
-    <input id="vUrl" data-i18n-ph="vUrlPh" placeholder="YouTube Link">
-    <button class="btn" onclick="addVideo()" data-i18n="videoBtn">Post Video</button>
-    <div id="videoList" style="margin-top:10px">Loading...</div>
-  </div>
-</div>
-
 <!-- CONTACT - NAME ADDRESS -->
 <div id="page-contact" style="display:none">
   <div class="card">
@@ -97,14 +57,6 @@ if(localStorage.getItem('mnfg_login')!=='yes'){
   </div>
   <div class="card"><h3 data-i18n="savedContacts">Saved Contacts</h3><div id="contactList">Loading...</div></div>
 </div>
-
-<!-- HISTORY -->
-<div id="page-history" style="display:none">
-  <div class="card"><h3>📜 <span data-i18n="callHistory">Call History</span></h3><div id="callList">Loading...</div></div>
-  <div class="card"><h3>📜 <span data-i18n="allHistory">All History</span></h3><div id="historyList">Loading...</div></div>
-  <div class="card"><button class="btn red" onclick="clearHistory()" data-i18n="clearBtn">Clear All History</button></div>
-</div>
-
 <script>
 const SUPABASE_URL = "https://ujhjloihskutkazhaydc.supabase.co";
 const SUPABASE_KEY = "sb_publishable_EqE3D3fqYSf5C13Ds0wNyQ_ZeDHoJfH";
