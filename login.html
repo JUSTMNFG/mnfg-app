@@ -53,21 +53,44 @@ function register(){
   let pass=document.getElementById('r_pass').value;
   if(!name||!addr||!id||!pass){alert('সব ঘর পূরণ করো');return;}
   localStorage.setItem('mnfg_user', JSON.stringify({name:name,addr:addr,id:id,pass:pass}));
+  if(!/^[0-9]{6}$/.test(pass)){ alert('পাসওয়ার্ড অবশ্যই ৬ সংখ্যার হইতে হইবো, যেমন 123456'); return; }
   localStorage.setItem('mnfg_login','yes');
   alert('Account হইছে বস! এখন ভিতরে যাইতেছো');
   location.href='index.html';
 }
-function login(){
-  let id=document.getElementById('l_id').value;
-  let pass=document.getElementById('l_pass').value;
-  let u=JSON.parse(localStorage.getItem('mnfg_user'));
-  if(u && u.id==id && u.pass==pass){
+ function login(){
+  var id = document.getElementById('l_id').value.trim();
+  var p = document.getElementById('l_pass').value.trim();
+  if(!id || !p){ alert('আইডি আর পাসওয়ার্ড দাও'); return; }
+
+  // লক চেক
+  var lockUntil = localStorage.getItem('mnfg_lock_until');
+  if(lockUntil && Date.now() < Number(lockUntil)){
+    var left = Math.ceil((Number(lockUntil)-Date.now())/60000);
+    alert('৩ বার ভুল দিছো! '+left+' মিনিট পর আবার চেষ্টা করো।');
+    return;
+  }
+
+  var u = JSON.parse(localStorage.getItem('mnfg_user') || 'null');
+  if(u && u.id==id && u.pass==p){
+    localStorage.setItem('mnfg_fail','0');
     localStorage.setItem('mnfg_login','yes');
+    localStorage.setItem('mnfg_name', u.name);
+    localStorage.setItem('mnfg_id', u.id);
+    localStorage.setItem('mnfg_addr', u.addr);
     location.href='index.html';
   } else {
-    alert('আইডি / পাসওয়ার্ড মিলে নাই। আগে নতুন Account খুলো');
+    var fail = Number(localStorage.getItem('mnfg_fail')||'0') + 1;
+    localStorage.setItem('mnfg_fail', fail);
+    if(fail >= 3){
+      localStorage.setItem('mnfg_lock_until', Date.now() + 5*60*1000);
+      localStorage.setItem('mnfg_fail','0');
+      alert('৩ বার ভুল পাসওয়ার্ড! ৫ মিনিটের জন্য লক হইয়া গেছে।');
+    } else {
+      alert('আইডি / পাসওয়ার্ড মিলে নাই! বাকি আছে '+(3-fail)+' বার');
+    }
   }
-}
+ } 
 function loginWithGoogle(){ alert('Google Login এখনো চালু হয় নাই, নতুন Account দিয়া ঢুকো'); }
 function loginWithFacebook(){ alert('Facebook Login এখনো চালু হয় নাই, নতুন Account দিয়া ঢুকো'); }
 </script>
