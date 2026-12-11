@@ -229,5 +229,15 @@ setInterval(loadAll, 5000);
 </script>
   <div style="background:white; height:250px; border-radius:12px;">
   </div>
+<div style="position:fixed;bottom:0;left:0;right:0;background:white;padding:10px;border-top:1px solid #ddd;text-align:center;z-index:999">
+  <button onclick="lockApp()" style="background:#ff3b30;color:white;border:none;padding:10px 30px;border-radius:20px;font-size:16px;width:90%">🔒 Lock / Log Out</button>
+</div>
+
+<script>
+function lockApp(){
+  localStorage.setItem('mnfg_login','no');
+  location.href='login.html';
+}
+</script>
 </body>
 </html>
