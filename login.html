@@ -11,6 +11,7 @@ body{background:#ffd6e7;padding:15px}
 input{width:100%;padding:11px;margin-top:10px;border:1px solid #ddd;border-radius:8px}
 .btn{width:100%;padding:12px;margin-top:12px;background:#1877f2;color:#fff;border:none;border-radius:8px;font-weight:bold;font-size:15px}
 .btn2{background:#25D366}
+.btn-logout{background:#dc3545}
 .tab{display:flex;gap:8px}
 .tab button{flex:1;padding:10px;border:none;border-radius:8px;font-weight:bold}
 </style>
@@ -19,10 +20,11 @@ input{width:100%;padding:11px;margin-top:10px;border:1px solid #ddd;border-radiu
 <div class="box">
 <h2 style="text-align:center;color:#A67C00;font-family:Arial,sans-serif;font-size:50px;font-weight:bold">MNFG Online</h2>
 <div style="height:5px;background:linear-gradient(90deg,#00E676,#00B0FF);border-radius:10px;margin-top:20px"></div>
-  <input id="l_id" placeholder="আইডি / মোবাইল নাম্বার">
+  <input id="l_id" placeholder="Gmail ঠিকানা">
   <input id="l_pass" type="password" placeholder="পাসওয়ার্ড" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:10px;margin-top:10px;font-size:16px">
-<button id="t1" onclick="show(1)" style="width:100%;padding:12px;background:#007bff;color:white;border:none;border-radius:10px;font-size:16px;font-weight:bold;margin-top:10px">Login</button>
-<div style="text-align:right;margin-top:8px"><a href="#" onclick="alert('আইডি / মোবাইল নাম্বার দিলে নতুন পাসওয়ার্ড পাঠানো হবে');return false" style="color:#007bff;font-size:14px;text-decoration:none">Forget Password?</a></div>
+<button id="t1" onclick="login()" style="width:100%;padding:12px;background:#007bff;color:white;border:none;border-radius:10px;font-size:16px;font-weight:bold;margin-top:10px">Login</button>
+<button id="logoutBtn" onclick="logout()" class="btn btn-logout" type="button">লক আউট</button>
+<div style="text-align:right;margin-top:8px"><a href="#" onclick="alert('Gmail ঠিকানা দিলে নতুন পাসওয়ার্ড রিসেট কোড পাঠানো হবে');return false" style="color:#007bff;font-size:14px;text-decoration:none">Forget Password?</a></div>
 <div style="height:5px;background:linear-gradient(90deg,#FF4081,#FFEA00);border-radius:10px;margin-top:80px"></div>
  <button id="t2" onclick="show(2)" style="width:100%;padding:12px;background:white;color:#333;border:1px solid #ddd;border-radius:10px;font-size:16px;font-weight:bold;margin-top:10px">নতুন Account</button>
 <button onclick="loginWithGoogle()" style="width:100%;padding:12px;margin-top:10px;background:#fff;border:1px solid #ddd;border-radius:8px;font-weight:bold;display:flex;align-items:center;justify-content:center;gap:8px">
@@ -31,21 +33,47 @@ input{width:100%;padding:11px;margin-top:10px;border:1px solid #ddd;border-radiu
 <button onclick="loginWithFacebook()" style="width:100%;padding:12px;margin-top:10px;background:#fff;border:1px solid #ddd;border-radius:8px;font-weight:bold;display:flex;align-items:center;justify-content:center;gap:8px">
 <img src="https://www.facebook.com/favicon.ico" style="width:18px;height:18px"> Continue with Facebook
 </button>
-</div>
-<div id="regBox" style="display:none">
+<div id="regBox" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid #eee">
 <input id="r_name" placeholder="your name">
 <input id="r_addr" placeholder="address">
-<input id="r_id" placeholder="email address">
-<input id="r_pass" type="password" placeholder="পাসওয়ার্ড বানাও">
+<input id="r_id" placeholder="email address (@gmail.com)">
+<input id="r_pass" type="password" placeholder="পাসওয়ার্ড বানাও (৬ সংখ্যা)">
 <button class="btn" type="button" onclick="sendGmailOtp()">জিমেইল ভেরিফিকেশন কোড পাঠাও</button>
 <div id="otpBox" style="display:none;margin-top:10px">
 <input id="r_otp" placeholder="৬ সংখ্যার ভেরিফিকেশন কোড দাও">
 <button class="btn btn2" type="button" onclick="register()">Account বানাও</button>
 </div>
 </div>
+</div>
 <script>
+// নোট: মোবাইল নাম্বার লগইন/আইডি অপশন বাতিল করা হয়েছে (শুধু Gmail ব্যবহৃত হবে)।
 var generatedOtp = null;
 var verifiedGmail = '';
+var otpExpiry = 0;
+var otpAttempts = 0;
+
+function getUsers(){
+  var list = JSON.parse(localStorage.getItem('mnfg_users') || '[]');
+  var legacy = JSON.parse(localStorage.getItem('mnfg_user') || 'null');
+  if(legacy && legacy.id && !list.some(function(item){ return item.id === legacy.id; })){
+    list.push(legacy);
+  }
+  return list;
+}
+
+function saveUsers(list){
+  localStorage.setItem('mnfg_users', JSON.stringify(list));
+}
+
+window.addEventListener('DOMContentLoaded', function(){
+  var savedId = (localStorage.getItem('mnfg_saved_id') || localStorage.getItem('mnfg_id') || '').trim().toLowerCase();
+  if(savedId){
+    document.getElementById('l_id').value = savedId;
+  }
+  if(localStorage.getItem('mnfg_login') === 'yes' && savedId){
+    location.href = 'index.html';
+  }
+});
 
 function show(n){
   document.getElementById('regBox').style.display = n==2 ? 'block' : 'none';
@@ -61,33 +89,68 @@ function sendGmailOtp(){
   }
   generatedOtp = String(Math.floor(100000 + Math.random() * 900000));
   verifiedGmail = email;
+  otpExpiry = Date.now() + 5 * 60 * 1000; // ৫ মিনিট মেয়াদ
+  otpAttempts = 0;
   document.getElementById('otpBox').style.display = 'block';
-  // আসল ইমেইল পাঠাতে চাইলে এখানে EmailJS বা আপনার ব্যাকএন্ড API কল যুক্ত করুন
-  alert('ভেরিফিকেশন কোড পাঠানো হয়েছে: ' + generatedOtp);
+  alert('ভেরিফিকেশন কোড পাঠানো হয়েছে (৫ মিনিট বৈধ): ' + generatedOtp);
 }
 
 function register(){
-  let name=document.getElementById('r_name').value;
-  let addr=document.getElementById('r_addr').value;
+  let name=document.getElementById('r_name').value.trim();
+  let addr=document.getElementById('r_addr').value.trim();
   let id=document.getElementById('r_id').value.trim().toLowerCase();
-  let pass=document.getElementById('r_pass').value;
+  let pass=document.getElementById('r_pass').value.trim();
   let otp=document.getElementById('r_otp').value.trim();
   if(!name||!addr||!id||!pass){alert('সব ঘর পূরণ করো');return;}
   if(!id.endsWith('@gmail.com')){alert('শুধু বৈধ Gmail ঠিকানা দাও');return;}
   if(!/^[0-9]{6}$/.test(pass)){ alert('পাসওয়ার্ড অবশ্যই ৬ সংখ্যার হইতে হইবো, যেমন 123456'); return; }
-  if(!generatedOtp || id !== verifiedGmail || otp !== generatedOtp){
-    alert('সঠিক জিমেইল ভেরিফিকেশন কোড দাও');
+  if(!generatedOtp || id !== verifiedGmail){
+    alert('আগে এই Gmail-এ ভেরিফিকেশন কোড পাঠাও');
     return;
   }
-  localStorage.setItem('mnfg_user', JSON.stringify({name:name,addr:addr,id:id,pass:pass,gmailVerified:true}));
-  localStorage.setItem('mnfg_login','yes');
-  alert('Account হইছে বস! এখন ভিতরে যাইতেছো');
-  location.href='index.html';
+  if(Date.now() > otpExpiry){
+    alert('ভেরিফিকেশন কোডের মেয়াদ শেষ হয়ে গেছে, নতুন কোড পাঠাও');
+    return;
+  }
+  if(otp !== generatedOtp){
+    otpAttempts += 1;
+    if(otpAttempts >= 3){
+      generatedOtp = null;
+      document.getElementById('otpBox').style.display = 'none';
+      alert('৩ বার ভুল কোড দিয়েছেন, আবার নতুন কোড পাঠাও');
+    } else {
+      alert('ভেরিফিকেশন কোড ঠিক হয়নি! বাকি আছে ' + (3 - otpAttempts) + ' বার');
+    }
+    return;
+  }
+
+  var users = getUsers();
+  var newUser = {name:name, addr:addr, id:id, pass:pass, gmailVerified:true};
+  var existingIndex = users.findIndex(function(item){ return item.id === id; });
+  if(existingIndex >= 0){
+    users[existingIndex] = newUser;
+  } else {
+    users.push(newUser);
+  }
+  saveUsers(users);
+  localStorage.setItem('mnfg_user', JSON.stringify(newUser));
+  localStorage.setItem('mnfg_saved_id', id);
+  document.getElementById('l_id').value = id;
+  document.getElementById('l_pass').value = '';
+  document.getElementById('r_otp').value = '';
+  document.getElementById('otpBox').style.display = 'none';
+  generatedOtp = null;
+  verifiedGmail = '';
+  otpAttempts = 0;
+  show(1);
+  alert('Account হইছে বস! এখন Gmail আর পাসওয়ার্ড দিয়ে Login করো');
 }
 
-  var id = document.getElementById('l_id').value.trim();
+function login(){
+  var id = document.getElementById('l_id').value.trim().toLowerCase();
   var p = document.getElementById('l_pass').value.trim();
-  if(!id || !p){ alert('আইডি আর পাসওয়ার্ড দাও'); return; }
+  if(!id || !p){ alert('Gmail আর পাসওয়ার্ড দাও'); return; }
+  if(!id.endsWith('@gmail.com')){ alert('শুধু বৈধ Gmail ঠিকানা দাও'); return; }
 
   // লক চেক
   var lockUntil = localStorage.getItem('mnfg_lock_until');
@@ -97,11 +160,12 @@ function register(){
     return;
   }
 
-  var u = JSON.parse(localStorage.getItem('mnfg_user'));
-if(u && u.id==id && u.pass==p){
-  if(u && u.id==id && u.pass==p){
+  var users = getUsers();
+  var u = users.find(function(item){ return item.id === id && item.pass === p; });
+  if(u){
     localStorage.setItem('mnfg_fail','0');
     localStorage.setItem('mnfg_login','yes');
+    localStorage.setItem('mnfg_saved_id', u.id);
     localStorage.setItem('mnfg_name', u.name);
     localStorage.setItem('mnfg_id', u.id);
     localStorage.setItem('mnfg_addr', u.addr);
@@ -114,10 +178,21 @@ if(u && u.id==id && u.pass==p){
       localStorage.setItem('mnfg_fail','0');
       alert('৩ বার ভুল পাসওয়ার্ড! ৫ মিনিটের জন্য লক হইয়া গেছে।');
     } else {
-      alert('আইডি / পাসওয়ার্ড মিলে নাই! বাকি আছে '+(3-fail)+' বার');
+      alert('Gmail / পাসওয়ার্ড মিলে নাই! বাকি আছে '+(3-fail)+' বার');
     }
   }
- } 
+}
+
+function logout(){
+  localStorage.setItem('mnfg_login', 'no');
+  localStorage.removeItem('mnfg_id');
+  var savedId = (localStorage.getItem('mnfg_saved_id') || '').trim().toLowerCase();
+  show(1);
+  document.getElementById('l_id').value = savedId;
+  document.getElementById('l_pass').value = '';
+  alert('লক আউট হইছে! আবার ঢুকতে পাসওয়ার্ড দাও');
+}
+
 function loginWithGoogle(){ alert('Google Login এখনো চালু হয় নাই, নতুন Account দিয়া ঢুকো'); }
 function loginWithFacebook(){ alert('Facebook Login এখনো চালু হয় নাই, নতুন Account দিয়া ঢুকো'); }
 </script>
