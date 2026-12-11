@@ -4,13 +4,24 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Home-MNFG</title>
+<script>
+(function checkSession(){
+  const isLoggedIn = localStorage.getItem('mnfg_login') === 'yes';
+  const activeId = (localStorage.getItem('mnfg_id') || '').trim().toLowerCase();
+  if(!isLoggedIn || !activeId){
+    location.replace('login.html');
+  }
+})();
+</script>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:'Poppins',sans-serif}
 body{background:#1a002e;display:flex;justify-content:center;min-height:100vh}
 .phone{width:100%;max-width:420px;min-height:100vh;background:linear-gradient(180deg,#4b0082 0%,#7b1fa2 38%,#d946a8 76%,#ff6eb4 100%);padding:18px 16px 32px;color:#fff}
-.topbar{background:rgba(255,255,255,0.18);border-radius:20px;padding:12px 14px;display:flex;justify-content:space-between;margin-bottom:14px}
+.topbar{background:rgba(255,255,255,0.18);border-radius:20px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
 .brand-title{font-size:20px;font-weight:800}
+.top-actions{display:flex;gap:8px;align-items:center}
+.lock-btn{border:none;border-radius:10px;padding:5px 10px;background:#ff2d55;color:#fff;font-size:12px;font-weight:700;cursor:pointer}
 .nav-tabs{display:flex;gap:6px;background:rgba(255,255,255,0.16);padding:6px;border-radius:16px;margin-bottom:14px}
 .tab-btn{flex:1;padding:8px 6px;border:none;border-radius:12px;background:transparent;color:#fff;font-size:12px;font-weight:700;cursor:pointer}
 .tab-btn.active{background:#fff;color:#4b0082}
@@ -24,21 +35,27 @@ body{background:#1a002e;display:flex;justify-content:center;min-height:100vh}
 .post-body{font-size:14px;line-height:1.5;white-space:pre-line;word-break:break-word}
 .section-view{display:none}
 .section-view.active{display:block}
-.list-item{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #eee}
+.list-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #eee;word-break:break-word}
 .mini-btn{border:none;border-radius:10px;padding:7px 12px;background:#7b1fa2;color:#fff;font-weight:700;cursor:pointer}
 .input{width:100%;padding:10px;border-radius:10px;border:1px solid #ddd;margin-bottom:8px;outline:none}
-.msg-bubble{padding:9px 12px;border-radius:14px;font-size:13px;max-width:85%;background:#efe3fa;margin-bottom:8px}
+.msg-bubble{padding:9px 12px;border-radius:14px;font-size:13px;max-width:85%;background:#efe3fa;margin-bottom:8px;word-break:break-word}
 </style>
 </head>
 <body>
 <div class="phone">
-<div class="topbar"><div class="brand-title">MNFG</div><div>🔒 ⚙️</div></div>
+<div class="topbar">
+  <div class="brand-title">MNFG</div>
+  <div class="top-actions">
+    <button type="button" class="lock-btn" onclick="lockApp()">🔒 Lock</button>
+    <span>⚙️</span>
+  </div>
+</div>
 <div class="nav-tabs">
-<button class="tab-btn active" onclick="showTab('home',this)">Home</button>
-<button class="tab-btn" onclick="showTab('friends',this)">Friends</button>
-<button class="tab-btn" onclick="showTab('chat',this)">Chat</button>
-<button class="tab-btn" onclick="showTab('video',this)">Video</button>
-<button class="tab-btn" onclick="showTab('profile',this)">Profile</button>
+<button type="button" class="tab-btn active" onclick="showTab('home',this)">Home</button>
+<button type="button" class="tab-btn" onclick="showTab('friends',this)">Friends</button>
+<button type="button" class="tab-btn" onclick="showTab('chat',this)">Chat</button>
+<button type="button" class="tab-btn" onclick="showTab('video',this)">Video</button>
+<button type="button" class="tab-btn" onclick="showTab('profile',this)">Profile</button>
 </div>
 
 <div class="section-view active" id="view-home">
@@ -46,35 +63,35 @@ body{background:#1a002e;display:flex;justify-content:center;min-height:100vh}
 <div style="font-weight:800;font-size:18px">Welcome MNFG</div>
 <div style="font-size:12px;opacity:0.7">নতুন বন্ধুদের সাথে যুক্ত হোন</div>
 <textarea class="post-textarea" id="postInput" placeholder="আজ কী ভাবছেন?"></textarea>
-<div style="text-align:right;margin-top:10px"><button class="post-btn" onclick="publishPost()">+ Post</button></div>
+<div style="text-align:right;margin-top:10px"><button type="button" class="post-btn" onclick="publishPost()">+ Post</button></div>
 </div>
 <div id="feedList"></div>
 </div>
 
 <div class="section-view" id="view-friends">
 <div class="glass-card"><h3>বন্ধু তালিকা</h3><div id="friendsContainer"></div>
-<div style="display:flex;gap:8px;margin-top:10px"><input class="input" id="friendNameInput" placeholder="বন্ধুর নাম লিখুন" style="margin:0"><button class="mini-btn" onclick="addFriend()">Add</button></div></div>
+<div style="display:flex;gap:8px;margin-top:10px"><input class="input" id="friendNameInput" placeholder="বন্ধুর নাম লিখুন" style="margin:0"><button type="button" class="mini-btn" onclick="addFriend()">Add</button></div></div>
 </div>
 
 <div class="section-view" id="view-chat">
 <div class="glass-card"><h3>💬 লাইভ চ্যাট</h3><div id="chatMessages"></div>
-<div style="display:flex;gap:6px"><input class="input" id="chatInput" placeholder="মেসেজ লিখুন..." style="margin:0"><button class="mini-btn" onclick="sendChat()">Send</button></div></div>
+<div style="display:flex;gap:6px"><input class="input" id="chatInput" placeholder="মেসেজ লিখুন..." style="margin:0"><button type="button" class="mini-btn" onclick="sendChat()">Send</button></div></div>
 </div>
 
 <div class="section-view" id="view-video">
 <div class="glass-card"><h3>ভিডিও ফিড</h3><div id="videoList"></div>
 <input class="input" id="videoTitleInput" placeholder="ভিডিওর শিরোনাম">
 <input class="input" id="videoUrlInput" placeholder="ভিডিও লিংক https://...">
-<button class="mini-btn" onclick="addVideo()">Add Video</button></div>
+<button type="button" class="mini-btn" onclick="addVideo()">Add Video</button></div>
 </div>
 
 <div class="section-view" id="view-profile">
 <div class="glass-card"><h3>Profile</h3>
 <input class="input" id="profileNameInput" placeholder="আপনার নাম...">
 <textarea class="input" id="profileBioInput" placeholder="বায়ো লিখুন..."></textarea>
-<button class="mini-btn" onclick="saveProfile()">Save Profile</button>
+<button type="button" class="mini-btn" onclick="saveProfile()">Save Profile</button>
 <div id="displayProfileName" style="font-weight:700;margin-top:10px">MNFG User</div>
-<div id="displayProfileBio" style="font-size:13px;opacity:0.8">এখনো কোনো বায়ো নেই</div></div>
+<div id="displayProfileBio" style="font-size:13px;opacity:0.8;white-space:pre-line">এখনো কোনো বায়ো নেই</div></div>
 </div>
 
 <div style="text-align:center;font-size:12px;margin-top:18px">MNFG • Version 0.0 Trial</div>
@@ -85,80 +102,177 @@ let posts = JSON.parse(localStorage.getItem('MNFG_posts') || '[]');
 let friendsList = JSON.parse(localStorage.getItem('MNFG_friends') || '["Mamun","Bristy"]');
 let chatMessages = JSON.parse(localStorage.getItem('MNFG_chat') || '[]');
 let videos = JSON.parse(localStorage.getItem('MNFG_videos') || '[]');
+let profileData = JSON.parse(localStorage.getItem('MNFG_profile') || '{"name":"","bio":""}');
+
+function escapeHtml(str){
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function isSafeHttpUrl(url){
+  try {
+    const parsed = new URL(String(url || '').trim());
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch (e) {
+    return false;
+  }
+}
 
 function showTab(name, btn){
   document.querySelectorAll('.section-view').forEach(function(el){ el.classList.remove('active'); });
-  document.getElementById('view-'+name).classList.add('active');
+  const target = document.getElementById('view-' + name);
+  if(target) target.classList.add('active');
   document.querySelectorAll('.tab-btn').forEach(function(b){ b.classList.remove('active'); });
   if(btn) btn.classList.add('active');
 }
-function saveAll(){
-  localStorage.setItem('MNFG_posts', JSON.stringify(posts));
-  localStorage.setItem('MNFG_friends', JSON.stringify(friendsList));
-  localStorage.setItem('MNFG_chat', JSON.stringify(chatMessages));
-  localStorage.setItem('MNFG_videos', JSON.stringify(videos));
-}
+
+function savePosts(){ localStorage.setItem('MNFG_posts', JSON.stringify(posts)); }
+function saveFriends(){ localStorage.setItem('MNFG_friends', JSON.stringify(friendsList)); }
+function saveChat(){ localStorage.setItem('MNFG_chat', JSON.stringify(chatMessages)); }
+function saveVideos(){ localStorage.setItem('MNFG_videos', JSON.stringify(videos)); }
+
 function publishPost(){
-  var input = document.getElementById('postInput');
-  var text = input.value.trim();
+  const input = document.getElementById('postInput');
+  const text = input.value.trim();
   if(!text){ alert('দয়া করে কিছু লিখুন'); return; }
   posts.unshift({text:text, time:Date.now()});
   input.value = '';
-  saveAll(); renderPosts();
+  savePosts();
+  renderPosts();
 }
+
 function renderPosts(){
-  var feed = document.getElementById('feedList');
-  if(posts.length === 0){ feed.innerHTML = '<div class="glass-card" style="text-align:center;font-size:13px">এখনো কোনো পোস্ট নেই</div>'; return; }
-  var html = '';
-  for(var i=0;i<posts.length;i++){
-    html += '<div class="feed-card"><div style="text-align:right"><button onclick="deletePost('+i+')" style="border:none;background:#ff2d55;color:#fff;padding:5px 10px;border-radius:8px;font-size:11px;font-weight:700">Delete</button></div><div class="post-head"><div class="small-avatar">M</div><div><div class="post-author">MNFG</div><div style="font-size:11px;color:#666">Now</div></div></div><div class="post-body">'+posts[i].text+'</div></div>';
+  const feed = document.getElementById('feedList');
+  if(!posts.length){
+    feed.innerHTML = '<div class="glass-card" style="text-align:center;font-size:13px">এখনো কোনো পোস্ট নেই</div>';
+    return;
+  }
+  const authorName = profileData.name || localStorage.getItem('mnfg_name') || 'MNFG';
+  const avatarChar = escapeHtml(authorName.charAt(0).toUpperCase() || 'M');
+  let html = '';
+  for(let i = 0; i < posts.length; i++){
+    html += '<div class="feed-card"><div style="text-align:right"><button type="button" onclick="deletePost('+i+')" style="border:none;background:#ff2d55;color:#fff;padding:5px 10px;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer">Delete</button></div><div class="post-head"><div class="small-avatar">'+avatarChar+'</div><div><div class="post-author">'+escapeHtml(authorName)+'</div><div style="font-size:11px;color:#666">Now</div></div></div><div class="post-body">'+escapeHtml(posts[i].text)+'</div></div>';
   }
   feed.innerHTML = html;
 }
+
 function deletePost(idx){
   if(!confirm('এই পোস্টটা ডিলিট করবো?')) return;
-  posts.splice(idx,1); saveAll(); renderPosts();
+  posts.splice(idx, 1);
+  savePosts();
+  renderPosts();
 }
+
 function renderFriends(){
-  var c = document.getElementById('friendsContainer');
-  if(friendsList.length===0){ c.innerHTML='কোনো বন্ধু নেই'; return; }
-  var h='';
-  for(var i=0;i<friendsList.length;i++){ h += '<div class="list-item"><span>'+friendsList[i]+'</span><button class="mini-btn" onclick="removeFriend('+i+')">Remove</button></div>'; }
-  c.innerHTML=h;
+  const c = document.getElementById('friendsContainer');
+  if(!friendsList.length){ c.innerHTML = 'কোনো বন্ধু নেই'; return; }
+  let h = '';
+  for(let i = 0; i < friendsList.length; i++){
+    h += '<div class="list-item"><span>'+escapeHtml(friendsList[i])+'</span><button type="button" class="mini-btn" onclick="removeFriend('+i+')">Remove</button></div>';
+  }
+  c.innerHTML = h;
 }
+
 function addFriend(){
-  var v=document.getElementById('friendNameInput').value.trim();
-  if(!v) return; friendsList.push(v); document.getElementById('friendNameInput').value=''; saveAll(); renderFriends();
+  const inp = document.getElementById('friendNameInput');
+  const v = inp.value.trim();
+  if(!v) return;
+  friendsList.push(v);
+  inp.value = '';
+  saveFriends();
+  renderFriends();
 }
-function removeFriend(i){ friendsList.splice(i,1); saveAll(); renderFriends(); }
+
+function removeFriend(i){
+  friendsList.splice(i, 1);
+  saveFriends();
+  renderFriends();
+}
+
 function sendChat(){
-  var inp=document.getElementById('chatInput'); var v=inp.value.trim(); if(!v) return;
-  chatMessages.push(v); inp.value=''; saveAll(); renderChat();
+  const inp = document.getElementById('chatInput');
+  const v = inp.value.trim();
+  if(!v) return;
+  chatMessages.push(v);
+  inp.value = '';
+  saveChat();
+  renderChat();
 }
+
 function renderChat(){
-  var c=document.getElementById('chatMessages');
-  var h=''; for(var i=0;i<chatMessages.length;i++){ h+='<div class="msg-bubble">'+chatMessages[i]+'</div>'; }
-  c.innerHTML=h||'কোনো মেসেজ নেই';
+  const c = document.getElementById('chatMessages');
+  if(!chatMessages.length){ c.innerHTML = 'কোনো মেসেজ নেই'; return; }
+  let h = '';
+  for(let i = 0; i < chatMessages.length; i++){
+    h += '<div class="msg-bubble">'+escapeHtml(chatMessages[i])+'</div>';
+  }
+  c.innerHTML = h;
 }
+
 function addVideo(){
-  var t=document.getElementById('videoTitleInput').value.trim();
-  var u=document.getElementById('videoUrlInput').value.trim();
-  if(!t||!u){ alert('শিরোনাম + লিংক দিন'); return; }
-  videos.push({t:t,u:u}); saveAll(); renderVideos();
+  const tInp = document.getElementById('videoTitleInput');
+  const uInp = document.getElementById('videoUrlInput');
+  const t = tInp.value.trim();
+  const u = uInp.value.trim();
+  if(!t || !u){ alert('শিরোনাম + লিংক দিন'); return; }
+  if(!isSafeHttpUrl(u)){ alert('সঠিক http:// বা https:// লিংক দিন'); return; }
+  videos.push({t:t, u:u});
+  tInp.value = '';
+  uInp.value = '';
+  saveVideos();
+  renderVideos();
 }
+
 function renderVideos(){
-  var c=document.getElementById('videoList'); var h='';
-  for(var i=0;i<videos.length;i++){ h+='<div class="list-item"><a href="'+videos[i].u+'" target="_blank">'+videos[i].t+'</a></div>'; }
-  c.innerHTML=h||'কোনো ভিডিও নেই';
+  const c = document.getElementById('videoList');
+  if(!videos.length){ c.innerHTML = 'কোনো ভিডিও নেই'; return; }
+  let h = '';
+  for(let i = 0; i < videos.length; i++){
+    const safeTitle = escapeHtml(videos[i].t);
+    const safeUrl = isSafeHttpUrl(videos[i].u) ? escapeHtml(videos[i].u) : '#';
+    h += '<div class="list-item"><a href="'+safeUrl+'" target="_blank" rel="noopener noreferrer">'+safeTitle+'</a></div>';
+  }
+  c.innerHTML = h;
 }
+
+function renderProfile(){
+  const savedName = profileData.name || localStorage.getItem('mnfg_name') || 'MNFG User';
+  const savedBio = profileData.bio || 'এখনো কোনো বায়ো নেই';
+  document.getElementById('displayProfileName').innerText = savedName;
+  document.getElementById('displayProfileBio').innerText = savedBio;
+  if(profileData.name) document.getElementById('profileNameInput').value = profileData.name;
+  if(profileData.bio) document.getElementById('profileBioInput').value = profileData.bio;
+}
+
 function saveProfile(){
-  var n=document.getElementById('profileNameInput').value.trim();
-  var b=document.getElementById('profileBioInput').value.trim();
-  if(n) document.getElementById('displayProfileName').innerText=n;
-  if(b) document.getElementById('displayProfileBio').innerText=b;
+  const n = document.getElementById('profileNameInput').value.trim();
+  const b = document.getElementById('profileBioInput').value.trim();
+  profileData = {
+    name: n || profileData.name || localStorage.getItem('mnfg_name') || 'MNFG User',
+    bio: b || 'এখনো কোনো বায়ো নেই'
+  };
+  localStorage.setItem('MNFG_profile', JSON.stringify(profileData));
+  localStorage.setItem('mnfg_name', profileData.name);
+  renderProfile();
+  renderPosts();
   alert('Profile Saved!');
 }
-renderPosts(); renderFriends(); renderChat(); renderVideos();
+
+function lockApp(){
+  localStorage.setItem('mnfg_login', 'no');
+  localStorage.removeItem('mnfg_id');
+  location.href = 'login.html';
+}
+
+renderProfile();
+renderPosts();
+renderFriends();
+renderChat();
+renderVideos();
 </script>
 </body>
-  </html>
+</html>
