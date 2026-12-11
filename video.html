@@ -1,34 +1,54 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Video - MNFG Online</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = "https://ujhjloihskutkazhaydc.supabase.co";
+const SUPABASE_KEY = "sb_publishable_EqE3D3fqYSf5C13Ds0wNyQ_ZeDHoJfH";
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+(function checkSession(){
+  const isLoggedIn = localStorage.getItem('mnfg_login') === 'yes';
+  const activeId = (localStorage.getItem('mnfg_id') || '').trim().toLowerCase();
+  if(!isLoggedIn || !activeId){
+    location.replace('login.html');
+  }
+})();
+</script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:Arial}
 body{background:#f0f2f5;padding:10px;padding-bottom:80px}
-.top{background:#1877f2;color:#fff;padding:12px;border-radius:10px}
-.card{background:#fff;padding:12px;border-radius:12px;margin-top:10px}
-.card input{width:100%;padding:10px;margin:5px 0;border:1px solid #ddd;border-radius:8px}
-.btn{background:#1877f2;color:#fff;border:none;padding:11px;width:100%;border-radius:8px;font-weight:bold}
-video{width:100%;border-radius:10px;margin-top:8px;background:#000}
+.top{background:#1877f2;color:#fff;padding:12px;border-radius:10px;display:flex;justify-content:space-between;align-items:center}
+.lock-btn{background:#ff3b30;color:#fff;border:none;padding:6px 12px;border-radius:8px;font-weight:bold;font-size:12px;cursor:pointer}
+.card{background:#fff;padding:12px;border-radius:12px;margin-top:10px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.card input{width:100%;padding:10px;margin:5px 0;border:1px solid #ddd;border-radius:8px;font-size:14px}
+.id-badge{background:#e7f3ff;color:#1877f2;padding:6px 10px;border-radius:8px;font-size:13px;font-weight:bold;margin-bottom:6px;word-break:break-all}
+.btn{background:#1877f2;color:#fff;border:none;padding:11px;width:100%;border-radius:8px;font-weight:bold;font-size:15px;cursor:pointer}
+video{width:100%;border-radius:10px;margin-top:8px;background:#000;max-height:320px}
 .row{display:flex;gap:5px;margin-top:8px;flex-wrap:wrap}
-.row button,.row a{flex:1;text-align:center;padding:8px;border:1px solid #ddd;background:#f5f5f5;border-radius:8px;text-decoration:none;color:#000;font-size:13px;cursor:pointer}
-.cmt{background:#f0f2f5;padding:7px 10px;border-radius:8px;margin-top:5px;font-size:13px}
-.bottom{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #ddd}
-.bottom a{flex:1;text-align:center;padding:12px;text-decoration:none;color:#000;font-size:13px}
+.row button,.row a{flex:1;text-align:center;padding:8px;border:1px solid #ddd;background:#f5f5f5;border-radius:8px;text-decoration:none;color:#000;font-size:13px;cursor:pointer;min-width:70px}
+.cmt{background:#f0f2f5;padding:7px 10px;border-radius:8px;margin-top:5px;font-size:13px;word-break:break-word}
+.bottom{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #ddd;z-index:99}
+.bottom a{flex:1;text-align:center;padding:10px 4px;text-decoration:none;color:#000;font-size:12px}
 </style>
 </head>
 <body>
-<div class="top"><b>MNFG Online - Video</b></div>
-
-<div class="card">
-<input id="vTitle" placeholder="Video Title Likho">
-<input type="file" id="vFile" accept="video/*">
-<button class="btn" onclick="addVideo()">Upload Video</button>
+<div class="top">
+  <b>MNFG Online - Video</b>
+  <button type="button" class="lock-btn" onclick="lockApp()">🔒 Lock</button>
 </div>
 
-<div id="videoList"></div>
+<div class="card">
+  <div id="uploaderIdBox" class="id-badge">ID: -</div>
+  <input id="vTitle" placeholder="Video Title Likho">
+  <input type="file" id="vFile" accept="video/*" multiple>
+  <button type="button" class="btn" id="uploadBtn" onclick="addVideos()">Upload Video</button>
+</div>
+
+<div id="videoList">Loading...</div>
 
 <div class="bottom">
 <a href="index.html">🏠 Home</a>
@@ -40,51 +60,353 @@ video{width:100%;border-radius:10px;margin-top:8px;background:#000}
 </div>
 
 <script>
-let videos = JSON.parse(localStorage.getItem('mnfg_my_videos')||'[]');
-function save(){ localStorage.setItem('mnfg_my_videos',JSON.stringify(videos)); }
+const ACTIVE_ID = (localStorage.getItem('mnfg_id') || '').trim().toLowerCase();
+const ACTIVE_NAME = (localStorage.getItem('mnfg_name') || '').trim() || ACTIVE_ID || 'User';
+const DB_NAME = 'mnfg_video_db_v1';
+const STORE_NAME = 'videos';
+
+let videos = [];
+let idbReady = null;
+
+document.getElementById('uploaderIdBox').innerText = 'ID: ' + ACTIVE_ID;
+
+function escapeHtml(str){
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function sanitizeFileName(name){
+  return String(name || 'video')
+    .replace(/[^a-zA-Z0-9._-]/g, '_')
+    .replace(/_+/g, '_');
+}
+
+function openVideoDB(){
+  if(idbReady) return idbReady;
+  idbReady = new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = function(e){
+      const db = e.target.result;
+      if(!db.objectStoreNames.contains(STORE_NAME)){
+        db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+      }
+    };
+    req.onsuccess = function(e){ resolve(e.target.result); };
+    req.onerror = function(e){ reject(e.target.error); };
+  });
+  return idbReady;
+}
+
+async function idbGetAll(){
+  try {
+    const db = await openVideoDB();
+    return await new Promise((resolve) => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const store = tx.objectStore(STORE_NAME);
+      const req = store.getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => resolve([]);
+    });
+  } catch (e) {
+    return [];
+  }
+}
+
+async function idbPut(item){
+  try {
+    const db = await openVideoDB();
+    await new Promise((resolve) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).put(item);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  } catch (e) {}
+}
+
+async function idbDelete(id){
+  try {
+    const db = await openVideoDB();
+    await new Promise((resolve) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).delete(id);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  } catch (e) {}
+}
+
+function mergeVideos(onlineRows, localRows){
+  const map = new Map();
+
+  (localRows || []).forEach(v => {
+    const key = String(v.id);
+    map.set(key, v);
+  });
+
+  (onlineRows || []).forEach(row => {
+    const key = String(row.id);
+    const existing = map.get(key);
+    const commentsArr = Array.isArray(row.comments)
+      ? row.comments
+      : (existing && Array.isArray(existing.comments) ? existing.comments : []);
+
+    map.set(key, {
+      id: row.id,
+      userId: (row.user_id || (existing && existing.userId) || ACTIVE_ID || '').toLowerCase(),
+      userName: row.user_name || (existing && existing.userName) || row.user_id || ACTIVE_NAME,
+      title: row.title || (existing && existing.title) || 'Untitled Video',
+      src: row.video_url || (existing && existing.src) || '',
+      downloadName: sanitizeFileName((row.title || 'video') + '.mp4'),
+      time: row.created_at ? new Date(row.created_at).toLocaleString() : ((existing && existing.time) || ''),
+      ts: row.created_at ? new Date(row.created_at).getTime() : ((existing && existing.ts) || Date.now()),
+      likes: Number(row.likes || (existing && existing.likes) || 0),
+      comments: commentsArr,
+      online: true
+    });
+  });
+
+  return Array.from(map.values()).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+}
+
 function render(){
-document.getElementById('videoList').innerHTML = videos.map((v,i)=>`
-<div class="card">
-<b>${v.title}</b> <small>${v.time||''}</small>
-<video controls src="${v.data}"></video>
-<div class="row">
-<button onclick="likeVideo(${i})">❤️ Like (${v.likes||0})</button>
-<a href="${v.data}" download="${v.title}.mp4">⬇️ Download</a>
-<button onclick="shareVideo(${i})">🔗 Share</button>
-<button onclick="deleteVideo(${i})" style="color:red">🗑️ Delete</button>
-</div>
-<div style="display:flex;gap:5px;margin-top:8px">
-<input id="cmt-${i}" placeholder="Comment likho..." style="flex:1;padding:8px;border:1px solid #ddd;border-radius:8px">
-<button onclick="addComment(${i})" style="padding:8px 12px;background:#1877f2;color:#fff;border:none;border-radius:8px">Send</button>
-</div>
-<div>${(v.comments||[]).map(c=>`<div class="cmt">💬 ${c}</div>`).join('')}</div>
-</div>`).join('') || '<p style="text-align:center;margin-top:10px">No video yet</p>';
+  const listEl = document.getElementById('videoList');
+  if(!videos || !videos.length){
+    listEl.innerHTML = '<p style="text-align:center;margin-top:12px;color:#666">No video yet</p>';
+    return;
+  }
+
+  listEl.innerHTML = videos.map((v, i) => {
+    const safeTitle = escapeHtml(v.title || 'My Video');
+    const safeUserId = escapeHtml(v.userId || ACTIVE_ID);
+    const safeTime = escapeHtml(v.time || '');
+    const safeSrc = escapeHtml(v.src || '');
+    const safeDl = escapeHtml(v.downloadName || 'video.mp4');
+    const commentsHtml = (v.comments || []).map(c => {
+      const author = c.userId ? `<b>${escapeHtml(c.userId)}:</b> ` : '';
+      const text = typeof c === 'string' ? c : (c.text || '');
+      return `<div class="cmt">💬 ${author}${escapeHtml(text)}</div>`;
+    }).join('');
+
+    return `<div class="card">
+      <div class="id-badge">Saved By ID: ${safeUserId}</div>
+      <b>${safeTitle}</b> <small style="color:#777">${safeTime}</small>
+      <video controls preload="metadata" src="${safeSrc}"></video>
+      <div class="row">
+        <button type="button" onclick="likeVideo(${i})">❤️ Like (${Number(v.likes || 0)})</button>
+        <a href="${safeSrc}" download="${safeDl}">⬇️ Download</a>
+        <button type="button" onclick="shareVideo(${i})">🔗 Share</button>
+        <button type="button" onclick="deleteVideo(${i})" style="color:red">🗑️ Delete</button>
+      </div>
+      <div style="display:flex;gap:5px;margin-top:8px">
+        <input id="cmt-${i}" placeholder="Comment likho..." style="flex:1;padding:8px;border:1px solid #ddd;border-radius:8px;margin:0">
+        <button type="button" onclick="addComment(${i})" style="padding:8px 12px;background:#1877f2;color:#fff;border:none;border-radius:8px;cursor:pointer">Send</button>
+      </div>
+      <div>${commentsHtml}</div>
+    </div>`;
+  }).join('');
 }
-function addVideo(){
-let title=document.getElementById('vTitle').value||'My Video';
-let file=document.getElementById('vFile').files[0];
-if(!file) return alert('Video select koro');
-let reader=new FileReader();
-reader.onload=function(e){
-videos.unshift({title, data:e.target.result, time:new Date().toLocaleString(), likes:0, comments:[]});
-save(); document.getElementById('vTitle').value=''; document.getElementById('vFile').value=''; render();
-};
-reader.readAsDataURL(file);
+
+async function loadVideos(){
+  const localRows = await idbGetAll();
+  videos = mergeVideos([], localRows);
+  render();
+
+  try {
+    const { data, error } = await sb
+      .from('videos')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(50);
+
+    if(!error && Array.isArray(data)){
+      videos = mergeVideos(data, localRows);
+      render();
+    }
+  } catch (e) {}
 }
-function likeVideo(i){ videos[i].likes=(videos[i].likes||0)+1; save(); render(); }
-function deleteVideo(i){ if(confirm('Delete korbo?')){ videos.splice(i,1); save(); render(); } }
-function addComment(i){
-let inp=document.getElementById('cmt-'+i);
-if(!inp.value) return;
-if(!videos[i].comments) videos[i].comments=[];
-videos[i].comments.push(inp.value); save(); render();
+
+async function uploadSingleFile(file, baseTitle, index, total){
+  const finalTitle = total > 1
+    ? `${baseTitle} (${index + 1})`
+    : baseTitle;
+  const recordId = `vid_${ACTIVE_ID}_${Date.now()}_${index}`;
+  const nowTs = Date.now();
+  const timeStr = new Date(nowTs).toLocaleString();
+  const objectUrl = URL.createObjectURL(file);
+
+  let videoUrl = objectUrl;
+  let uploadedOnline = false;
+
+  try {
+    const cleanName = sanitizeFileName(file.name || 'video.mp4');
+    const storagePath = `${ACTIVE_ID}/${nowTs}_${index}_${cleanName}`;
+    const { error: upErr } = await sb.storage
+      .from('videos')
+      .upload(storagePath, file, { cacheControl: '3600', upsert: false });
+
+    if(!upErr){
+      const { data: pubData } = sb.storage.from('videos').getPublicUrl(storagePath);
+      if(pubData && pubData.publicUrl){
+        videoUrl = pubData.publicUrl;
+      }
+
+      const { data: insertedRows, error: dbErr } = await sb
+        .from('videos')
+        .insert([{
+          user_id: ACTIVE_ID,
+          user_name: ACTIVE_NAME,
+          title: finalTitle,
+          video_url: videoUrl,
+          likes: 0,
+          comments: []
+        }])
+        .select();
+
+      if(!dbErr && insertedRows && insertedRows[0]){
+        uploadedOnline = true;
+        const item = {
+          id: insertedRows[0].id,
+          userId: ACTIVE_ID,
+          userName: ACTIVE_NAME,
+          title: finalTitle,
+          src: videoUrl,
+          downloadName: sanitizeFileName(finalTitle + '.mp4'),
+          time: timeStr,
+          ts: nowTs,
+          likes: 0,
+          comments: [],
+          online: true
+        };
+        await idbPut(item);
+        await sb.from('history').insert([{ type: 'VIDEO', detail: `${ACTIVE_ID} - ${finalTitle}` }]);
+        return item;
+      }
+    }
+  } catch (e) {}
+
+  const localItem = {
+    id: recordId,
+    userId: ACTIVE_ID,
+    userName: ACTIVE_NAME,
+    title: finalTitle,
+    src: videoUrl,
+    blob: file,
+    downloadName: sanitizeFileName(finalTitle + '.mp4'),
+    time: timeStr,
+    ts: nowTs,
+    likes: 0,
+    comments: [],
+    online: uploadedOnline
+  };
+  await idbPut(localItem);
+  return localItem;
 }
+
+async function addVideos(){
+  const titleInput = document.getElementById('vTitle');
+  const fileInput = document.getElementById('vFile');
+  const uploadBtn = document.getElementById('uploadBtn');
+
+  const files = Array.from(fileInput.files || []);
+  if(!files.length){
+    alert('Video select koro');
+    return;
+  }
+
+  const rawTitle = titleInput.value.trim();
+  const baseTitle = rawTitle || (files[0].name ? files[0].name.replace(/\.[^/.]+$/, '') : 'My Video');
+
+  uploadBtn.disabled = true;
+  uploadBtn.innerText = 'Uploading...';
+
+  for(let i = 0; i < files.length; i++){
+    const created = await uploadSingleFile(files[i], baseTitle, i, files.length);
+    videos.unshift(created);
+    render();
+  }
+
+  titleInput.value = '';
+  fileInput.value = '';
+  uploadBtn.disabled = false;
+  uploadBtn.innerText = 'Upload Video';
+  await loadVideos();
+}
+
+async function likeVideo(i){
+  const v = videos[i];
+  if(!v) return;
+  v.likes = Number(v.likes || 0) + 1;
+  render();
+  await idbPut(v);
+
+  if(v.online){
+    try {
+      await sb.from('videos').update({ likes: v.likes }).eq('id', v.id);
+    } catch (e) {}
+  }
+}
+
+async function deleteVideo(i){
+  const v = videos[i];
+  if(!v) return;
+  if(!confirm('Delete korbo?')) return;
+
+  if(v.online){
+    try {
+      await sb.from('videos').delete().eq('id', v.id);
+    } catch (e) {}
+  }
+
+  await idbDelete(v.id);
+  videos.splice(i, 1);
+  render();
+}
+
+async function addComment(i){
+  const v = videos[i];
+  const inp = document.getElementById('cmt-' + i);
+  if(!v || !inp) return;
+
+  const text = inp.value.trim();
+  if(!text) return;
+
+  if(!Array.isArray(v.comments)) v.comments = [];
+  v.comments.push({ userId: ACTIVE_ID, text: text });
+  inp.value = '';
+  render();
+  await idbPut(v);
+
+  if(v.online){
+    try {
+      await sb.from('videos').update({ comments: v.comments }).eq('id', v.id);
+    } catch (e) {}
+  }
+}
+
 function shareVideo(i){
-let t=videos[i].title;
-if(navigator.share){ navigator.share({title:t, text:t}); }
-else{ prompt('Link copy koro:', location.href); }
+  const v = videos[i];
+  if(!v) return;
+  const shareText = `${v.title} (By ${v.userId})`;
+  const shareUrl = v.src && v.src.startsWith('http') ? v.src : location.href;
+  if(navigator.share){
+    navigator.share({ title: v.title, text: shareText, url: shareUrl }).catch(() => {});
+  } else {
+    prompt('Link copy koro:', shareUrl);
+  }
 }
-render();
+
+function lockApp(){
+  localStorage.setItem('mnfg_login', 'no');
+  localStorage.removeItem('mnfg_id');
+  location.href = 'login.html';
+}
+
+loadVideos();
 </script>
 </body>
-  </html>
+</html>
