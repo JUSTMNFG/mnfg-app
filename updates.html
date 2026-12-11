@@ -3,15 +3,30 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Updates - MNFG </title>
+<title>Updates - MNFG</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = "https://ujhjloihskutkazhaydc.supabase.co";
+const SUPABASE_KEY = "sb_publishable_EqE3D3fqYSf5C13Ds0wNyQ_ZeDHoJfH";
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+(function checkSession(){
+  const isLoggedIn = localStorage.getItem('mnfg_login') === 'yes';
+  const activeId = (localStorage.getItem('mnfg_id') || '').trim().toLowerCase();
+  if(!isLoggedIn || !activeId){
+    location.replace('login.html');
+  }
+})();
+</script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:sans-serif}
 body{background:#e8c8e8;display:flex;justify-content:center;min-height:100vh}
-.phone{width:100%;max-width:400px;background:linear-gradient(180deg,#2d0a5e 0%,#7b2a9e 40%,#c94b8a 70%,#f07ba8 100%);padding:25px 18px;min-height:100vh;position:relative}
+.phone{width:100%;max-width:400px;background:linear-gradient(180deg,#2d0a5e 0%,#7b2a9e 40%,#c94b8a 70%,#f07ba8 100%);padding:25px 18px 80px;min-height:100vh;position:relative}
 .top{display:flex;align-items:center;gap:12px;color:white;margin-bottom:20px}
 .top a{color:white;text-decoration:none;font-size:30px;padding:0 6px}
 .top h1{font-size:26px;flex:1}
-.logo{width:50px;height:50px;background:#f0e0ff;border-radius:15px;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:900;color:#7b2a9e}
+.lock-btn{border:none;border-radius:10px;padding:6px 10px;background:#ff2d55;color:#fff;font-size:12px;font-weight:bold;cursor:pointer}
+.logo{width:46px;height:46px;background:#f0e0ff;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:900;color:#7b2a9e}
 
 .card{background:white;border-radius:20px;padding:20px;margin-bottom:14px;box-shadow:0 8px 20px rgba(0,0,0,0.16)}
 .card h2{color:#1a0a2e;font-size:20px;margin-bottom:8px}
@@ -20,7 +35,7 @@ body{background:#e8c8e8;display:flex;justify-content:center;min-height:100vh}
 
 .btn{width:100%;padding:13px;border:none;border-radius:12px;background:#7b2a9e;color:white;font-size:15px;font-weight:bold;cursor:pointer}
 .btn:active{opacity:0.9}
-.status{margin-top:12px;font-size:13px;font-weight:bold;color:#2e7d32}
+.status{margin-top:12px;font-size:13px;font-weight:bold;color:#2e7d32;word-break:break-word}
 
 .back{background:white;color:#1a0a2e;text-align:center;padding:14px;border-radius:12px;font-weight:bold;margin-top:10px;cursor:pointer}
 .ver{text-align:center;color:rgba(255,255,255,0.85);font-size:12px;margin-top:18px}
@@ -30,16 +45,17 @@ body{background:#e8c8e8;display:flex;justify-content:center;min-height:100vh}
 
 <div class="phone">
   <div class="top">
-    <a href="home.html">‹</a>
+    <a href="index.html">‹</a>
     <h1>Updates</h1>
+    <button type="button" class="lock-btn" onclick="lockApp()">🔒 Lock</button>
     <div class="logo">M</div>
   </div>
 
   <div class="card">
-    <span class="badge">Current: Version 1.1 (Trial)</span>
+    <span class="badge" id="verBadge">Current: Version 1.1 (Trial)</span>
     <h2>MNFG Status</h2>
-    <p>আপনি বর্তমানে <strong>MNFG</strong>-এর সর্বশেষ ভার্সন ব্যবহার করছেন। নতুন কোনো বাধ্যতামূলক আপডেট নেই।</p>
-    <button class="btn" onclick="checkNow()">🔄 এখনই আপডেট চেক করুন</button>
+    <p id="statusDesc">আপনি বর্তমানে <strong>MNFG</strong>-এর সর্বশেষ ভার্সন ব্যবহার করছেন। নতুন কোনো বাধ্যতামূলক আপডেট নেই।</p>
+    <button type="button" class="btn" id="checkBtn" onclick="checkNow()">🔄 এখনই আপডেট চেক করুন</button>
     <div class="status" id="updateStatus"></div>
   </div>
 
@@ -50,29 +66,63 @@ body{background:#e8c8e8;display:flex;justify-content:center;min-height:100vh}
        • ভাষা, নোটিফিকেশন ও ডার্ক মোড সেটিংস</p>
   </div>
 
-  <div class="back" onclick="location.href='home.html'">Back to Home</div>
-  <div class="ver">MNFG • Version 0.0 Trial</div>
+  <div class="back" onclick="location.href='index.html'">Back to Home</div>
+  <div class="ver" id="footerVer">MNFG • Version 1.1 (Trial)</div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-  const SUPABASE_URL = "https://ujhjloihskutkazhaydc.supabase.co";
-  const SUPABASE_KEY = "sb_publishable_EqE3D3fqYSf5C13Ds0wNyQ_ZeDHoJfH";
-  const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const CURRENT_VERSION = 'Version 1.1 (Trial)';
+const ACTIVE_ID = (localStorage.getItem('mnfg_id') || '').trim().toLowerCase();
 
-  async function checkAuth() {
-    const { data: { session } } = await supabaseClient.auth.getSession();
-    if (!session) {
-      window.location.href = 'index.html';
+function setVersionText(ver){
+  const cleanVer = ver || CURRENT_VERSION;
+  document.getElementById('verBadge').textContent = 'Current: ' + cleanVer;
+  document.getElementById('footerVer').textContent = 'MNFG • ' + cleanVer;
+}
+
+async function checkNow(){
+  const el = document.getElementById('updateStatus');
+  const btn = document.getElementById('checkBtn');
+  btn.disabled = true;
+  el.style.color = '#4b0082';
+  el.textContent = '⏳ অনলাইন আপডেট চেক করা হচ্ছে...';
+
+  try {
+    const { data, error } = await sb
+      .from('app_updates')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(1);
+
+    if(!error && Array.isArray(data) && data.length > 0){
+      const latest = data[0];
+      const latestVer = latest.version || CURRENT_VERSION;
+      setVersionText(latestVer);
+      el.style.color = '#2e7d32';
+      el.textContent = `✅ সর্বশেষ ভার্সন (${latestVer}) ইনস্টল করা আছে।` + (latest.note ? ' — ' + latest.note : '');
+    } else {
+      setVersionText(CURRENT_VERSION);
+      el.style.color = '#2e7d32';
+      el.textContent = `✅ সর্বশেষ ভার্সন (${CURRENT_VERSION}) ইনস্টল করা আছে।`;
     }
-  }
 
-  function checkNow() {
-    const el = document.getElementById('updateStatus');
-    el.textContent = '✅ সর্বশেষ ভার্সন (Version 0.0 Trial) ইনস্টল করা আছে।';
+    await sb.from('history').insert([{ type: 'UPDATE_CHECK', detail: `${ACTIVE_ID} checked ${CURRENT_VERSION}` }]);
+  } catch (e) {
+    setVersionText(CURRENT_VERSION);
+    el.style.color = '#2e7d32';
+    el.textContent = `✅ সর্বশেষ ভার্সন (${CURRENT_VERSION}) ইনস্টল করা আছে।`;
+  } finally {
+    btn.disabled = false;
   }
+}
 
-  checkAuth();
+function lockApp(){
+  localStorage.setItem('mnfg_login', 'no');
+  localStorage.removeItem('mnfg_id');
+  location.href = 'login.html';
+}
+
+setVersionText(CURRENT_VERSION);
 </script>
 </body>
 </html>
