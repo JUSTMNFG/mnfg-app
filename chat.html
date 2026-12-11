@@ -1,33 +1,55 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Chat - MNFG Online</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = "https://ujhjloihskutkazhaydc.supabase.co";
+const SUPABASE_KEY = "sb_publishable_EqE3D3fqYSf5C13Ds0wNyQ_ZeDHoJfH";
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+(function checkSession(){
+  const isLoggedIn = localStorage.getItem('mnfg_login') === 'yes';
+  const activeId = (localStorage.getItem('mnfg_id') || '').trim().toLowerCase();
+  if(!isLoggedIn || !activeId){
+    location.replace('login.html');
+  }
+})();
+</script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:Arial}
 body{background:#f0f2f5;padding:10px;padding-bottom:80px}
-.top{background:#1877f2;color:#fff;padding:12px;border-radius:10px}
-.card{background:#fff;padding:12px;border-radius:12px;margin-top:10px}
-.msg{background:#e7f3ff;padding:8px 10px;border-radius:10px;margin:5px 0}
+.top{background:#1877f2;color:#fff;padding:12px;border-radius:10px;display:flex;justify-content:space-between;align-items:center}
+.lock-btn{background:#ff3b30;color:#fff;border:none;padding:6px 12px;border-radius:8px;font-weight:bold;font-size:12px;cursor:pointer}
+.card{background:#fff;padding:12px;border-radius:12px;margin-top:10px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+#chatList{max-height:60vh;overflow-y:auto}
+.msg{background:#e7f3ff;padding:8px 10px;border-radius:10px;margin:6px 0;word-break:break-word}
+.msg-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .msg b{font-size:13px}
+.del-msg{border:none;background:transparent;color:#d93025;font-size:11px;font-weight:bold;cursor:pointer}
+.msg-text{margin-top:4px;white-space:pre-wrap;font-size:14px}
 .box{display:flex;gap:5px;margin-top:10px}
-.box input{flex:1;padding:10px;border:1px solid #ddd;border-radius:8px}
-.box button{background:#1877f2;color:#fff;border:none;padding:10px 15px;border-radius:8px;font-weight:bold}
-.bottom{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #ddd}
-.bottom a{flex:1;text-align:center;padding:12px;text-decoration:none;color:#000;font-size:13px}
+.box input{flex:1;padding:10px;border:1px solid #ddd;border-radius:8px;font-size:14px}
+.box button{background:#1877f2;color:#fff;border:none;padding:10px 15px;border-radius:8px;font-weight:bold;cursor:pointer}
+.bottom{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #ddd;z-index:99}
+.bottom a{flex:1;text-align:center;padding:10px 4px;text-decoration:none;color:#000;font-size:12px}
 </style>
 </head>
 <body>
-<div class="top"><b>MNFG Online - Chat</b></div>
+<div class="top">
+  <b>MNFG Online - Chat</b>
+  <button type="button" class="lock-btn" onclick="lockApp()">🔒 Lock</button>
+</div>
 
 <div class="card">
-<div id="chatList"></div>
-<div class="box">
-<input id="cName" placeholder="Name" style="max-width:90px">
-<input id="cText" placeholder="Message...">
-<button onclick="sendMsg()">Send</button>
-</div>
+  <div id="chatList"></div>
+  <div class="box">
+    <input id="cName" placeholder="Name" style="max-width:110px">
+    <input id="cText" placeholder="Message...">
+    <button type="button" onclick="sendMsg()">Send</button>
+  </div>
 </div>
 
 <div class="bottom">
@@ -40,20 +62,134 @@ body{background:#f0f2f5;padding:10px;padding-bottom:80px}
 </div>
 
 <script>
-let chats = JSON.parse(localStorage.getItem('mnfg_chats')||'[]');
+const STORAGE_KEY = 'mnfg_chats';
+const ACTIVE_ID = (localStorage.getItem('mnfg_id') || '').trim().toLowerCase();
+const ACTIVE_NAME = (localStorage.getItem('mnfg_name') || '').trim() || 'Mamun';
+
+let chats = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+
+function escapeHtml(str){
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+(function initSenderName(){
+  const nameInput = document.getElementById('cName');
+  if(nameInput && !nameInput.value.trim()){
+    nameInput.value = ACTIVE_NAME;
+  }
+})();
+
+function saveLocalChats(){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
+}
+
 function render(){
-document.getElementById('chatList').innerHTML = chats.map(c=>`<div class="msg"><b>${c.n}</b> <small>${c.t2}</small><div>${c.t}</div></div>`).join('') || '<p style="text-align:center">No chat yet</p>';
+  const listEl = document.getElementById('chatList');
+  if(!chats || !chats.length){
+    listEl.innerHTML = '<p style="text-align:center;color:#666;padding:12px">No chat yet</p>';
+    return;
+  }
+
+  listEl.innerHTML = chats.map((c, idx) => {
+    const safeName = escapeHtml(c.n || ACTIVE_NAME);
+    const safeTime = escapeHtml(c.t2 || '');
+    const safeText = escapeHtml(c.t || '');
+    return `<div class="msg">
+      <div class="msg-head">
+        <div><b>${safeName}</b> <small style="color:#666">${safeTime}</small></div>
+        <button type="button" class="del-msg" onclick="deleteMsg(${idx})">Delete</button>
+      </div>
+      <div class="msg-text">${safeText}</div>
+    </div>`;
+  }).join('');
+
+  listEl.scrollTop = listEl.scrollHeight;
 }
-function sendMsg(){
-let n=document.getElementById('cName').value||'Mamun';
-let t=document.getElementById('cText').value;
-if(!t) return;
-chats.push({n,t,t2:new Date().toLocaleTimeString()});
-localStorage.setItem('mnfg_chats',JSON.stringify(chats));
-document.getElementById('cText').value='';
-render();
+
+async function syncChats(){
+  try {
+    const { data, error } = await sb
+      .from('chats')
+      .select('*')
+      .order('created_at', { ascending: true })
+      .limit(50);
+
+    if(!error && Array.isArray(data)){
+      chats = data.map(row => ({
+        id: row.id,
+        n: row.name || ACTIVE_NAME,
+        t: row.text || '',
+        t2: row.created_at ? new Date(row.created_at).toLocaleTimeString() : ''
+      }));
+      saveLocalChats();
+      render();
+    }
+  } catch (e) {}
 }
+
+async function sendMsg(){
+  const nameInput = document.getElementById('cName');
+  const textInput = document.getElementById('cText');
+  const n = nameInput.value.trim() || ACTIVE_NAME;
+  const t = textInput.value.trim();
+  if(!t) return;
+
+  const nowTime = new Date().toLocaleTimeString();
+  const localMsg = {
+    id: 'local_' + Date.now(),
+    n: n,
+    t: t,
+    t2: nowTime
+  };
+
+  chats.push(localMsg);
+  textInput.value = '';
+  saveLocalChats();
+  render();
+
+  try {
+    const { data, error } = await sb
+      .from('chats')
+      .insert([{ user_id: ACTIVE_ID, name: n, text: t }])
+      .select();
+
+    if(!error && data && data[0]){
+      chats[chats.length - 1].id = data[0].id;
+      saveLocalChats();
+      render();
+    }
+  } catch (e) {}
+}
+
+async function deleteMsg(idx){
+  const item = chats[idx];
+  if(!item) return;
+
+  if(item.id && !String(item.id).startsWith('local_')){
+    try {
+      await sb.from('chats').delete().eq('id', item.id);
+    } catch (e) {}
+  }
+
+  chats.splice(idx, 1);
+  saveLocalChats();
+  render();
+}
+
+function lockApp(){
+  localStorage.setItem('mnfg_login', 'no');
+  localStorage.removeItem('mnfg_id');
+  location.href = 'login.html';
+}
+
 render();
+syncChats();
+setInterval(syncChats, 5000);
 </script>
 </body>
 </html>
