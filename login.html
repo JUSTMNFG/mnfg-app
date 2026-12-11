@@ -71,7 +71,8 @@ function register(){
     return;
   }
 
-  var u = JSON.parse(localStorage.getItem('mnfg_user') || 'null');
+  var u = JSON.parse(localStorage.getItem('mnfg_user'));
+if(u && u.id==id && u.pass==p){
   if(u && u.id==id && u.pass==p){
     localStorage.setItem('mnfg_fail','0');
     localStorage.setItem('mnfg_login','yes');
