@@ -4,7 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Home-MNFG</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+const SUPABASE_URL = "https://ujhjloihskutkazhaydc.supabase.co";
+const SUPABASE_KEY = "sb_publishable_EqE3D3fqYSf5C13Ds0wNyQ_ZeDHoJfH";
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
 (function checkSession(){
   const isLoggedIn = localStorage.getItem('mnfg_login') === 'yes';
   const activeId = (localStorage.getItem('mnfg_id') || '').trim().toLowerCase();
@@ -98,6 +103,8 @@ body{background:#1a002e;display:flex;justify-content:center;min-height:100vh}
 </div>
 
 <script>
+const ACTIVE_ID = (localStorage.getItem('mnfg_id') || '').trim().toLowerCase();
+
 let posts = JSON.parse(localStorage.getItem('MNFG_posts') || '[]');
 let friendsList = JSON.parse(localStorage.getItem('MNFG_friends') || '["Mamun","Bristy"]');
 let chatMessages = JSON.parse(localStorage.getItem('MNFG_chat') || '[]');
@@ -135,14 +142,49 @@ function saveFriends(){ localStorage.setItem('MNFG_friends', JSON.stringify(frie
 function saveChat(){ localStorage.setItem('MNFG_chat', JSON.stringify(chatMessages)); }
 function saveVideos(){ localStorage.setItem('MNFG_videos', JSON.stringify(videos)); }
 
-function publishPost(){
+async function publishPost(){
   const input = document.getElementById('postInput');
   const text = input.value.trim();
   if(!text){ alert('দয়া করে কিছু লিখুন'); return; }
-  posts.unshift({text:text, time:Date.now()});
+
+  const authorName = profileData.name || localStorage.getItem('mnfg_name') || 'MNFG';
+  const localItem = { id: 'local_' + Date.now(), text: text, author: authorName, time: Date.now() };
+  posts.unshift(localItem);
   input.value = '';
   savePosts();
   renderPosts();
+
+  try {
+    const { data, error } = await sb
+      .from('posts')
+      .insert([{ text: text, user_id: ACTIVE_ID, author_name: authorName }])
+      .select();
+    if(!error && data && data[0]){
+      posts[0].id = data[0].id;
+      savePosts();
+      renderPosts();
+    }
+  } catch (e) {}
+}
+
+async function syncPosts(){
+  try {
+    const { data, error } = await sb
+      .from('posts')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(50);
+    if(!error && Array.isArray(data)){
+      posts = data.map(row => ({
+        id: row.id,
+        text: row.text || '',
+        author: row.author_name || profileData.name || localStorage.getItem('mnfg_name') || 'MNFG',
+        time: row.created_at ? new Date(row.created_at).getTime() : Date.now()
+      }));
+      savePosts();
+      renderPosts();
+    }
+  } catch (e) {}
 }
 
 function renderPosts(){
@@ -151,17 +193,21 @@ function renderPosts(){
     feed.innerHTML = '<div class="glass-card" style="text-align:center;font-size:13px">এখনো কোনো পোস্ট নেই</div>';
     return;
   }
-  const authorName = profileData.name || localStorage.getItem('mnfg_name') || 'MNFG';
-  const avatarChar = escapeHtml(authorName.charAt(0).toUpperCase() || 'M');
   let html = '';
   for(let i = 0; i < posts.length; i++){
+    const authorName = posts[i].author || profileData.name || localStorage.getItem('mnfg_name') || 'MNFG';
+    const avatarChar = escapeHtml(authorName.charAt(0).toUpperCase() || 'M');
     html += '<div class="feed-card"><div style="text-align:right"><button type="button" onclick="deletePost('+i+')" style="border:none;background:#ff2d55;color:#fff;padding:5px 10px;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer">Delete</button></div><div class="post-head"><div class="small-avatar">'+avatarChar+'</div><div><div class="post-author">'+escapeHtml(authorName)+'</div><div style="font-size:11px;color:#666">Now</div></div></div><div class="post-body">'+escapeHtml(posts[i].text)+'</div></div>';
   }
   feed.innerHTML = html;
 }
 
-function deletePost(idx){
+async function deletePost(idx){
   if(!confirm('এই পোস্টটা ডিলিট করবো?')) return;
+  const item = posts[idx];
+  if(item && item.id && !String(item.id).startsWith('local_')){
+    try { await sb.from('posts').delete().eq('id', item.id); } catch (e) {}
+  }
   posts.splice(idx, 1);
   savePosts();
   renderPosts();
@@ -172,35 +218,87 @@ function renderFriends(){
   if(!friendsList.length){ c.innerHTML = 'কোনো বন্ধু নেই'; return; }
   let h = '';
   for(let i = 0; i < friendsList.length; i++){
-    h += '<div class="list-item"><span>'+escapeHtml(friendsList[i])+'</span><button type="button" class="mini-btn" onclick="removeFriend('+i+')">Remove</button></div>';
+    const friendName = typeof friendsList[i] === 'string' ? friendsList[i] : friendsList[i].name;
+    h += '<div class="list-item"><span>'+escapeHtml(friendName)+'</span><button type="button" class="mini-btn" onclick="removeFriend('+i+')">Remove</button></div>';
   }
   c.innerHTML = h;
 }
 
-function addFriend(){
+async function addFriend(){
   const inp = document.getElementById('friendNameInput');
   const v = inp.value.trim();
   if(!v) return;
-  friendsList.push(v);
+  friendsList.push({ id: 'local_' + Date.now(), name: v });
   inp.value = '';
   saveFriends();
   renderFriends();
+
+  try {
+    const { data, error } = await sb
+      .from('friends')
+      .insert([{ user_id: ACTIVE_ID, name: v }])
+      .select();
+    if(!error && data && data[0]){
+      friendsList[friendsList.length - 1].id = data[0].id;
+      saveFriends();
+    }
+  } catch (e) {}
 }
 
-function removeFriend(i){
+async function removeFriend(i){
+  const item = friendsList[i];
+  const targetId = item && typeof item === 'object' ? item.id : null;
+  if(targetId && !String(targetId).startsWith('local_')){
+    try { await sb.from('friends').delete().eq('id', targetId); } catch (e) {}
+  }
   friendsList.splice(i, 1);
   saveFriends();
   renderFriends();
 }
 
-function sendChat(){
+async function syncFriends(){
+  try {
+    const { data, error } = await sb
+      .from('friends')
+      .select('*')
+      .eq('user_id', ACTIVE_ID)
+      .order('created_at', { ascending: true });
+    if(!error && Array.isArray(data) && data.length){
+      friendsList = data.map(row => ({ id: row.id, name: row.name || '' }));
+      saveFriends();
+      renderFriends();
+    }
+  } catch (e) {}
+}
+
+async function sendChat(){
   const inp = document.getElementById('chatInput');
   const v = inp.value.trim();
   if(!v) return;
-  chatMessages.push(v);
+  const senderName = profileData.name || localStorage.getItem('mnfg_name') || ACTIVE_ID;
+  chatMessages.push({ sender: senderName, text: v });
   inp.value = '';
   saveChat();
   renderChat();
+
+  try {
+    await sb.from('chats').insert([{ user_id: ACTIVE_ID, name: senderName, text: v }]);
+  } catch (e) {}
+}
+
+async function syncChat(){
+  try {
+    const { data, error } = await sb
+      .from('chats')
+      .select('*')
+      .order('created_at', { ascending: true })
+      .limit(50);
+    if(!error && Array.isArray(data)){
+      chatMessages = data.map(row => ({ sender: row.name || '', text: row.text || '' }));
+      saveChat();
+      renderChat();
+    }
+  } catch (e) {}
 }
 
 function renderChat(){
@@ -208,23 +306,50 @@ function renderChat(){
   if(!chatMessages.length){ c.innerHTML = 'কোনো মেসেজ নেই'; return; }
   let h = '';
   for(let i = 0; i < chatMessages.length; i++){
-    h += '<div class="msg-bubble">'+escapeHtml(chatMessages[i])+'</div>';
+    const msg = typeof chatMessages[i] === 'string'
+      ? escapeHtml(chatMessages[i])
+      : (chatMessages[i].sender ? '<b>'+escapeHtml(chatMessages[i].sender)+':</b> ' : '') + escapeHtml(chatMessages[i].text);
+    h += '<div class="msg-bubble">'+msg+'</div>';
   }
   c.innerHTML = h;
 }
 
-function addVideo(){
+async function addVideo(){
   const tInp = document.getElementById('videoTitleInput');
   const uInp = document.getElementById('videoUrlInput');
   const t = tInp.value.trim();
   const u = uInp.value.trim();
   if(!t || !u){ alert('শিরোনাম + লিংক দিন'); return; }
   if(!isSafeHttpUrl(u)){ alert('সঠিক http:// বা https:// লিংক দিন'); return; }
-  videos.push({t:t, u:u});
+  videos.push({ t: t, u: u });
   tInp.value = '';
   uInp.value = '';
   saveVideos();
   renderVideos();
+
+  try {
+    await sb.from('videos').insert([{ user_id: ACTIVE_ID, title: t, video_url: u }]);
+  } catch (e) {}
+}
+
+async function syncVideos(){
+  try {
+    const { data, error } = await sb
+      .from('videos')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(50);
+    if(!error && Array.isArray(data)){
+      const mapped = data
+        .filter(row => row.title && row.video_url)
+        .map(row => ({ t: row.title, u: row.video_url }));
+      if(mapped.length){
+        videos = mapped;
+        saveVideos();
+        renderVideos();
+      }
+    }
+  } catch (e) {}
 }
 
 function renderVideos(){
@@ -248,7 +373,7 @@ function renderProfile(){
   if(profileData.bio) document.getElementById('profileBioInput').value = profileData.bio;
 }
 
-function saveProfile(){
+async function saveProfile(){
   const n = document.getElementById('profileNameInput').value.trim();
   const b = document.getElementById('profileBioInput').value.trim();
   profileData = {
@@ -259,7 +384,36 @@ function saveProfile(){
   localStorage.setItem('mnfg_name', profileData.name);
   renderProfile();
   renderPosts();
+
+  try {
+    await sb.from('profiles').upsert([{
+      user_id: ACTIVE_ID,
+      name: profileData.name,
+      bio: profileData.bio
+    }], { onConflict: 'user_id' });
+  } catch (e) {}
+
   alert('Profile Saved!');
+}
+
+async function syncProfile(){
+  try {
+    const { data, error } = await sb
+      .from('profiles')
+      .select('*')
+      .eq('user_id', ACTIVE_ID)
+      .maybeSingle();
+    if(!error && data){
+      profileData = {
+        name: data.name || profileData.name || '',
+        bio: data.bio || profileData.bio || ''
+      };
+      localStorage.setItem('MNFG_profile', JSON.stringify(profileData));
+      if(profileData.name) localStorage.setItem('mnfg_name', profileData.name);
+      renderProfile();
+      renderPosts();
+    }
+  } catch (e) {}
 }
 
 function lockApp(){
@@ -273,6 +427,12 @@ renderPosts();
 renderFriends();
 renderChat();
 renderVideos();
+
+syncProfile();
+syncPosts();
+syncFriends();
+syncChat();
+syncVideos();
 </script>
 </body>
 </html>
