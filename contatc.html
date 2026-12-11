@@ -1,35 +1,71 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Contact - MNFG Online</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = "https://ujhjloihskutkazhaydc.supabase.co";
+const SUPABASE_KEY = "sb_publishable_EqE3D3fqYSf5C13Ds0wNyQ_ZeDHoJfH";
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+(function checkSession(){
+  const isLoggedIn = localStorage.getItem('mnfg_login') === 'yes';
+  const activeId = (localStorage.getItem('mnfg_id') || '').trim().toLowerCase();
+  if(!isLoggedIn || !activeId){
+    location.replace('login.html');
+  }
+})();
+</script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:Arial}
 body{background:#f0f2f5;padding:10px;padding-bottom:80px}
-.top{background:#1877f2;color:#fff;padding:12px;border-radius:10px;text-align:center}
-.card{background:#fff;padding:12px;border-radius:12px;margin-top:10px}
+.top{background:#1877f2;color:#fff;padding:12px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.lock-btn{background:#ff3b30;color:#fff;border:none;padding:6px 12px;border-radius:8px;font-weight:bold;font-size:12px;cursor:pointer}
+.card{background:#fff;padding:12px;border-radius:12px;margin-top:10px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.card input,.card textarea{width:100%;padding:10px;margin:5px 0;border:1px solid #ddd;border-radius:8px;font-size:14px}
+.btn{background:#42b72a;color:#fff;border:none;padding:11px;width:100%;border-radius:8px;font-weight:bold;font-size:15px;cursor:pointer}
 .dbtn{display:block;text-align:center;background:#25D366;color:#fff;padding:11px;border-radius:8px;text-decoration:none;font-weight:bold;margin-top:8px}
-.bottom{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #ddd}
-.bottom a{flex:1;text-align:center;padding:12px;text-decoration:none;color:#000;font-size:13px}
+.item{border-bottom:1px solid #eee;padding:10px 0;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;word-break:break-word}
+.item:last-child{border-bottom:none}
+.del-btn{background:#e74c3c;color:#fff;border:none;padding:5px 9px;border-radius:6px;font-size:11px;font-weight:bold;cursor:pointer}
+.bottom{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #ddd;z-index:99}
+.bottom a{flex:1;text-align:center;padding:10px 4px;text-decoration:none;color:#000;font-size:12px}
 </style>
 </head>
 <body>
-<div class="top"><b>MNFG Online - Contact / Download</b></div>
-
-<div class="card">
-<b>bKash App</b>
-<a class="dbtn" href="https://play.google.com/store/apps/details?id=com.bKash.customerapp">⬇️ Download</a>
+<div class="top">
+  <b>MNFG Online - Contact / Download</b>
+  <button type="button" class="lock-btn" onclick="lockApp()">🔒 Lock</button>
 </div>
 
 <div class="card">
-<b>Free Fire Game</b>
-<a class="dbtn" href="https://play.google.com/store/apps/details?id=com.dts.freefireth">⬇️ Download</a>
+  <h3>Save Contact (Online)</h3>
+  <input id="cName" placeholder="Full Name">
+  <input id="cPhone" placeholder="Phone Number">
+  <textarea id="cAddress" placeholder="Full Address"></textarea>
+  <button type="button" class="btn" onclick="saveContact()">Save Contact</button>
 </div>
 
 <div class="card">
-<b>TikTok App</b>
-<a class="dbtn" href="https://play.google.com/store/apps/details?id=com.zhiliaoapp.musically">⬇️ Download</a>
+  <h3>Saved Contacts</h3>
+  <div id="contactList">Loading...</div>
+</div>
+
+<div class="card">
+  <b>bKash App</b>
+  <a class="dbtn" href="https://play.google.com/store/apps/details?id=com.bKash.customerapp" target="_blank" rel="noopener noreferrer" onclick="logDownload('bKash App')">⬇️ Download</a>
+</div>
+
+<div class="card">
+  <b>Free Fire Game</b>
+  <a class="dbtn" href="https://play.google.com/store/apps/details?id=com.dts.freefireth" target="_blank" rel="noopener noreferrer" onclick="logDownload('Free Fire Game')">⬇️ Download</a>
+</div>
+
+<div class="card">
+  <b>TikTok App</b>
+  <a class="dbtn" href="https://play.google.com/store/apps/details?id=com.zhiliaoapp.musically" target="_blank" rel="noopener noreferrer" onclick="logDownload('TikTok App')">⬇️ Download</a>
 </div>
 
 <div class="bottom">
@@ -40,5 +76,159 @@ body{background:#f0f2f5;padding:10px;padding-bottom:80px}
 <a href="contact.html" style="color:#1877f2;font-weight:bold">📞 Contact</a>
 <a href="history.html">🕒 History</a>
 </div>
+
+<script>
+const STORAGE_KEY = 'mnfg_contacts';
+const ACTIVE_ID = (localStorage.getItem('mnfg_id') || '').trim().toLowerCase();
+let contacts = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+
+function escapeHtml(str){
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function saveLocal(){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(contacts));
+}
+
+function appendLocalHistory(title){
+  try {
+    const h = JSON.parse(localStorage.getItem('mnfg_history') || '[]');
+    h.unshift({ t: title, d: new Date().toLocaleString() });
+    localStorage.setItem('mnfg_history', JSON.stringify(h));
+  } catch (e) {}
+}
+
+function renderContacts(){
+  const listEl = document.getElementById('contactList');
+  if(!contacts || !contacts.length){
+    listEl.innerHTML = '<div class="item"><small style="color:#777">No contacts yet</small></div>';
+    return;
+  }
+
+  listEl.innerHTML = contacts.map((c, idx) => {
+    const safeName = escapeHtml(c.name || '');
+    const safePhone = escapeHtml(c.phone || '');
+    const safeAddr = escapeHtml(c.address || '');
+    const safeTime = escapeHtml(c.timeStr || '');
+    return `<div class="item">
+      <div>
+        <b>${safeName}</b>${safePhone ? ' - ' + safePhone : ''}<br>
+        <span>${safeAddr}</span><br>
+        <small style="color:#888">${safeTime}</small>
+      </div>
+      <button type="button" class="del-btn" onclick="deleteContact(${idx})">Delete</button>
+    </div>`;
+  }).join('');
+}
+
+async function syncContacts(){
+  try {
+    const { data, error } = await sb
+      .from('contacts')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(100);
+
+    if(!error && Array.isArray(data)){
+      contacts = data.map(row => ({
+        id: row.id,
+        name: row.name || '',
+        phone: row.phone || '',
+        address: row.address || '',
+        timeStr: row.created_at ? new Date(row.created_at).toLocaleString() : ''
+      }));
+      saveLocal();
+      renderContacts();
+    }
+  } catch (e) {}
+}
+
+async function saveContact(){
+  const nameInput = document.getElementById('cName');
+  const phoneInput = document.getElementById('cPhone');
+  const addrInput = document.getElementById('cAddress');
+
+  const name = nameInput.value.trim();
+  const phone = phoneInput.value.trim();
+  const address = addrInput.value.trim();
+
+  if(!name || !address){
+    alert('Name + Address required');
+    return;
+  }
+
+  const nowStr = new Date().toLocaleString();
+  const localItem = {
+    id: 'local_' + Date.now(),
+    name: name,
+    phone: phone,
+    address: address,
+    timeStr: nowStr
+  };
+
+  contacts.unshift(localItem);
+  saveLocal();
+  renderContacts();
+
+  try {
+    const { data, error } = await sb
+      .from('contacts')
+      .insert([{ user_id: ACTIVE_ID, name: name, phone: phone, address: address }])
+      .select();
+
+    if(!error && data && data[0]){
+      contacts[0].id = data[0].id;
+      saveLocal();
+      renderContacts();
+    }
+    await sb.from('history').insert([{ type: 'CONTACT', detail: `${name} - ${address}` }]);
+  } catch (e) {}
+
+  appendLocalHistory('CONTACT - ' + name);
+  nameInput.value = '';
+  phoneInput.value = '';
+  addrInput.value = '';
+  alert('Saved Successfully!');
+}
+
+async function deleteContact(idx){
+  const item = contacts[idx];
+  if(!item) return;
+  if(!confirm('Delete this contact?')) return;
+
+  if(item.id && !String(item.id).startsWith('local_')){
+    try {
+      await sb.from('contacts').delete().eq('id', item.id);
+    } catch (e) {}
+  }
+
+  contacts.splice(idx, 1);
+  saveLocal();
+  renderContacts();
+}
+
+async function logDownload(appName){
+  const detail = 'Download - ' + appName;
+  appendLocalHistory(detail);
+  try {
+    await sb.from('history').insert([{ type: 'DOWNLOAD', detail: detail }]);
+  } catch (e) {}
+}
+
+function lockApp(){
+  localStorage.setItem('mnfg_login', 'no');
+  localStorage.removeItem('mnfg_id');
+  location.href = 'login.html';
+}
+
+renderContacts();
+syncContacts();
+setInterval(syncContacts, 5000);
+</script>
 </body>
 </html>
