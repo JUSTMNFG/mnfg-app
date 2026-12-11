@@ -21,11 +21,13 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 <style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:Arial}
 body{background:#f0f2f5;padding:10px;padding-bottom:80px}
-.top{background:#1877f2;color:#fff;padding:12px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
-.top-actions{display:flex;gap:6px;align-items:center}
+.top{background:#1877f2;color:#fff;padding:12px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.top-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.status-bar{background:#fff;padding:8px 12px;border-radius:8px;margin-top:8px;font-size:12px;color:#333;border-left:4px solid #1877f2;word-break:break-word}
 .card{background:#fff;padding:10px 12px;border-radius:10px;margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:10px;box-shadow:0 1px 3px rgba(0,0,0,.07)}
 .item-info{flex:1;min-width:0;word-break:break-word}
 .smallBtn{font-size:11px;padding:5px 9px;border:none;border-radius:6px;color:#fff;cursor:pointer;font-weight:bold}
+.test{background:#2e7d32}
 .del{background:#ff3b30}
 .clear{background:#ff9800}
 .lock{background:#d93025}
@@ -37,11 +39,13 @@ body{background:#f0f2f5;padding:10px;padding-bottom:80px}
 <div class="top">
   <b>MNFG Online - History</b>
   <div class="top-actions">
+    <button type="button" class="smallBtn test" onclick="addTestHistory()">+ Test Log</button>
     <button type="button" class="smallBtn clear" onclick="clearAll()">Clear All</button>
     <button type="button" class="smallBtn lock" onclick="lockApp()">🔒 Lock</button>
   </div>
 </div>
 
+<div id="syncStatus" class="status-bar">Checking Supabase history...</div>
 <div id="list"></div>
 
 <div class="bottom">
@@ -55,6 +59,7 @@ body{background:#f0f2f5;padding:10px;padding-bottom:80px}
 
 <script>
 const STORAGE_KEY = 'mnfg_history';
+const ACTIVE_ID = (localStorage.getItem('mnfg_id') || '').trim().toLowerCase();
 let data = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
 
 function escapeHtml(str){
@@ -64,6 +69,14 @@ function escapeHtml(str){
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+function setStatus(msg, isError){
+  const el = document.getElementById('syncStatus');
+  if(!el) return;
+  el.style.borderLeftColor = isError ? '#ff3b30' : '#2e7d32';
+  el.style.color = isError ? '#b71c1c' : '#1b5e20';
+  el.textContent = msg;
 }
 
 function saveLocal(){
@@ -98,16 +111,39 @@ async function syncHistory(){
       .order('created_at', { ascending: false })
       .limit(100);
 
-    if(!error && Array.isArray(rows)){
-      data = rows.map(row => ({
-        id: row.id,
-        t: (row.type ? row.type + ' - ' : '') + (row.detail || ''),
-        d: row.created_at ? new Date(row.created_at).toLocaleString() : ''
-      }));
-      saveLocal();
-      render();
+    if(error){
+      setStatus('Supabase Error: ' + error.message + ' (Local data shown)', true);
+      return;
     }
-  } catch (e) {}
+
+    data = (rows || []).map(row => ({
+      id: row.id,
+      t: (row.type ? row.type + ' - ' : '') + (row.detail || ''),
+      d: row.created_at ? new Date(row.created_at).toLocaleString() : ''
+    }));
+    saveLocal();
+    render();
+    setStatus('Live Online: Synced ' + data.length + ' history item(s)', false);
+  } catch (e) {
+    setStatus('Network/Connection Error: ' + (e.message || e), true);
+  }
+}
+
+async function addTestHistory(){
+  const detailText = `${ACTIVE_ID} test log at ${new Date().toLocaleTimeString()}`;
+  try {
+    const { error } = await sb
+      .from('history')
+      .insert([{ type: 'TEST', detail: detailText }]);
+
+    if(error){
+      setStatus('Insert failed: ' + error.message, true);
+      return;
+    }
+    await syncHistory();
+  } catch (e) {
+    setStatus('Insert error: ' + (e.message || e), true);
+  }
 }
 
 async function delOne(i){
@@ -117,8 +153,15 @@ async function delOne(i){
 
   if(item.id !== undefined && item.id !== null){
     try {
-      await sb.from('history').delete().eq('id', item.id);
-    } catch (e) {}
+      const { error } = await sb.from('history').delete().eq('id', item.id);
+      if(error){
+        setStatus('Delete failed: ' + error.message, true);
+        return;
+      }
+    } catch (e) {
+      setStatus('Delete error: ' + (e.message || e), true);
+      return;
+    }
   }
 
   data.splice(i, 1);
@@ -135,13 +178,21 @@ async function clearAll(){
 
   if(onlineIds.length){
     try {
-      await sb.from('history').delete().in('id', onlineIds);
-    } catch (e) {}
+      const { error } = await sb.from('history').delete().in('id', onlineIds);
+      if(error){
+        setStatus('Clear failed: ' + error.message, true);
+        return;
+      }
+    } catch (e) {
+      setStatus('Clear error: ' + (e.message || e), true);
+      return;
+    }
   }
 
   data = [];
   saveLocal();
   render();
+  setStatus('All history cleared', false);
 }
 
 function lockApp(){
