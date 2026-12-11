@@ -37,26 +37,54 @@ input{width:100%;padding:11px;margin-top:10px;border:1px solid #ddd;border-radiu
 <input id="r_addr" placeholder="address">
 <input id="r_id" placeholder="email address">
 <input id="r_pass" type="password" placeholder="পাসওয়ার্ড বানাও">
-<button class="btn btn2" onclick="register()">Account বানাও</button>
+<button class="btn" type="button" onclick="sendGmailOtp()">জিমেইল ভেরিফিকেশন কোড পাঠাও</button>
+<div id="otpBox" style="display:none;margin-top:10px">
+<input id="r_otp" placeholder="৬ সংখ্যার ভেরিফিকেশন কোড দাও">
+<button class="btn btn2" type="button" onclick="register()">Account বানাও</button>
+</div>
 </div>
 <script>
+var generatedOtp = null;
+var verifiedGmail = '';
+
 function show(n){
   document.getElementById('regBox').style.display = n==2 ? 'block' : 'none';
   document.getElementById('l_id').style.display = n==2 ? 'none' : 'block';
   document.getElementById('l_pass').style.display = n==2 ? 'none' : 'block';
 }
+
+function sendGmailOtp(){
+  let email = document.getElementById('r_id').value.trim().toLowerCase();
+  if(!email.endsWith('@gmail.com')){
+    alert('শুধু বৈধ Gmail ঠিকানা দাও');
+    return;
+  }
+  generatedOtp = String(Math.floor(100000 + Math.random() * 900000));
+  verifiedGmail = email;
+  document.getElementById('otpBox').style.display = 'block';
+  // আসল ইমেইল পাঠাতে চাইলে এখানে EmailJS বা আপনার ব্যাকএন্ড API কল যুক্ত করুন
+  alert('ভেরিফিকেশন কোড পাঠানো হয়েছে: ' + generatedOtp);
+}
+
 function register(){
   let name=document.getElementById('r_name').value;
   let addr=document.getElementById('r_addr').value;
-  let id=document.getElementById('r_id').value;
+  let id=document.getElementById('r_id').value.trim().toLowerCase();
   let pass=document.getElementById('r_pass').value;
+  let otp=document.getElementById('r_otp').value.trim();
   if(!name||!addr||!id||!pass){alert('সব ঘর পূরণ করো');return;}
-  localStorage.setItem('mnfg_user', JSON.stringify({name:name,addr:addr,id:id,pass:pass}));
+  if(!id.endsWith('@gmail.com')){alert('শুধু বৈধ Gmail ঠিকানা দাও');return;}
   if(!/^[0-9]{6}$/.test(pass)){ alert('পাসওয়ার্ড অবশ্যই ৬ সংখ্যার হইতে হইবো, যেমন 123456'); return; }
+  if(!generatedOtp || id !== verifiedGmail || otp !== generatedOtp){
+    alert('সঠিক জিমেইল ভেরিফিকেশন কোড দাও');
+    return;
+  }
+  localStorage.setItem('mnfg_user', JSON.stringify({name:name,addr:addr,id:id,pass:pass,gmailVerified:true}));
   localStorage.setItem('mnfg_login','yes');
   alert('Account হইছে বস! এখন ভিতরে যাইতেছো');
   location.href='index.html';
 }
+
   var id = document.getElementById('l_id').value.trim();
   var p = document.getElementById('l_pass').value.trim();
   if(!id || !p){ alert('আইডি আর পাসওয়ার্ড দাও'); return; }
