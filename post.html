@@ -1,27 +1,47 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Post - MNFG Online</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = "https://ujhjloihskutkazhaydc.supabase.co";
+const SUPABASE_KEY = "sb_publishable_EqE3D3fqYSf5C13Ds0wNyQ_ZeDHoJfH";
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+(function checkSession(){
+  const isLoggedIn = localStorage.getItem('mnfg_login') === 'yes';
+  const activeId = (localStorage.getItem('mnfg_id') || '').trim().toLowerCase();
+  if(!isLoggedIn || !activeId){
+    location.replace('login.html');
+  }
+})();
+</script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:Arial}
 body{background:#f0f2f5;padding:10px;padding-bottom:80px}
-.top{background:#1877f2;color:#fff;padding:12px;border-radius:10px}
-.card{background:#fff;padding:12px;border-radius:12px;margin-top:10px}
-.card input,.card textarea{width:100%;padding:10px;margin:5px 0;border:1px solid #ddd;border-radius:8px}
-.btn{background:#1877f2;color:#fff;border:none;padding:11px;width:100%;border-radius:8px;font-weight:bold}
-.bottom{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #ddd}
-.bottom a{flex:1;text-align:center;padding:12px;text-decoration:none;color:#000;font-size:13px}
+.top{background:#1877f2;color:#fff;padding:12px;border-radius:10px;display:flex;justify-content:space-between;align-items:center}
+.lock-btn{background:#ff3b30;color:#fff;border:none;padding:6px 12px;border-radius:8px;font-weight:bold;font-size:12px;cursor:pointer}
+.card{background:#fff;padding:12px;border-radius:12px;margin-top:10px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.card input,.card textarea{width:100%;padding:10px;margin:5px 0;border:1px solid #ddd;border-radius:8px;font-size:15px}
+.btn{background:#1877f2;color:#fff;border:none;padding:11px;width:100%;border-radius:8px;font-weight:bold;font-size:15px;cursor:pointer}
+.del-btn{background:#e74c3c;color:#fff;border:none;padding:5px 10px;border-radius:6px;font-size:12px;cursor:pointer;float:right}
+.post-body{margin-top:8px;white-space:pre-wrap;word-break:break-word;color:#222}
+.bottom{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #ddd;z-index:99}
+.bottom a{flex:1;text-align:center;padding:10px 4px;text-decoration:none;color:#000;font-size:12px}
 </style>
 </head>
 <body>
-<div class="top"><b>MNFG Online - Post</b></div>
+<div class="top">
+  <b>MNFG Online - Post</b>
+  <button type="button" class="lock-btn" onclick="lockApp()">🔒 Lock</button>
+</div>
 
 <div class="card">
 <input id="pName" placeholder="Your Name">
 <textarea id="pText" placeholder="What's on your mind?"></textarea>
-<button class="btn" onclick="addPost()">Post</button>
+<button type="button" class="btn" onclick="addPost()">Post</button>
 </div>
 
 <div id="postList"></div>
@@ -36,20 +56,142 @@ body{background:#f0f2f5;padding:10px;padding-bottom:80px}
 </div>
 
 <script>
-let posts = JSON.parse(localStorage.getItem('mnfg_posts')||'[]');
-function render(){
-document.getElementById('postList').innerHTML = posts.map(p=>`<div class="card"><b>${p.n}</b> <small>${p.t2}</small><p>${p.t}</p></div>`).join('') || '<p style="text-align:center;margin-top:10px">No post yet</p>';
+const STORAGE_KEY = 'mnfg_posts';
+
+function escapeHtml(str){
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
-function addPost(){
-let n=document.getElementById('pName').value||'Mamun';
-let t=document.getElementById('pText').value;
-if(!t) return alert('Post likho');
-posts.unshift({n,t,t2:new Date().toLocaleString()});
-localStorage.setItem('mnfg_posts',JSON.stringify(posts));
-document.getElementById('pText').value='';
-render();
+
+(function setDefaultName(){
+  const savedName = (localStorage.getItem('mnfg_name') || '').trim();
+  const nameInput = document.getElementById('pName');
+  if(nameInput && savedName){
+    nameInput.value = savedName;
+  }
+})();
+
+function getLocalPosts(){
+  return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
 }
-render();
+
+function saveLocalPosts(list){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+}
+
+function renderPosts(items){
+  const listEl = document.getElementById('postList');
+  if(!items || !items.length){
+    listEl.innerHTML = '<p style="text-align:center;margin-top:14px;color:#666">No post yet</p>';
+    return;
+  }
+
+  listEl.innerHTML = items.map(p => {
+    const safeName = escapeHtml(p.name || 'Mamun');
+    const safeText = escapeHtml(p.text || '');
+    const safeTime = escapeHtml(p.timeStr || '');
+    const postId = p.id !== undefined && p.id !== null ? String(p.id) : '';
+    return `<div class="card">
+      ${postId ? `<button type="button" class="del-btn" onclick="deletePost('${escapeHtml(postId)}')">Delete</button>` : ''}
+      <b>${safeName}</b> <small style="color:#777">${safeTime}</small>
+      <div class="post-body">${safeText}</div>
+    </div>`;
+  }).join('');
+}
+
+async function loadPosts(){
+  const localItems = getLocalPosts();
+  renderPosts(localItems);
+
+  try {
+    const { data, error } = await sb
+      .from('posts')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(50);
+
+    if(!error && Array.isArray(data)){
+      const mapped = data.map(row => ({
+        id: row.id,
+        name: row.author_name || row.name || 'Mamun',
+        text: row.text || '',
+        timeStr: row.created_at ? new Date(row.created_at).toLocaleString() : ''
+      }));
+      saveLocalPosts(mapped);
+      renderPosts(mapped);
+    }
+  } catch (e) {
+    // Supabase কানেকশন না পেলে লোকাল পোস্টই দেখানো হবে
+  }
+}
+
+async function addPost(){
+  const rawName = document.getElementById('pName').value.trim();
+  const rawText = document.getElementById('pText').value.trim();
+  const defaultName = (localStorage.getItem('mnfg_name') || '').trim() || 'Mamun';
+  const name = rawName || defaultName;
+
+  if(!rawText){
+    alert('Post likho');
+    return;
+  }
+
+  const nowStr = new Date().toLocaleString();
+  const tempItem = {
+    id: 'local_' + Date.now(),
+    name: name,
+    text: rawText,
+    timeStr: nowStr
+  };
+
+  try {
+    const { data, error } = await sb
+      .from('posts')
+      .insert([{ text: rawText }])
+      .select();
+
+    if(error){
+      const updated = [tempItem, ...getLocalPosts()];
+      saveLocalPosts(updated);
+      renderPosts(updated);
+    } else {
+      await sb.from('history').insert([{ type: 'POST', detail: name + ': ' + rawText }]);
+      await loadPosts();
+    }
+  } catch (e) {
+    const updated = [tempItem, ...getLocalPosts()];
+    saveLocalPosts(updated);
+    renderPosts(updated);
+  }
+
+  document.getElementById('pText').value = '';
+}
+
+async function deletePost(id){
+  if(!confirm('Delete this post?')) return;
+
+  if(!String(id).startsWith('local_')){
+    try {
+      await sb.from('posts').delete().eq('id', id);
+    } catch (e) {}
+  }
+
+  const filtered = getLocalPosts().filter(item => String(item.id) !== String(id));
+  saveLocalPosts(filtered);
+  renderPosts(filtered);
+}
+
+function lockApp(){
+  localStorage.setItem('mnfg_login', 'no');
+  localStorage.removeItem('mnfg_id');
+  location.href = 'login.html';
+}
+
+loadPosts();
 </script>
 </body>
 </html>
