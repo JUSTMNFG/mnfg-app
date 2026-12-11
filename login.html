@@ -42,8 +42,9 @@ input{width:100%;padding:11px;margin-top:10px;border:1px solid #ddd;border-radiu
 </div>
 <script>
 function show(n){
-  document.getElementById('loginBox').style.display = n==1 ? 'block' : 'none';
   document.getElementById('regBox').style.display = n==2 ? 'block' : 'none';
+  document.getElementById('l_id').style.display = n==2 ? 'none' : 'block';
+  document.getElementById('l_pass').style.display = n==2 ? 'none' : 'block';
 }
 function register(){
   let name=document.getElementById('r_name').value;
