@@ -1,107 +1,98 @@
 <!DOCTYPE html>
-<html lang="bn">
+<html>
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Login - MNFG</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Login - MNFG Online</title>
 <style>
-body{font-family:sans-serif;background:#0f172a;color:#fff;display:flex;justify-content:center;padding:16px;margin:0}
-.card{background:#1e293b;padding:20px;border-radius:16px;width:100%;max-width:380px}
-h2{text-align:center}
-.tabs{display:flex;gap:8px;margin-bottom:12px}
-.tabs button{flex:1;padding:10px;border:0;border-radius:8px;background:#334155;color:#fff;font-weight:bold}
-.tabs button.active{background:#22c55e}
-input{width:100%;padding:12px;margin:7px 0;border-radius:8px;border:0;box-sizing:border-box}
-button.main{width:100%;padding:12px;margin:7px 0;border:0;border-radius:8px;background:#22c55e;font-weight:bold}
-button.tourist{width:100%;padding:12px;margin:7px 0;border:0;border-radius:8px;background:#334155;color:#fff}
-.small{font-size:13px;color:#94a3b8;text-align:center}
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial}
+body{background:#ffd6e7;padding:15px}
+.box{background:#fff;padding:18px;border-radius:12px;max-width:400px;margin:20px auto}
+input{width:100%;padding:11px;margin-top:10px;border:1px solid #ddd;border-radius:8px}
+.btn{width:100%;padding:12px;margin-top:12px;background:#1877f2;color:#fff;border:none;border-radius:8px;font-weight:bold;font-size:15px}
+.btn2{background:#25D366}
+.tab{display:flex;gap:8px}
+.tab button{flex:1;padding:10px;border:none;border-radius:8px;font-weight:bold}
 </style>
 </head>
-<body>
-<div class="card">
-<h2>MNFG Login</h2>
-<div class="tabs">
-<button id="tabLogin" class="active" onclick="showTab('login')">লগইন</button>
-<button id="tabReg" onclick="showTab('reg')">রেজিস্টার</button>
+  <body>
+<div class="box">
+<h2 style="text-align:center;color:#A67C00;font-family:Arial,sans-serif;font-size:50px;font-weight:bold">MNFG Online</h2>
+<div style="height:5px;background:linear-gradient(90deg,#00E676,#00B0FF);border-radius:10px;margin-top:20px"></div>
+  <input id="l_id" placeholder="আইডি / মোবাইল নাম্বার">
+  <input id="l_pass" type="password" placeholder="পাসওয়ার্ড" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:10px;margin-top:10px;font-size:16px">
+<button id="t1" onclick="show(1)" style="width:100%;padding:12px;background:#007bff;color:white;border:none;border-radius:10px;font-size:16px;font-weight:bold;margin-top:10px">Login</button>
+<div style="text-align:right;margin-top:8px"><a href="#" onclick="alert('আইডি / মোবাইল নাম্বার দিলে নতুন পাসওয়ার্ড পাঠানো হবে');return false" style="color:#007bff;font-size:14px;text-decoration:none">Forget Password?</a></div>
+<div style="height:5px;background:linear-gradient(90deg,#FF4081,#FFEA00);border-radius:10px;margin-top:80px"></div>
+ <button id="t2" onclick="show(2)" style="width:100%;padding:12px;background:white;color:#333;border:1px solid #ddd;border-radius:10px;font-size:16px;font-weight:bold;margin-top:10px">নতুন Account</button>
+<button onclick="loginWithGoogle()" style="width:100%;padding:12px;margin-top:10px;background:#fff;border:1px solid #ddd;border-radius:8px;font-weight:bold;display:flex;align-items:center;justify-content:center;gap:8px">
+<img src="https://www.google.com/favicon.ico" style="width:18px;height:18px"> Continue with Google
+</button>
+<button onclick="loginWithFacebook()" style="width:100%;padding:12px;margin-top:10px;background:#fff;border:1px solid #ddd;border-radius:8px;font-weight:bold;display:flex;align-items:center;justify-content:center;gap:8px">
+<img src="https://www.facebook.com/favicon.ico" style="width:18px;height:18px"> Continue with Facebook
+</button>
 </div>
-
-<div id="boxLogin">
-<input id="l_id" type="email" placeholder="তোমার Gmail লিখো">
-<input id="l_pass" type="password" placeholder="পাসওয়ার্ড দাও">
-<button class="main" onclick="login()">লগইন</button>
-<button class="tourist" onclick="touristLogin()">Tourist হিসাবে ঢুকো</button>
-<p class="small" id="lockMsg"></p>
-</div>
-
-<div id="boxReg" style="display:none">
-<input id="r_name" placeholder="তোমার নাম">
-<input id="r_addr" placeholder="ঠিকানা">
-<input id="r_id" type="email" placeholder="Gmail লিখো">
-<input id="r_pass" type="password" placeholder="পাসওয়ার্ড দাও (৬+ অক্ষর)">
-<button class="main" onclick="register()">নতুন অ্যাকাউন্ট</button>
+<div id="regBox" style="display:none">
+<input id="r_name" placeholder="your name">
+<input id="r_addr" placeholder="address">
+<input id="r_id" placeholder="email address">
+<input id="r_pass" type="password" placeholder="পাসওয়ার্ড বানাও">
+<button class="btn btn2" onclick="register()">Account বানাও</button>
 </div>
 </div>
-
 <script>
-const sb = supabase.createClient("https://jupcymnpuukxwtcxnnh.supabase.co","sb_publishable_G6VqH6Yt1cU0M3S9cJpL_AvYJ5bYfR");
-
-function showTab(t){
-  document.getElementById('boxLogin').style.display = t=='login'?'block':'none';
-  document.getElementById('boxReg').style.display = t=='reg'?'block':'none';
-  document.getElementById('tabLogin').className = t=='login'?'active':'';
-  document.getElementById('tabReg').className = t=='reg'?'active':'';
+function show(n){
+  document.getElementById('regBox').style.display = n==2 ? 'block' : 'none';
+  document.getElementById('l_id').style.display = n==2 ? 'none' : 'block';
+  document.getElementById('l_pass').style.display = n==2 ? 'none' : 'block';
 }
-
-// রেজিস্টার - Gmail দিয়া
-async function register(){
-  var name=document.getElementById('r_name').value.trim();
-  var addr=document.getElementById('r_addr').value.trim();
-  var email=document.getElementById('r_id').value.trim();
-  var pass=document.getElementById('r_pass').value;
-  if(!name||!addr) return alert('নাম আর ঠিকানা দাও');
-  if(!email.includes('@gmail.com')) return alert('শুধু Gmail দাও');
-  if(pass.length<6) return alert('পাসওয়ার্ড ৬ অক্ষরের বেশি দাও');
-  const {data,error}=await sb.auth.signUp({email:email,password:pass});
-  if(error) return alert(error.message);
-  localStorage.setItem('mnfg_user',JSON.stringify({id:email,name:name,addr:addr,pass:pass}));
-  alert('অ্যাকাউন্ট হইছে! এখন লগইন করো');
-  showTab('login');
-}
-
-// লগইন - Gmail + Supabase
-async function login(){
-  var lockUntil=Number(localStorage.getItem('mnfg_lockUntil')||0);
-  if(Date.now()<lockUntil){
-    var left=Math.ceil((lockUntil-Date.now())/60000);
-    document.getElementById('lockMsg').innerText='লক আছে, '+left+' মিনিট পরে চেষ্টা করো';
-    return;
-  }
-  var email=document.getElementById('l_id').value.trim();
-  var p=document.getElementById('l_pass').value;
-  if(!email.includes('@gmail.com')) return alert('শুধু Gmail দাও');
-  const {data,error}=await sb.auth.signInWithPassword({email:email,password:p});
-  if(error){
-    var f=Number(localStorage.getItem('mnfg_fail')||0)+1;
-    localStorage.setItem('mnfg_fail',f);
-    if(f>=3){ localStorage.setItem('mnfg_lockUntil',Date.now()+10*60*1000); localStorage.setItem('mnfg_fail',0); alert('৩ বার ভুল, ১০ মিনিট লক'); }
-    else alert(error.message);
-    return;
-  }
-  localStorage.setItem('mnfg_fail',0);
+function register(){
+  let name=document.getElementById('r_name').value;
+  let addr=document.getElementById('r_addr').value;
+  let id=document.getElementById('r_id').value;
+  let pass=document.getElementById('r_pass').value;
+  if(!name||!addr||!id||!pass){alert('সব ঘর পূরণ করো');return;}
+  localStorage.setItem('mnfg_user', JSON.stringify({name:name,addr:addr,id:id,pass:pass}));
+  if(!/^[0-9]{6}$/.test(pass)){ alert('পাসওয়ার্ড অবশ্যই ৬ সংখ্যার হইতে হইবো, যেমন 123456'); return; }
   localStorage.setItem('mnfg_login','yes');
-  localStorage.setItem('mnfg_email',email);
-  localStorage.setItem('mnfg_uid',data.user.id);
-  var old=JSON.parse(localStorage.getItem('mnfg_user')||'{}');
-  if(!old.name) localStorage.setItem('mnfg_user',JSON.stringify({id:email,name:email.split('@')[0],addr:'',pass:p}));
-  alert('লগইন হইছে!');
+  alert('Account হইছে বস! এখন ভিতরে যাইতেছো');
   location.href='index.html';
 }
+ function login(){
+  var id = document.getElementById('l_id').value.trim();
+  var p = document.getElementById('l_pass').value.trim();
+  if(!id || !p){ alert('আইডি আর পাসওয়ার্ড দাও'); return; }
 
-function touristLogin(){
-  localStorage.setItem('mnfg_login','tourist');
-  location.href='index.html';
-}
+  // লক চেক
+  var lockUntil = localStorage.getItem('mnfg_lock_until');
+  if(lockUntil && Date.now() < Number(lockUntil)){
+    var left = Math.ceil((Number(lockUntil)-Date.now())/60000);
+    alert('৩ বার ভুল দিছো! '+left+' মিনিট পর আবার চেষ্টা করো।');
+    return;
+  }
+
+  var u = JSON.parse(localStorage.getItem('mnfg_user') || 'null');
+  if(u && u.id==id && u.pass==p){
+    localStorage.setItem('mnfg_fail','0');
+    localStorage.setItem('mnfg_login','yes');
+    localStorage.setItem('mnfg_name', u.name);
+    localStorage.setItem('mnfg_id', u.id);
+    localStorage.setItem('mnfg_addr', u.addr);
+    location.href='index.html';
+  } else {
+    var fail = Number(localStorage.getItem('mnfg_fail')||'0') + 1;
+    localStorage.setItem('mnfg_fail', fail);
+    if(fail >= 3){
+      localStorage.setItem('mnfg_lock_until', Date.now() + 5*60*1000);
+      localStorage.setItem('mnfg_fail','0');
+      alert('৩ বার ভুল পাসওয়ার্ড! ৫ মিনিটের জন্য লক হইয়া গেছে।');
+    } else {
+      alert('আইডি / পাসওয়ার্ড মিলে নাই! বাকি আছে '+(3-fail)+' বার');
+    }
+  }
+ } 
+function loginWithGoogle(){ alert('Google Login এখনো চালু হয় নাই, নতুন Account দিয়া ঢুকো'); }
+function loginWithFacebook(){ alert('Facebook Login এখনো চালু হয় নাই, নতুন Account দিয়া ঢুকো'); }
 </script>
 </body>
 </html>
