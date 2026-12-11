@@ -40,40 +40,35 @@ input{width:100%;padding:11px;margin-top:10px;border:1px solid #ddd;border-radiu
 <button class="btn btn2" onclick="register()">Account বানাও</button>
 </div>
 </div>
-
 <script>
 function show(n){
-  document.getElementById('loginBox').style.display = n==1?'block':'none';
-  document.getElementById('regBox').style.display = n==2?'block':'none';
+  document.getElementById('loginBox').style.display = n==1 ? 'block' : 'none';
+  document.getElementById('regBox').style.display = n==2 ? 'block' : 'none';
 }
 function register(){
-  let name=document.getElementById('r_name').value, addr=document.getElementById('r_addr').value, id=document.getElementById('r_id').value, pass=document.getElementById('r_pass').value;
+  let name=document.getElementById('r_name').value;
+  let addr=document.getElementById('r_addr').value;
+  let id=document.getElementById('r_id').value;
+  let pass=document.getElementById('r_pass').value;
   if(!name||!addr||!id||!pass){alert('সব ঘর পূরণ করো');return;}
-  localStorage.setItem('mnfg_user', JSON.stringify({name,addr,id,pass}));
+  localStorage.setItem('mnfg_user', JSON.stringify({name:name,addr:addr,id:id,pass:pass}));
   localStorage.setItem('mnfg_login','yes');
   alert('Account হইছে বস! এখন ভিতরে যাইতেছো');
   location.href='index.html';
 }
 function login(){
-  let id=document.getElementById('l_id').value, pass=document.getElementById('l_pass').value;
-  let u=JSON.parse(localStorage.getItem('mnfg_user')||'null');
+  let id=document.getElementById('l_id').value;
+  let pass=document.getElementById('l_pass').value;
+  let u=JSON.parse(localStorage.getItem('mnfg_user'));
   if(u && u.id==id && u.pass==pass){
     localStorage.setItem('mnfg_login','yes');
     location.href='index.html';
-  } else { alert('আইডি বা পাসওয়ার্ড ভুল'); }
+  } else {
+    alert('আইডি / পাসওয়ার্ড মিলে নাই। আগে নতুন Account খুলো');
+  }
 }
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script>
-const supabase = window.supabase.createClient('https://ujhjloihskutkazhaydc.supabase.co','sb_publishable_EqE3D3fqYSf5C13Ds0wNyQ_ZeDHoJfH');
-
-async function loginWithGoogle(){
-  const { error } = await supabase.auth.signInWithOAuth({ provider:'google', options:{ redirectTo: window.location.origin + '/index.html' } });
-  if(error) alert(error.message);
-}
-async function loginWithFacebook(){
-  const { error } = await supabase.auth.signInWithOAuth({ provider:'facebook', options:{ redirectTo: window.location.origin + '/index.html' } });
-  if(error) alert('Facebook চালু করতে Supabase এ Facebook Enable করতে হবে');
-}
+function loginWithGoogle(){ alert('Google Login এখনো চালু হয় নাই, নতুন Account দিয়া ঢুকো'); }
+function loginWithFacebook(){ alert('Facebook Login এখনো চালু হয় নাই, নতুন Account দিয়া ঢুকো'); }
 </script>
 </body>
 </html>
