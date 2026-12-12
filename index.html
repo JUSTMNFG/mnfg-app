@@ -25,8 +25,6 @@ body{background:#ffffff;color:#0f172a;padding-bottom:84px}
 .top b{font-size:20px}
 .top span{font-size:12px;background:#42b72a;padding:3px 8px;border-radius:10px}
 .lang{position:absolute;right:8px;top:14px;background:#fff;color:#1877f2;border:none;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:bold;cursor:pointer}
-.admin-mini{position:absolute;left:8px;top:14px;background:#ff9800;color:#fff;border:none;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:bold;cursor:pointer}
-.admin-mini.on{background:#2e7d32}
 .tabs{display:flex;gap:8px;padding:10px;position:sticky;top:48px;background:#f8fafc;z-index:9;border-bottom:1px solid #e2e8f0}
 .tabs button{flex:1;padding:10px;border:1px solid #e2e8f0;border-radius:20px;background:#fff;font-weight:bold;cursor:pointer}
 .tabs button.active{background:#1877f2;color:#fff;border-color:#1877f2}
@@ -55,7 +53,6 @@ input,textarea,select{width:100%;padding:11px 14px;border:1px solid #cbd5e1;bord
 </head>
 <body>
 <div class="top" style="position:relative">
-  <button class="admin-mini" type="button" onclick="toggleAdminMode()" id="adminBtn">🛡️ Admin</button>
   <button class="lang" type="button" onclick="toggleLang()" id="langBtn">বাংলা</button>
   <b>MNFG Online</b><br><span id="onlineTxt">● ONLINE</span>
 </div>
@@ -104,7 +101,7 @@ input,textarea,select{width:100%;padding:11px 14px;border:1px solid #cbd5e1;bord
         <input id="dirCompanyName" type="text" placeholder="Company Name *">
         <input id="dirCompanyPhone" type="text" placeholder="Phone Number *">
         <textarea id="dirCompanyAddr" placeholder="Address *"></textarea>
-        <input id="dirCompanyPhoto" type="text" placeholder="Company Profile Photo URL (JPG/PNG/WebP)">
+        <input id="dirCompanyPhoto" type="text" placeholder="Company Profile Photo URL (JPG/JPEG/PNG/WebP)">
         <input id="dirCompanyFile" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" onchange="handleCompanyPhotoFile(this)">
         <small style="display:block;margin-bottom:8px">Allowed: JPG, JPEG, PNG, WebP (Max 5 MB)</small>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -154,7 +151,7 @@ input,textarea,select{width:100%;padding:11px 14px;border:1px solid #cbd5e1;bord
 <script>
 const MNFG_ID = (localStorage.getItem('mnfg_id') || '').trim().toLowerCase();
 const ADMIN_PASS_HASH = "8f4b2b7a9e6d5c1f3a0b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f";
-const ADMIN_EMAIL = "";
+const ADMIN_EMAIL = "mnfgstudio@gmail.com";
 const ADMIN_KEY = "mnfg_admin_unlocked";
 const ADMIN_ATTEMPT_KEY = "mnfg_admin_attempts";
 const SECRET_PIN_KEY = "mnfg_secret_pin_" + (MNFG_ID || "guest");
@@ -200,12 +197,7 @@ async function sha256(t){
 }
 
 function updateAdmin(){
-  const btn = document.getElementById('adminBtn');
   const dirPanel = document.getElementById('dirAdminPanel');
-  if(btn){
-    btn.classList.toggle('on', isAdmin);
-    btn.innerText = isAdmin ? '🔓 Admin ON' : '🛡️ Admin';
-  }
   if(dirPanel){
     dirPanel.style.display = isAdmin ? 'block' : 'none';
   }
@@ -214,11 +206,10 @@ function updateAdmin(){
   renderDirectoryActivities();
 }
 
-async function toggleAdminMode(){
+async function unlockAdminPanel(){
   if(isAdmin){
-    isAdmin = false;
-    sessionStorage.removeItem(ADMIN_KEY);
     updateAdmin();
+    await loadDirectoryAll();
     return;
   }
   const lockState = JSON.parse(sessionStorage.getItem(ADMIN_ATTEMPT_KEY) || '{"count":0,"until":0}');
@@ -226,13 +217,11 @@ async function toggleAdminMode(){
     alert(`Too many failed attempts. Try again in ${Math.ceil((lockState.until - Date.now()) / 1000)}s.`);
     return;
   }
-  if(ADMIN_EMAIL){
-    const emailInput = (prompt('Authorized Admin Gmail:') || '').trim().toLowerCase();
-    if(emailInput !== ADMIN_EMAIL.toLowerCase()){
-      recordFailedAdminAttempt(lockState);
-      alert('Unauthorized Gmail ID');
-      return;
-    }
+  const emailInput = (prompt('Authorized Admin Gmail:') || '').trim().toLowerCase();
+  if(emailInput !== ADMIN_EMAIL.toLowerCase()){
+    recordFailedAdminAttempt(lockState);
+    alert('Unauthorized Gmail ID');
+    return;
   }
   const pass = prompt('Admin Password:');
   if(!pass) return;
@@ -246,6 +235,12 @@ async function toggleAdminMode(){
     recordFailedAdminAttempt(lockState);
     alert('Wrong admin password');
   }
+}
+
+function lockAdminPanel(){
+  isAdmin = false;
+  sessionStorage.removeItem(ADMIN_KEY);
+  updateAdmin();
 }
 
 function recordFailedAdminAttempt(lockState){
@@ -323,7 +318,7 @@ function handleCompanyPhotoFile(input){
 
 async function logDirectoryActivity(actionName, targetName, details = ''){
   await sb.from('directory_activity_logs').insert([{
-    action_name: actionName, actor_id: MNFG_ID || 'admin', target_name: targetName, details
+    action_name: actionName, actor_id: ADMIN_EMAIL, target_name: targetName, details
   }]);
 }
 
@@ -492,7 +487,7 @@ async function saveDirectoryCompany(targetStatus){
   );
   if(dup && !confirm(`সম্ভাব্য Duplicate কোম্পানি পাওয়া গেছে (${dup.name} - ${dup.phone})। তবুও এগোবেন?`)) return;
 
-  const payload = { sector_id: Number(sector_id), name, phone, address, photo_url, status: targetStatus, created_by: MNFG_ID, updated_at: new Date().toISOString() };
+  const payload = { sector_id: Number(sector_id), name, phone, address, photo_url, status: targetStatus, created_by: ADMIN_EMAIL, updated_at: new Date().toISOString() };
   if(editId){
     const { error } = await sb.from('directory_companies').update(payload).eq('id', editId);
     if(error) return alert(error.message);
@@ -662,3 +657,5 @@ setInterval(loadDirectoryAll, 5000);
 </div>
 </body>
 </html>
+
+  
