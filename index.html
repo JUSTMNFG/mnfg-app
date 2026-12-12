@@ -90,6 +90,10 @@ input,textarea,select{width:100%;padding:11px;border:1px solid #ddd;border-radiu
   </div>
 
   <!-- LAYER 2: PERSONAL SECRET CONTACTS -->
+  <div class="card" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+  <input id="secretPinInput" type="password" placeholder="Secret PIN" oninput="onSecretPinChange()" style="flex:1;min-width:140px;margin-bottom:0">
+  <button type="button" class="btn" onclick="lockSecretSession()" style="width:auto;padding:10px 14px;font-size:13px;background:#546e7a">🔒 Lock Secret</button>
+  </div>
   <div id="layerSecret" style="display:none">
     <div class="card">
       <h3 data-i18n="saveContact">Save Secret Contact</h3><br>
