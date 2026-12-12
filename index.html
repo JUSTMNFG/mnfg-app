@@ -84,7 +84,13 @@ input,textarea,select{width:100%;padding:11px 14px;border:1px solid #cbd5e1;bord
 
     <div class="card" id="dirAdminPanel" style="display:none">
       <h3 style="margin-bottom:10px">Secret Admin Dashboard</h3>
-
+      <div class="sub-box">
+        <b>Change Admin Password (Online)</b>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <input id="newAdminPassInput" type="password" placeholder="New Admin Password (min 6 chars)" style="margin-bottom:0">
+          <button type="button" class="btn" style="width:auto;padding:0 14px" onclick="changeAdminPasswordOnline()">Update</button>
+        </div>
+      </div>
       <div class="sub-box">
         <b>Sector Management</b>
         <div style="display:flex;gap:8px;margin-top:8px">
