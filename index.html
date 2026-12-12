@@ -782,7 +782,44 @@ function bindTitleFiveTapAdminTrigger(){
 }
 
 bindTitleFiveTapAdminTrigger();
-         
+  (function initMnfgFiveTapTrigger(){
+  let tapCount = 0;
+  let tapTimer = null;
+
+  function attachTap(){
+    const titleEl = document.querySelector('.top b');
+    if(!titleEl || titleEl.dataset.mnfgFiveTapBound === '1') return;
+    titleEl.dataset.mnfgFiveTapBound = '1';
+    titleEl.style.cursor = 'pointer';
+    titleEl.style.pointerEvents = 'auto';
+    titleEl.style.userSelect = 'none';
+
+    titleEl.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      tapCount += 1;
+      clearTimeout(tapTimer);
+      tapTimer = setTimeout(() => {
+        tapCount = 0;
+      }, 2500);
+
+      if(tapCount >= 5){
+        tapCount = 0;
+        clearTimeout(tapTimer);
+        if(typeof unlockAdminPanel === 'function'){
+          unlockAdminPanel();
+        }
+      }
+    });
+  }
+
+  if(document.readyState === 'loading'){
+    document.addEventListener('DOMContentLoaded', attachTap);
+  } else {
+    attachTap();
+  }
+})();
+  
 </script>
 <div style="position:fixed;bottom:0;left:0;right:0;background:white;padding:10px;border-top:1px solid #ddd;text-align:center;z-index:999">
   <button type="button" onclick="lockApp()" style="background:#ff3b30;color:white;border:none;padding:10px 30px;border-radius:20px;font-size:16px;width:90%;cursor:pointer">🔒 Lock / Log Out</button>
