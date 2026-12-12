@@ -369,6 +369,42 @@ const { data: deleted, error: dErr } = await sb.rpc('delete_secret_contact', {
   p_pin: secretPin,
   p_id: Number(id)
 });
+  const SECRET_PIN_KEY = 'mnfg_secret_pin_' + MNFG_ID;
+
+function getSecretPin(){
+  const inputEl = document.getElementById('secretPinInput');
+  const fromInput = (inputEl?.value || '').trim();
+  if(fromInput){
+    sessionStorage.setItem(SECRET_PIN_KEY, fromInput);
+    return fromInput;
+  }
+  return (sessionStorage.getItem(SECRET_PIN_KEY) || '').trim();
+}
+
+function onSecretPinChange(){
+  const val = (document.getElementById('secretPinInput')?.value || '').trim();
+  if(val){
+    sessionStorage.setItem(SECRET_PIN_KEY, val);
+  } else {
+    sessionStorage.removeItem(SECRET_PIN_KEY);
+  }
+  renderSecret();
+}
+
+function lockSecretSession(){
+  sessionStorage.removeItem(SECRET_PIN_KEY);
+  const inputEl = document.getElementById('secretPinInput');
+  const searchEl = document.getElementById('secSearch');
+  if(inputEl) inputEl.value = '';
+  if(searchEl) searchEl.value = '';
+  renderSecret();
+}
+
+function restoreSecretPinInput(){
+  const saved = sessionStorage.getItem(SECRET_PIN_KEY) || '';
+  const inputEl = document.getElementById('secretPinInput');
+  if(inputEl && saved) inputEl.value = saved;
+}
 </script>
 <div style="position:fixed;bottom:0;left:0;right:0;background:white;padding:10px;border-top:1px solid #ddd;text-align:center;z-index:999">
   <button type="button" onclick="lockApp()" style="background:#ff3b30;color:white;border:none;padding:10px 30px;border-radius:20px;font-size:16px;width:90%;cursor:pointer">🔒 Lock / Log Out</button>
