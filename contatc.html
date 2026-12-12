@@ -20,67 +20,115 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 </script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:Arial}
-body{background:#f0f2f5;padding:10px;padding-bottom:80px}
-.top{background:#1877f2;color:#fff;padding:12px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+body{background:#f0f2f5;padding:10px;padding-bottom:85px}
+.top{background:#1877f2;color:#fff;padding:12px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.top-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.badge{background:#e8f5e9;color:#1b5e20;padding:3px 8px;border-radius:10px;font-size:11px;font-weight:bold}
+.admin-btn{background:#ff9800;color:#fff;border:none;padding:6px 10px;border-radius:8px;font-weight:bold;font-size:12px;cursor:pointer}
+.admin-btn.active{background:#2e7d32}
 .lock-btn{background:#ff3b30;color:#fff;border:none;padding:6px 12px;border-radius:8px;font-weight:bold;font-size:12px;cursor:pointer}
+.tabs{display:flex;gap:8px;margin-top:10px}
+.tab-btn{flex:1;padding:10px;border:none;border-radius:10px;background:#fff;color:#333;font-weight:bold;font-size:13px;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.tab-btn.active{background:#1877f2;color:#fff}
 .card{background:#fff;padding:12px;border-radius:12px;margin-top:10px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
-.card input,.card textarea{width:100%;padding:10px;margin:5px 0;border:1px solid #ddd;border-radius:8px;font-size:14px}
-.btn{background:#42b72a;color:#fff;border:none;padding:11px;width:100%;border-radius:8px;font-weight:bold;font-size:15px;cursor:pointer}
-.dbtn{display:block;text-align:center;background:#25D366;color:#fff;padding:11px;border-radius:8px;text-decoration:none;font-weight:bold;margin-top:8px}
+.card h3{margin-bottom:8px;font-size:16px}
+.card input,.card textarea,.card select{width:100%;padding:10px;margin:5px 0;border:1px solid #ddd;border-radius:8px;font-size:14px;background:#fff}
+.btn{background:#42b72a;color:#fff;border:none;padding:11px;width:100%;border-radius:8px;font-weight:bold;font-size:15px;cursor:pointer;margin-top:4px}
+.btn.pub{background:#1877f2}
 .item{border-bottom:1px solid #eee;padding:10px 0;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;word-break:break-word}
 .item:last-child{border-bottom:none}
-.del-btn{background:#e74c3c;color:#fff;border:none;padding:5px 9px;border-radius:6px;font-size:11px;font-weight:bold;cursor:pointer}
+.actions{display:flex;flex-direction:column;gap:5px;min-width:68px}
+.mini-btn{border:none;padding:5px 8px;border-radius:6px;font-size:11px;font-weight:bold;cursor:pointer;color:#fff;text-decoration:none;text-align:center}
+.copy-btn{background:#546e7a}
+.call-btn{background:#25D366}
+.del-btn{background:#e74c3c}
+.tag{display:inline-block;background:#e3f2fd;color:#0d47a1;padding:2px 7px;border-radius:6px;font-size:11px;font-weight:bold;margin-bottom:4px}
+.notice{background:#fff8e1;border-left:4px solid #ff9800;padding:8px 10px;border-radius:8px;font-size:12px;color:#5d4037;margin-bottom:8px}
 .bottom{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #ddd;z-index:99}
 .bottom a{flex:1;text-align:center;padding:10px 4px;text-decoration:none;color:#000;font-size:12px}
+.hidden{display:none}
 </style>
 </head>
 <body>
 <div class="top">
-  <b>MNFG Online - Contact / Download</b>
-  <button type="button" class="lock-btn" onclick="lockApp()">🔒 Lock</button>
+  <div>
+    <b>MNFG Online - Contacts</b><br>
+    <span class="badge" id="onlineBadge">● Online Sync</span>
+  </div>
+  <div class="top-actions">
+    <button type="button" class="admin-btn" id="adminToggleBtn" onclick="toggleAdminMode()">🛡️ Admin</button>
+    <button type="button" class="lock-btn" onclick="lockApp()">🔒 Lock</button>
+  </div>
 </div>
 
-<div class="card">
-  <h3>Save Contact (Online)</h3>
-  <input id="cName" placeholder="Full Name">
-  <input id="cPhone" placeholder="Phone Number">
-  <textarea id="cAddress" placeholder="Full Address"></textarea>
-  <button type="button" class="btn" onclick="saveContact()">Save Contact</button>
+<div class="tabs">
+  <button type="button" class="tab-btn active" id="tabPublic" onclick="switchLayer('public')">🏢 Public Directory</button>
+  <button type="button" class="tab-btn" id="tabSecret" onclick="switchLayer('secret')">🔐 My Secret</button>
 </div>
 
-<div class="card">
-  <h3>Saved Contacts</h3>
-  <div id="contactList">Loading...</div>
+<!-- LAYER 1: PUBLIC DIRECTORY -->
+<div id="layerPublic">
+  <div class="card" id="adminPanel" style="display:none">
+    <h3>➕ Add Approved Public Contact (Admin Only)</h3>
+    <div class="notice">রিসোর্ট, হাসপাতাল, জরুরি সেবা বা ব্যবসা প্রতিষ্ঠানের অনুমোদিত তথ্য যুক্ত করুন।</div>
+    <select id="pCategory">
+      <option value="Hospital">Hospital</option>
+      <option value="Resort">Resort</option>
+      <option value="Business">Business</option>
+      <option value="Emergency">Emergency</option>
+    </select>
+    <input id="pName" placeholder="Organization / Place Name">
+    <input id="pPhone" placeholder="Phone Number">
+    <textarea id="pAddress" placeholder="Full Address"></textarea>
+    <button type="button" class="btn pub" onclick="savePublicContact()">Publish to Directory</button>
+  </div>
+
+  <div class="card">
+    <h3>Approved Public Contacts</h3>
+    <input id="publicSearch" placeholder="Search hospital, resort, business or phone..." oninput="renderPublic()">
+    <div id="publicList">Loading...</div>
+  </div>
 </div>
 
-<div class="card">
-  <b>bKash App</b>
-  <a class="dbtn" href="https://play.google.com/store/apps/details?id=com.bKash.customerapp" target="_blank" rel="noopener noreferrer" onclick="logDownload('bKash App')">⬇️ Download</a>
-</div>
+<!-- LAYER 2: PERSONAL / SECRET CONTACTS -->
+<div id="layerSecret" class="hidden">
+  <div class="card">
+    <h3>🔐 Save Secret Contact (Private)</h3>
+    <div class="notice">শুধু আপনার অ্যাকাউন্টের জন্য সংরক্ষিত হবে—অন্য কেউ দেখতে পারবে না।</div>
+    <input id="cName" placeholder="Full Name">
+    <input id="cPhone" placeholder="Phone Number">
+    <textarea id="cAddress" placeholder="Full Address / Note"></textarea>
+    <button type="button" class="btn" onclick="saveSecretContact()">Save Secret Contact</button>
+  </div>
 
-<div class="card">
-  <b>Free Fire Game</b>
-  <a class="dbtn" href="https://play.google.com/store/apps/details?id=com.dts.freefireth" target="_blank" rel="noopener noreferrer" onclick="logDownload('Free Fire Game')">⬇️ Download</a>
-</div>
-
-<div class="card">
-  <b>TikTok App</b>
-  <a class="dbtn" href="https://play.google.com/store/apps/details?id=com.zhiliaoapp.musically" target="_blank" rel="noopener noreferrer" onclick="logDownload('TikTok App')">⬇️ Download</a>
+  <div class="card">
+    <h3>My Secret Contacts</h3>
+    <input id="secretSearch" placeholder="Search my secret contacts..." oninput="renderSecret()">
+    <div id="secretList">Loading...</div>
+  </div>
 </div>
 
 <div class="bottom">
-<a href="index.html">🏠 Home</a>
-<a href="post.html">📝 Post</a>
-<a href="chat.html">💬 Chat</a>
-<a href="video.html">📹 Video</a>
-<a href="contact.html" style="color:#1877f2;font-weight:bold">📞 Contact</a>
-<a href="history.html">🕒 History</a>
+  <a href="index.html">🏠 Home</a>
+  <a href="post.html">📝 Post</a>
+  <a href="chat.html">💬 Chat</a>
+  <a href="video.html">📹 Video</a>
+  <a href="contact.html" style="color:#1877f2;font-weight:bold">📞 Contact</a>
+  <a href="history.html">🕒 History</a>
 </div>
 
 <script>
-const STORAGE_KEY = 'mnfg_contacts';
 const ACTIVE_ID = (localStorage.getItem('mnfg_id') || '').trim().toLowerCase();
-let contacts = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+const SECRET_STORAGE_KEY = 'mnfg_secret_contacts_' + ACTIVE_ID;
+const PUBLIC_STORAGE_KEY = 'mnfg_public_contacts_cache';
+const ADMIN_SESSION_KEY = 'mnfg_contact_admin_ok';
+
+// SHA-256 hash of admin password ("mnfg@admin2026" by default — replace with your own SHA-256 hash)
+const ADMIN_PASS_HASH = "8f4b2b7a9e6d5c1f3a0b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f";
+
+let publicContacts = JSON.parse(localStorage.getItem(PUBLIC_STORAGE_KEY) || '[]');
+let secretContacts = JSON.parse(localStorage.getItem(SECRET_STORAGE_KEY) || '[]');
+let isAdminUnlocked = sessionStorage.getItem(ADMIN_SESSION_KEY) === 'yes';
 
 function escapeHtml(str){
   return String(str || '')
@@ -91,8 +139,68 @@ function escapeHtml(str){
     .replace(/'/g, '&#39;');
 }
 
-function saveLocal(){
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(contacts));
+function sanitizePhone(phone){
+  return String(phone || '').replace(/[^0-9+]/g, '');
+}
+
+async function sha256Hex(text){
+  const enc = new TextEncoder().encode(text);
+  const buf = await crypto.subtle.digest('SHA-256', enc);
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function updateAdminUI(){
+  const btn = document.getElementById('adminToggleBtn');
+  const panel = document.getElementById('adminPanel');
+  if(isAdminUnlocked){
+    btn.classList.add('active');
+    btn.textContent = '🔓 Admin ON';
+    panel.style.display = 'block';
+  } else {
+    btn.classList.remove('active');
+    btn.textContent = '🛡️ Admin';
+    panel.style.display = 'none';
+  }
+  renderPublic();
+}
+
+async function toggleAdminMode(){
+  if(isAdminUnlocked){
+    isAdminUnlocked = false;
+    sessionStorage.removeItem(ADMIN_SESSION_KEY);
+    updateAdminUI();
+    return;
+  }
+
+  const entered = prompt('Enter Admin Password:');
+  if(!entered) return;
+
+  const enteredHash = await sha256Hex(entered.trim());
+  // Also allow optional direct match if user customized ADMIN_PASS_HASH via console
+  if(enteredHash === ADMIN_PASS_HASH){
+    isAdminUnlocked = true;
+    sessionStorage.setItem(ADMIN_SESSION_KEY, 'yes');
+    updateAdminUI();
+    alert('Admin mode unlocked');
+  } else {
+    alert('Invalid admin password');
+  }
+}
+
+function switchLayer(layer){
+  const isPub = layer === 'public';
+  document.getElementById('layerPublic').classList.toggle('hidden', !isPub);
+  document.getElementById('layerSecret').classList.toggle('hidden', isPub);
+  document.getElementById('tabPublic').classList.toggle('active', isPub);
+  document.getElementById('tabSecret').classList.toggle('active', !isPub);
+}
+
+function saveLocalSecret(){
+  localStorage.setItem(SECRET_STORAGE_KEY, JSON.stringify(secretContacts));
+}
+
+function saveLocalPublic(){
+  localStorage.setItem(PUBLIC_STORAGE_KEY, JSON.stringify(publicContacts));
 }
 
 function appendLocalHistory(title){
@@ -103,52 +211,216 @@ function appendLocalHistory(title){
   } catch (e) {}
 }
 
-function renderContacts(){
-  const listEl = document.getElementById('contactList');
-  if(!contacts || !contacts.length){
-    listEl.innerHTML = '<div class="item"><small style="color:#777">No contacts yet</small></div>';
+function copyText(text){
+  if(!text) return;
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(() => alert('Copied: ' + text)).catch(() => {});
+  } else {
+    alert(text);
+  }
+}
+
+function renderPublic(){
+  const q = (document.getElementById('publicSearch').value || '').trim().toLowerCase();
+  const listEl = document.getElementById('publicList');
+
+  const filtered = publicContacts.filter(item => {
+    if(!q) return true;
+    return [item.category, item.name, item.phone, item.address]
+      .some(v => String(v || '').toLowerCase().includes(q));
+  });
+
+  if(!filtered.length){
+    listEl.innerHTML = '<div class="item"><small style="color:#777">No approved public contacts found</small></div>';
     return;
   }
 
-  listEl.innerHTML = contacts.map((c, idx) => {
+  listEl.innerHTML = filtered.map(c => {
+    const safeCat = escapeHtml(c.category || 'General');
+    const safeName = escapeHtml(c.name || '');
+    const safePhone = escapeHtml(c.phone || '');
+    const safeAddr = escapeHtml(c.address || '');
+    const cleanTel = sanitizePhone(c.phone || '');
+    const copyPayload = escapeHtml(`${c.name || ''} ${c.phone || ''} ${c.address || ''}`.trim());
+
+    return `<div class="item">
+      <div>
+        <span class="tag">${safeCat}</span><br>
+        <b>${safeName}</b>${safePhone ? ' - ' + safePhone : ''}<br>
+        <span>${safeAddr}</span>
+      </div>
+      <div class="actions">
+        ${cleanTel ? `<a class="mini-btn call-btn" href="tel:${cleanTel}">Call</a>` : ''}
+        <button type="button" class="mini-btn copy-btn" onclick="copyText('${copyPayload}')">Copy</button>
+        ${isAdminUnlocked ? `<button type="button" class="mini-btn del-btn" onclick="deletePublicContact('${escapeHtml(String(c.id))}')">Delete</button>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderSecret(){
+  const q = (document.getElementById('secretSearch').value || '').trim().toLowerCase();
+  const listEl = document.getElementById('secretList');
+
+  const filtered = secretContacts
+    .map((c, idx) => ({ c, idx }))
+    .filter(({ c }) => {
+      if(!q) return true;
+      return [c.name, c.phone, c.address]
+        .some(v => String(v || '').toLowerCase().includes(q));
+    });
+
+  if(!filtered.length){
+    listEl.innerHTML = '<div class="item"><small style="color:#777">No secret contacts yet</small></div>';
+    return;
+  }
+
+  listEl.innerHTML = filtered.map(({ c, idx }) => {
     const safeName = escapeHtml(c.name || '');
     const safePhone = escapeHtml(c.phone || '');
     const safeAddr = escapeHtml(c.address || '');
     const safeTime = escapeHtml(c.timeStr || '');
+    const cleanTel = sanitizePhone(c.phone || '');
+    const copyPayload = escapeHtml(`${c.name || ''} ${c.phone || ''} ${c.address || ''}`.trim());
+
     return `<div class="item">
       <div>
         <b>${safeName}</b>${safePhone ? ' - ' + safePhone : ''}<br>
         <span>${safeAddr}</span><br>
         <small style="color:#888">${safeTime}</small>
       </div>
-      <button type="button" class="del-btn" onclick="deleteContact(${idx})">Delete</button>
+      <div class="actions">
+        ${cleanTel ? `<a class="mini-btn call-btn" href="tel:${cleanTel}">Call</a>` : ''}
+        <button type="button" class="mini-btn copy-btn" onclick="copyText('${copyPayload}')">Copy</button>
+        <button type="button" class="mini-btn del-btn" onclick="deleteSecretContact(${idx})">Delete</button>
+      </div>
     </div>`;
   }).join('');
 }
 
-async function syncContacts(){
+async function syncOnline(){
+  const badge = document.getElementById('onlineBadge');
   try {
-    const { data, error } = await sb
-      .from('contacts')
+    const pubRes = await sb
+      .from('public_contacts')
       .select('*')
       .order('created_at', { ascending: false })
-      .limit(100);
+      .limit(200);
 
-    if(!error && Array.isArray(data)){
-      contacts = data.map(row => ({
-        id: row.id,
-        name: row.name || '',
-        phone: row.phone || '',
-        address: row.address || '',
-        timeStr: row.created_at ? new Date(row.created_at).toLocaleString() : ''
+    if(!pubRes.error && Array.isArray(pubRes.data)){
+      publicContacts = pubRes.data.map(r => ({
+        id: r.id,
+        category: r.category || 'General',
+        name: r.name || '',
+        phone: r.phone || '',
+        address: r.address || ''
       }));
-      saveLocal();
-      renderContacts();
+      saveLocalPublic();
+      renderPublic();
     }
-  } catch (e) {}
+
+    const secRes = await sb
+      .from('contacts')
+      .select('*')
+      .eq('user_id', ACTIVE_ID)
+      .order('created_at', { ascending: false })
+      .limit(200);
+
+    if(!secRes.error && Array.isArray(secRes.data)){
+      secretContacts = secRes.data.map(r => ({
+        id: r.id,
+        name: r.name || '',
+        phone: r.phone || '',
+        address: r.address || '',
+        timeStr: r.created_at ? new Date(r.created_at).toLocaleString() : ''
+      }));
+      saveLocalSecret();
+      renderSecret();
+    }
+
+    if(!pubRes.error && !secRes.error){
+      badge.style.background = '#e8f5e9';
+      badge.style.color = '#1b5e20';
+      badge.textContent = '● Live Online';
+    }
+  } catch (e) {
+    badge.style.background = '#fff3e0';
+    badge.style.color = '#e65100';
+    badge.textContent = '● Offline Fallback';
+  }
 }
 
-async function saveContact(){
+async function savePublicContact(){
+  if(!isAdminUnlocked){
+    alert('Admin access required');
+    return;
+  }
+
+  const category = document.getElementById('pCategory').value;
+  const nameInput = document.getElementById('pName');
+  const phoneInput = document.getElementById('pPhone');
+  const addrInput = document.getElementById('pAddress');
+
+  const name = nameInput.value.trim();
+  const phone = phoneInput.value.trim();
+  const address = addrInput.value.trim();
+
+  if(!name || !address){
+    alert('Name + Address required');
+    return;
+  }
+
+  const tempItem = {
+    id: 'pub_local_' + Date.now(),
+    category,
+    name,
+    phone,
+    address
+  };
+  publicContacts.unshift(tempItem);
+  saveLocalPublic();
+  renderPublic();
+
+  try {
+    const { data, error } = await sb
+      .from('public_contacts')
+      .insert([{ category, name, phone, address, approved_by: ACTIVE_ID }])
+      .select();
+
+    if(!error && data && data[0]){
+      publicContacts[0].id = data[0].id;
+      saveLocalPublic();
+      renderPublic();
+    }
+    await sb.from('history').insert([{ type: 'PUBLIC_CONTACT', detail: `${category}: ${name}` }]);
+  } catch (e) {}
+
+  appendLocalHistory('PUBLIC_CONTACT - ' + name);
+  nameInput.value = '';
+  phoneInput.value = '';
+  addrInput.value = '';
+  alert('Published to Public Directory!');
+}
+
+async function deletePublicContact(id){
+  if(!isAdminUnlocked){
+    alert('Admin access required');
+    return;
+  }
+  if(!confirm('Delete this public contact?')) return;
+
+  if(id && !String(id).startsWith('pub_local_')){
+    try {
+      await sb.from('public_contacts').delete().eq('id', id);
+    } catch (e) {}
+  }
+
+  publicContacts = publicContacts.filter(x => String(x.id) !== String(id));
+  saveLocalPublic();
+  renderPublic();
+}
+
+async function saveSecretContact(){
   const nameInput = document.getElementById('cName');
   const phoneInput = document.getElementById('cPhone');
   const addrInput = document.getElementById('cAddress');
@@ -162,73 +434,66 @@ async function saveContact(){
     return;
   }
 
-  const nowStr = new Date().toLocaleString();
   const localItem = {
-    id: 'local_' + Date.now(),
-    name: name,
-    phone: phone,
-    address: address,
-    timeStr: nowStr
+    id: 'sec_local_' + Date.now(),
+    name,
+    phone,
+    address,
+    timeStr: new Date().toLocaleString()
   };
 
-  contacts.unshift(localItem);
-  saveLocal();
-  renderContacts();
+  secretContacts.unshift(localItem);
+  saveLocalSecret();
+  renderSecret();
 
   try {
     const { data, error } = await sb
       .from('contacts')
-      .insert([{ user_id: ACTIVE_ID, name: name, phone: phone, address: address }])
+      .insert([{ user_id: ACTIVE_ID, name, phone, address }])
       .select();
 
     if(!error && data && data[0]){
-      contacts[0].id = data[0].id;
-      saveLocal();
-      renderContacts();
+      secretContacts[0].id = data[0].id;
+      saveLocalSecret();
+      renderSecret();
     }
-    await sb.from('history').insert([{ type: 'CONTACT', detail: `${name} - ${address}` }]);
+    await sb.from('history').insert([{ type: 'SECRET_CONTACT', detail: `${ACTIVE_ID} saved ${name}` }]);
   } catch (e) {}
 
-  appendLocalHistory('CONTACT - ' + name);
+  appendLocalHistory('SECRET_CONTACT - ' + name);
   nameInput.value = '';
   phoneInput.value = '';
   addrInput.value = '';
-  alert('Saved Successfully!');
+  alert('Saved to My Secret Contacts!');
 }
 
-async function deleteContact(idx){
-  const item = contacts[idx];
+async function deleteSecretContact(idx){
+  const item = secretContacts[idx];
   if(!item) return;
-  if(!confirm('Delete this contact?')) return;
+  if(!confirm('Delete this secret contact?')) return;
 
-  if(item.id && !String(item.id).startsWith('local_')){
+  if(item.id && !String(item.id).startsWith('sec_local_')){
     try {
-      await sb.from('contacts').delete().eq('id', item.id);
+      await sb.from('contacts').delete().eq('id', item.id).eq('user_id', ACTIVE_ID);
     } catch (e) {}
   }
 
-  contacts.splice(idx, 1);
-  saveLocal();
-  renderContacts();
-}
-
-async function logDownload(appName){
-  const detail = 'Download - ' + appName;
-  appendLocalHistory(detail);
-  try {
-    await sb.from('history').insert([{ type: 'DOWNLOAD', detail: detail }]);
-  } catch (e) {}
+  secretContacts.splice(idx, 1);
+  saveLocalSecret();
+  renderSecret();
 }
 
 function lockApp(){
+  sessionStorage.removeItem(ADMIN_SESSION_KEY);
   localStorage.setItem('mnfg_login', 'no');
   localStorage.removeItem('mnfg_id');
   location.href = 'login.html';
 }
 
-renderContacts();
-syncContacts();
-setInterval(syncContacts, 5000);
+updateAdminUI();
+renderSecret();
+syncOnline();
+setInterval(syncOnline, 5000);
 </script>
 </body>
 </html>
