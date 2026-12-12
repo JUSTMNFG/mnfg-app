@@ -66,10 +66,10 @@ input,textarea,select{width:100%;padding:11px;border:1px solid #ddd;border-radiu
     <button type="button" id="tabSec" onclick="switchLayer('secret')" data-i18n="secTab">🔐 My Secret</button>
   </div>
 
-  <!-- LAYER 1: PUBLIC APPROVED DIRECTORY -->
+  <!-- LAYER 1: PUBLIC DIRECTORY -->
   <div id="layerPublic">
-    <div class="card" id="adminPanel" style="display:none">
-      <h3 data-i18n="addPub">Add Approved Public Contact</h3><br>
+    <div class="card" id="publicPostBox">
+      <h3 data-i18n="addPub">Add Public Contact</h3><br>
       <select id="pCat">
         <option value="Hospital">Hospital</option>
         <option value="Resort">Resort</option>
@@ -83,18 +83,19 @@ input,textarea,select{width:100%;padding:11px;border:1px solid #ddd;border-radiu
     </div>
 
     <div class="card">
-      <h3 data-i18n="pubListTitle">Approved Public Contacts</h3><br>
+      <h3 data-i18n="pubListTitle">Public Contacts Directory</h3><br>
       <input id="pubSearch" data-i18n-ph="searchPh" placeholder="Search..." oninput="renderPublic()">
       <div id="publicList">Loading...</div>
     </div>
   </div>
 
   <!-- LAYER 2: PERSONAL SECRET CONTACTS -->
-  <div class="card" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-  <input id="secretPinInput" type="password" placeholder="Secret PIN" oninput="onSecretPinChange()" style="flex:1;min-width:140px;margin-bottom:0">
-  <button type="button" class="btn" onclick="lockSecretSession()" style="width:auto;padding:10px 14px;font-size:13px;background:#546e7a">🔒 Lock Secret</button>
-  </div>
   <div id="layerSecret" style="display:none">
+    <div class="card" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <input id="secretPinInput" type="password" placeholder="Secret PIN" oninput="onSecretPinChange()" style="flex:1;min-width:140px;margin-bottom:0">
+      <button type="button" class="btn" onclick="lockSecretSession()" style="width:auto;padding:10px 14px;font-size:13px;background:#546e7a">🔒 Lock Secret</button>
+    </div>
+
     <div class="card">
       <h3 data-i18n="saveContact">Save Secret Contact</h3><br>
       <input id="cName" data-i18n-ph="namePh" placeholder="Full Name">
@@ -115,17 +116,17 @@ input,textarea,select{width:100%;padding:11px;border:1px solid #ddd;border-radiu
 const MNFG_ID = (localStorage.getItem('mnfg_id') || '').trim().toLowerCase();
 const ADMIN_PASS_HASH = "8f4b2b7a9e6d5c1f3a0b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f";
 const ADMIN_KEY = "mnfg_admin_unlocked";
+const SECRET_PIN_KEY = "mnfg_secret_pin_" + (MNFG_ID || "guest");
 
 let lang = localStorage.getItem('mnfg_lang') || 'en';
 let isAdmin = sessionStorage.getItem(ADMIN_KEY) === 'yes';
 let publicData = JSON.parse(localStorage.getItem('mnfg_pub_cache') || '[]');
-let secretData = JSON.parse(localStorage.getItem('mnfg_sec_cache_' + MNFG_ID) || '[]');
 
 const dict = {
   en: {
     post:"Post", chat:"Chat", video:"Video", contact:"Contact", history:"History",
     pubTab:"🏢 Public Directory", secTab:"🔐 My Secret",
-    addPub:"Add Approved Public Contact", pubBtn:"Publish", pubListTitle:"Approved Public Contacts",
+    addPub:"Add Public Contact", pubBtn:"Publish", pubListTitle:"Public Contacts Directory",
     saveContact:"Save Secret Contact", saveBtn:"Save Contact", savedContacts:"My Secret Contacts",
     orgPh:"Organization / Place Name", namePh:"Full Name", phonePh:"Phone Number",
     addrPh:"Full Address", searchPh:"Search..."
@@ -133,7 +134,7 @@ const dict = {
   bn: {
     post:"পোস্ট", chat:"চ্যাট", video:"ভিডিও", contact:"কন্টাক্ট", history:"হিস্ট্রি",
     pubTab:"🏢 পাবলিক ডিরেক্টরি", secTab:"🔐 সিক্রেট কন্টাক্ট",
-    addPub:"অনুমোদিত ঠিকানা যোগ করুন", pubBtn:"পাবলিশ করো", pubListTitle:"অনুমোদিত ঠিকানা ও নাম্বার",
+    addPub:"পাবলিক ঠিকানা পোস্ট করুন", pubBtn:"পাবলিশ করো", pubListTitle:"পাবলিক ঠিকানা ও নাম্বার",
     saveContact:"সিক্রেট কন্টাক্ট সেভ করো", saveBtn:"সেভ করো", savedContacts:"আমার সিক্রেট কন্টাক্ট",
     orgPh:"প্রতিষ্ঠান / রিসোর্ট / হাসপাতালের নাম", namePh:"পুরো নাম", phonePh:"ফোন নাম্বার",
     addrPh:"সম্পূর্ণ ঠিকানা", searchPh:"খুঁজুন..."
@@ -152,10 +153,9 @@ async function sha256(t){
 
 function updateAdmin(){
   const btn = document.getElementById('adminBtn');
-  const panel = document.getElementById('adminPanel');
+  if(!btn) return;
   btn.classList.toggle('on', isAdmin);
   btn.innerText = isAdmin ? '🔓 Admin ON' : '🛡️ Admin';
-  panel.style.display = isAdmin ? 'block' : 'none';
   renderPublic();
 }
 
@@ -183,6 +183,12 @@ function switchLayer(layer){
   document.getElementById('layerSecret').style.display = pub ? 'none' : 'block';
   document.getElementById('tabPub').classList.toggle('active', pub);
   document.getElementById('tabSec').classList.toggle('active', !pub);
+  if(pub){
+    renderPublic();
+  } else {
+    restoreSecretPinInput();
+    renderSecret();
+  }
 }
 
 function applyLang(){
@@ -190,11 +196,11 @@ function applyLang(){
   document.getElementById('onlineTxt').innerText = lang === 'en' ? '● ONLINE' : '● অনলাইন';
   document.querySelectorAll('[data-i18n]').forEach(el=>{
     const k = el.getAttribute('data-i18n');
-    if(dict[lang][k]) el.innerText = dict[lang][k];
+    if(dict[lang] && dict[lang][k]) el.innerText = dict[lang][k];
   });
   document.querySelectorAll('[data-i18n-ph]').forEach(el=>{
     const k = el.getAttribute('data-i18n-ph');
-    if(dict[lang][k]) el.placeholder = dict[lang][k];
+    if(dict[lang] && dict[lang][k]) el.placeholder = dict[lang][k];
   });
 }
 
@@ -223,12 +229,15 @@ function renderPublic(){
   if(!el) return;
   const q = (document.getElementById('pubSearch')?.value || '').trim().toLowerCase();
   const list = publicData.filter(x => !q || [x.category,x.name,x.phone,x.address].some(v => String(v||'').toLowerCase().includes(q)));
-  if(!list.length){ el.innerHTML = `<div class="item"><small>${lang==='en'?'No public contacts':'কোনো পাবলিক কন্টাক্ট নেই'}</small></div>`; return; }
+  if(!list.length){
+    el.innerHTML = `<div class="item"><small>${lang==='en'?'No public contacts':'কোনো পাবলিক কন্টাক্ট নেই'}</small></div>`;
+    return;
+  }
   el.innerHTML = list.map(c=>{
     const tel = cleanTel(c.phone);
     const cp = esc(`${c.name} ${c.phone} ${c.address}`.trim());
     return `<div class="item">
-      <div><span class="tag">${esc(c.category||'General')}</span><br><b>${esc(c.name)}</b>${c.phone?' - '+esc(c.phone):''}<br>${esc(c.address)}</div>
+      <div><span class="tag">${esc(c.category||'General')}</span><br><b>${esc(c.name)}</b>${c.phone?' - '+esc(c.phone):''}<br>${esc(c.address)}${c.approved_by?`<br><small>${esc(c.approved_by)}</small>`:''}</div>
       <div class="actions">
         ${tel?`<a class="act-btn" style="background:#25D366" href="tel:${tel}">Call</a>`:''}
         <button class="act-btn" style="background:#546e7a" type="button" onclick="copyVal('${cp}')">Copy</button>
@@ -238,138 +247,42 @@ function renderPublic(){
   }).join('');
 }
 
-function renderSecret(){
-  const el = document.getElementById('secretList');
-  if(!el) return;
-  const q = (document.getElementById('secSearch')?.value || '').trim().toLowerCase();
-  const list = secretData.filter(x => !q || [x.name,x.phone,x.address].some(v => String(v||'').toLowerCase().includes(q)));
-  if(!list.length){ el.innerHTML = `<div class="item"><small>${lang==='en'?'No secret contacts':'কোনো সিক্রেট কন্টাক্ট নেই'}</small></div>`; return; }
-  el.innerHTML = list.map(c=>{
-    const tel = cleanTel(c.phone);
-    const cp = esc(`${c.name} ${c.phone} ${c.address}`.trim());
-    return `<div class="item">
-      <div><b>${esc(c.name)}</b>${c.phone?' - '+esc(c.phone):''}<br>${esc(c.address)}<br><small>${c.created_at?new Date(c.created_at).toLocaleString():''}</small></div>
-      <div class="actions">
-        ${tel?`<a class="act-btn" style="background:#25D366" href="tel:${tel}">Call</a>`:''}
-        <button class="act-btn" style="background:#546e7a" type="button" onclick="copyVal('${cp}')">Copy</button>
-        <button class="act-btn" style="background:#e74c3c" type="button" onclick="delSecret('${esc(String(c.id))}')">Del</button>
-      </div>
-    </div>`;
-  }).join('');
-}
-
 async function savePublicContact(){
-  if(!isAdmin){ alert('Admin required'); return; }
   const category = document.getElementById('pCat').value;
   const name = document.getElementById('pName').value.trim();
   const phone = document.getElementById('pPhone').value.trim();
   const address = document.getElementById('pAddr').value.trim();
-  if(!name || !address){ alert(lang==='en'?'Name + Address required':'নাম + ঠিকানা লাগবো'); return; }
+  if(!name || !address){
+    alert(lang==='en'?'Name + Address required':'নাম + ঠিকানা লাগবো');
+    return;
+  }
 
-  const { error } = await sb.from('public_contacts').insert([{ category, name, phone, address, approved_by: MNFG_ID }]);
-  if(error){ alert(error.message); return; }
-  await sb.from('history').insert([{ type: 'PUBLIC_CONTACT', detail: `${category}: ${name}` }]);
+  const tagRole = isAdmin ? `${MNFG_ID} (Admin)` : MNFG_ID;
+  const { error } = await sb.from('public_contacts').insert([{ category, name, phone, address, approved_by: tagRole }]);
+  if(error){
+    alert(error.message);
+    return;
+  }
+  await sb.from('history').insert([{ type: 'PUBLIC_CONTACT', detail: `${category}: ${name} (${tagRole})` }]);
   document.getElementById('pName').value = '';
   document.getElementById('pPhone').value = '';
   document.getElementById('pAddr').value = '';
-  loadContacts();
+  await loadContacts();
 }
+
 async function delPublic(id){
-  if(!isAdmin || !confirm('Delete?')) return;
-  await sb.from('public_contacts').delete().eq('id', id);
-  loadContacts();
-}
-async function saveSecretContact(){
-  const name = document.getElementById('cName').value.trim();
-  const phone = document.getElementById('cPhone').value.trim();
-  const address = document.getElementById('cAddress').value.trim();
-  if(!name || !address){ alert(lang==='en'?'Name + Address required':'নাম + ঠিকানা লাগবো'); return; }
-
-  const { error } = await sb.from('contacts').insert([{ user_id: MNFG_ID, name, phone, address }]);
-  if(error){ alert(error.message); return; }
-  await sb.from('history').insert([{ type: 'SECRET_CONTACT', detail: `${MNFG_ID}: ${name}` }]);
-  document.getElementById('cName').value = '';
-  document.getElementById('cPhone').value = '';
-  document.getElementById('cAddress').value = '';
-  loadContacts();
-}
-async function delSecret(id){
+  if(!isAdmin){
+    alert(lang==='en'?'Admin required to delete':'ডিলিট করতে Admin চালু করুন');
+    return;
+  }
   if(!confirm('Delete?')) return;
-  await sb.from('contacts').delete().eq('id', id).eq('user_id', MNFG_ID);
-  loadContacts();
-}
-async function loadContacts(){
-  const pubRes = await sb.from('public_contacts').select('*').order('created_at', { ascending: false });
-  if(!pubRes.error && Array.isArray(pubRes.data)){
-    publicData = pubRes.data;
-    localStorage.setItem('mnfg_pub_cache', JSON.stringify(publicData));
-  }
-  const secRes = await sb.from('contacts').select('*').eq('user_id', MNFG_ID).order('created_at', { ascending: false });
-  if(!secRes.error && Array.isArray(secRes.data)){
-    secretData = secRes.data;
-    localStorage.setItem('mnfg_sec_cache_' + MNFG_ID, JSON.stringify(secretData));
-  }
-  renderPublic();
-  renderSecret();
-}
-function lockApp(){
-  sessionStorage.removeItem(ADMIN_KEY);
-  localStorage.setItem('mnfg_login', 'no');
-  localStorage.removeItem('mnfg_id');
-  location.href = 'login.html';
-}
-applyLang();
-updateAdmin();
-loadContacts();
-setInterval(loadContacts, 5000);
-function renderSecret(){
-  const el = document.getElementById('secretList');
-  if(!el) return;
-  const q = (document.getElementById('secSearch')?.value || '').trim().toLowerCase();
-
-  if(!q){
-    el.innerHTML = `<div class="item"><small>${lang==='en'?'Type name, phone, or address to view secret contacts':'সিক্রেট কন্টাক্ট দেখতে নাম, নম্বর বা ঠিকানা লিখুন'}</small></div>`;
+  const { error } = await sb.from('public_contacts').delete().eq('id', id);
+  if(error){
+    alert(error.message);
     return;
   }
-  const list = secretData.filter(x => [x.name,x.phone,x.address].some(v => String(v||'').toLowerCase().includes(q)));
-  if(!list.length){
-    el.innerHTML = `<div class="item"><small>${lang==='en'?'No matching secret contacts':'কোনো সিক্রেট কন্টাক্ট মেলেনি'}</small></div>`;
-    return;
-  }
-  el.innerHTML = list.map(c=>{
-    const tel = cleanTel(c.phone);
-    const cp = esc(`${c.name} ${c.phone} ${c.address}`.trim());
-    return `<div class="item">
-      <div><b>${esc(c.name)}</b>${c.phone?' - '+esc(c.phone):''}<br>${esc(c.address)}<br><small>${c.created_at?new Date(c.created_at).toLocaleString():''}</small></div>
-      <div class="actions">
-        ${tel?`<a class="act-btn" style="background:#25D366" href="tel:${tel}">Call</a>`:''}
-        <button class="act-btn" style="background:#546e7a" type="button" onclick="copyVal('${cp}')">Copy</button>
-        <button class="act-btn" style="background:#e74c3c" type="button" onclick="delSecret('${esc(String(c.id))}')">Del</button>
-      </div>
-    </div>`;
-  }).join('');
-  }
-  // সেভ করা
-const { data, error } = await sb.rpc('save_secret_contact', {
-  p_user_id: MNFG_ID,
-  p_pin: secretPin,
-  p_name: name,
-  p_phone: phone,
-  p_address: address
-});
-// সার্চ করা
-const { data: rows, error: sErr } = await sb.rpc('search_secret_contacts', {
-  p_user_id: MNFG_ID,
-  p_pin: secretPin,
-  p_query: q
-});
-// ডিলিট করা
-const { data: deleted, error: dErr } = await sb.rpc('delete_secret_contact', {
-  p_user_id: MNFG_ID,
-  p_pin: secretPin,
-  p_id: Number(id)
-});
-  const SECRET_PIN_KEY = 'mnfg_secret_pin_' + MNFG_ID;
+  await loadContacts();
+}
 
 function getSecretPin(){
   const inputEl = document.getElementById('secretPinInput');
@@ -403,11 +316,153 @@ function lockSecretSession(){
 function restoreSecretPinInput(){
   const saved = sessionStorage.getItem(SECRET_PIN_KEY) || '';
   const inputEl = document.getElementById('secretPinInput');
-  if(inputEl && saved) inputEl.value = saved;
+  if(inputEl && !inputEl.value && saved){
+    inputEl.value = saved;
+  }
 }
+
+async function saveSecretContact(){
+  const nameEl = document.getElementById('cName');
+  const phoneEl = document.getElementById('cPhone');
+  const addrEl = document.getElementById('cAddress');
+
+  const name = (nameEl?.value || '').trim();
+  const phone = (phoneEl?.value || '').trim();
+  const address = (addrEl?.value || '').trim();
+
+  if(!name || !address){
+    alert(lang === 'en' ? 'Name + Address required' : 'নাম + ঠিকানা লাগবো');
+    return;
+  }
+
+  const pin = getSecretPin();
+  if(!MNFG_ID || !pin){
+    alert(lang === 'en' ? 'Enter Secret PIN first' : 'আগে Secret PIN লিখুন');
+    return;
+  }
+
+  const { data, error } = await sb.rpc('save_secret_contact', {
+    p_user_id: MNFG_ID,
+    p_pin: pin,
+    p_name: name,
+    p_phone: phone,
+    p_address: address
+  });
+
+  if(error || !data || !data.ok){
+    alert((error && error.message) || (data && data.error) || 'Save failed');
+    return;
+  }
+
+  await sb.from('history').insert([{ type: 'SECRET_CONTACT', detail: `${MNFG_ID}: ${name}` }]);
+  nameEl.value = '';
+  phoneEl.value = '';
+  addrEl.value = '';
+  alert(lang === 'en' ? 'Saved Secret Contact!' : 'সিক্রেট কন্টাক্ট সেভ হয়েছে!');
+
+  const q = (document.getElementById('secSearch')?.value || '').trim();
+  if(q) await renderSecret();
+}
+
+async function renderSecret(){
+  const el = document.getElementById('secretList');
+  if(!el) return;
+
+  const q = (document.getElementById('secSearch')?.value || '').trim().toLowerCase();
+  if(!q){
+    el.innerHTML = `<div class="item"><small>${lang==='en'?'Type name, phone, or address to view secret contacts':'সিক্রেট কন্টাক্ট দেখতে নাম, নম্বর বা ঠিকানা লিখুন'}</small></div>`;
+    return;
+  }
+
+  const pin = getSecretPin();
+  if(!MNFG_ID || !pin){
+    el.innerHTML = `<div class="item"><small>${lang==='en'?'Enter Secret PIN above to search':'খুঁজতে ওপরে Secret PIN লিখুন'}</small></div>`;
+    return;
+  }
+
+  el.innerHTML = `<div class="item"><small>${lang==='en'?'Searching...':'খোঁজা হচ্ছে...'}</small></div>`;
+
+  const { data, error } = await sb.rpc('search_secret_contacts', {
+    p_user_id: MNFG_ID,
+    p_pin: pin,
+    p_query: q
+  });
+
+  if(error){
+    el.innerHTML = `<div class="item"><small>${esc(error.message)}</small></div>`;
+    return;
+  }
+
+  const list = Array.isArray(data) ? data : [];
+  if(!list.length){
+    el.innerHTML = `<div class="item"><small>${lang==='en'?'No matching secret contacts or wrong PIN':'কোনো সিক্রেট কন্টাক্ট মেলেনি বা PIN ভুল'}</small></div>`;
+    return;
+  }
+
+  el.innerHTML = list.map(c=>{
+    const tel = cleanTel(c.phone);
+    const cp = esc(`${c.name} ${c.phone} ${c.address}`.trim());
+    return `<div class="item">
+      <div><b>${esc(c.name)}</b>${c.phone?' - '+esc(c.phone):''}<br>${esc(c.address)}<br><small>${c.created_at?new Date(c.created_at).toLocaleString():''}</small></div>
+      <div class="actions">
+        ${tel?`<a class="act-btn" style="background:#25D366" href="tel:${tel}">Call</a>`:''}
+        <button class="act-btn" style="background:#546e7a" type="button" onclick="copyVal('${cp}')">Copy</button>
+        <button class="act-btn" style="background:#e74c3c" type="button" onclick="delSecret('${esc(String(c.id))}')">Del</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function delSecret(id){
+  if(!confirm('Delete?')) return;
+  const pin = getSecretPin();
+  if(!MNFG_ID || !pin){
+    alert(lang === 'en' ? 'Secret PIN required' : 'সিক্রেট PIN লিখুন');
+    return;
+  }
+
+  const { data, error } = await sb.rpc('delete_secret_contact', {
+    p_user_id: MNFG_ID,
+    p_pin: pin,
+    p_id: Number(id)
+  });
+
+  if(error || !data){
+    alert(lang === 'en' ? 'Delete failed or wrong PIN' : 'ডিলিট হয়নি বা PIN ভুল');
+    return;
+  }
+  await renderSecret();
+}
+
+async function loadContacts(){
+  const pubRes = await sb.from('public_contacts').select('*').order('created_at', { ascending: false });
+  if(!pubRes.error && Array.isArray(pubRes.data)){
+    publicData = pubRes.data;
+    localStorage.setItem('mnfg_pub_cache', JSON.stringify(publicData));
+  }
+  renderPublic();
+}
+
+function lockApp(){
+  sessionStorage.removeItem(ADMIN_KEY);
+  sessionStorage.removeItem(SECRET_PIN_KEY);
+  localStorage.setItem('mnfg_login', 'no');
+  localStorage.removeItem('mnfg_id');
+  location.href = 'login.html';
+}
+
+applyLang();
+updateAdmin();
+restoreSecretPinInput();
+switchLayer('public');
+loadContacts();
+renderSecret();
+setInterval(loadContacts, 5000);
 </script>
+
 <div style="position:fixed;bottom:0;left:0;right:0;background:white;padding:10px;border-top:1px solid #ddd;text-align:center;z-index:999">
   <button type="button" onclick="lockApp()" style="background:#ff3b30;color:white;border:none;padding:10px 30px;border-radius:20px;font-size:16px;width:90%;cursor:pointer">🔒 Lock / Log Out</button>
 </div>
 </body>
-</html>
+  </html>
+  
