@@ -324,6 +324,35 @@ applyLang();
 updateAdmin();
 loadContacts();
 setInterval(loadContacts, 5000);
+function renderSecret(){
+  const el = document.getElementById('secretList');
+  if(!el) return;
+  const q = (document.getElementById('secSearch')?.value || '').trim().toLowerCase();
+
+  if(!q){
+    el.innerHTML = `<div class="item"><small>${lang==='en'?'Type name, phone, or address to view secret contacts':'সিক্রেট কন্টাক্ট দেখতে নাম, নম্বর বা ঠিকানা লিখুন'}</small></div>`;
+    return;
+  }
+
+  const list = secretData.filter(x => [x.name,x.phone,x.address].some(v => String(v||'').toLowerCase().includes(q)));
+  if(!list.length){
+    el.innerHTML = `<div class="item"><small>${lang==='en'?'No matching secret contacts':'কোনো সিক্রেট কন্টাক্ট মেলেনি'}</small></div>`;
+    return;
+  }
+
+  el.innerHTML = list.map(c=>{
+    const tel = cleanTel(c.phone);
+    const cp = esc(`${c.name} ${c.phone} ${c.address}`.trim());
+    return `<div class="item">
+      <div><b>${esc(c.name)}</b>${c.phone?' - '+esc(c.phone):''}<br>${esc(c.address)}<br><small>${c.created_at?new Date(c.created_at).toLocaleString():''}</small></div>
+      <div class="actions">
+        ${tel?`<a class="act-btn" style="background:#25D366" href="tel:${tel}">Call</a>`:''}
+        <button class="act-btn" style="background:#546e7a" type="button" onclick="copyVal('${cp}')">Copy</button>
+        <button class="act-btn" style="background:#e74c3c" type="button" onclick="delSecret('${esc(String(c.id))}')">Del</button>
+      </div>
+    </div>`;
+  }).join('');
+  }
 </script>
 
 <div style="position:fixed;bottom:0;left:0;right:0;background:white;padding:10px;border-top:1px solid #ddd;text-align:center;z-index:999">
