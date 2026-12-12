@@ -270,13 +270,11 @@ async function savePublicContact(){
   document.getElementById('pAddr').value = '';
   loadContacts();
 }
-
 async function delPublic(id){
   if(!isAdmin || !confirm('Delete?')) return;
   await sb.from('public_contacts').delete().eq('id', id);
   loadContacts();
 }
-
 async function saveSecretContact(){
   const name = document.getElementById('cName').value.trim();
   const phone = document.getElementById('cPhone').value.trim();
@@ -291,13 +289,11 @@ async function saveSecretContact(){
   document.getElementById('cAddress').value = '';
   loadContacts();
 }
-
 async function delSecret(id){
   if(!confirm('Delete?')) return;
   await sb.from('contacts').delete().eq('id', id).eq('user_id', MNFG_ID);
   loadContacts();
 }
-
 async function loadContacts(){
   const pubRes = await sb.from('public_contacts').select('*').order('created_at', { ascending: false });
   if(!pubRes.error && Array.isArray(pubRes.data)){
@@ -312,14 +308,12 @@ async function loadContacts(){
   renderPublic();
   renderSecret();
 }
-
 function lockApp(){
   sessionStorage.removeItem(ADMIN_KEY);
   localStorage.setItem('mnfg_login', 'no');
   localStorage.removeItem('mnfg_id');
   location.href = 'login.html';
 }
-
 applyLang();
 updateAdmin();
 loadContacts();
@@ -333,13 +327,11 @@ function renderSecret(){
     el.innerHTML = `<div class="item"><small>${lang==='en'?'Type name, phone, or address to view secret contacts':'সিক্রেট কন্টাক্ট দেখতে নাম, নম্বর বা ঠিকানা লিখুন'}</small></div>`;
     return;
   }
-
   const list = secretData.filter(x => [x.name,x.phone,x.address].some(v => String(v||'').toLowerCase().includes(q)));
   if(!list.length){
     el.innerHTML = `<div class="item"><small>${lang==='en'?'No matching secret contacts':'কোনো সিক্রেট কন্টাক্ট মেলেনি'}</small></div>`;
     return;
   }
-
   el.innerHTML = list.map(c=>{
     const tel = cleanTel(c.phone);
     const cp = esc(`${c.name} ${c.phone} ${c.address}`.trim());
@@ -353,8 +345,27 @@ function renderSecret(){
     </div>`;
   }).join('');
   }
+  // সেভ করা
+const { data, error } = await sb.rpc('save_secret_contact', {
+  p_user_id: MNFG_ID,
+  p_pin: secretPin,
+  p_name: name,
+  p_phone: phone,
+  p_address: address
+});
+// সার্চ করা
+const { data: rows, error: sErr } = await sb.rpc('search_secret_contacts', {
+  p_user_id: MNFG_ID,
+  p_pin: secretPin,
+  p_query: q
+});
+// ডিলিট করা
+const { data: deleted, error: dErr } = await sb.rpc('delete_secret_contact', {
+  p_user_id: MNFG_ID,
+  p_pin: secretPin,
+  p_id: Number(id)
+});
 </script>
-
 <div style="position:fixed;bottom:0;left:0;right:0;background:white;padding:10px;border-top:1px solid #ddd;text-align:center;z-index:999">
   <button type="button" onclick="lockApp()" style="background:#ff3b30;color:white;border:none;padding:10px 30px;border-radius:20px;font-size:16px;width:90%;cursor:pointer">🔒 Lock / Log Out</button>
 </div>
