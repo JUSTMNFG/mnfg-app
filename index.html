@@ -253,7 +253,7 @@ async function fetchOnlineAdminHash(){
       return String(data.password_hash).trim().toLowerCase();
     }
   }catch(_e){}
-  return crypto.subtle.digest("SHA-256", new TextEncoder().encode("MnfgAdmin#2026"))
+   crypto.subtle.digest("SHA-256", new TextEncoder().encode("MnfgAdmin#2026"))
   .then(b => console.log([...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("")));
           
 }
