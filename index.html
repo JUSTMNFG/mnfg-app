@@ -684,6 +684,105 @@ function bindSecretAdminTriggers(){
 }
 
 bindSecretAdminTriggers();
+const ADMIN_EMAIL = "mnfgstudio@gmail.com";
+const FALLBACK_ADMIN_HASH = "c7560f03e34e0f057f61664e97c469b903133b6a0c8d2093fe46df3cb237873f";
+const ADMIN_KEY = "mnfg_admin_unlocked";
+const ADMIN_ATTEMPT_KEY = "mnfg_admin_attempts";
+
+async function fetchOnlineAdminHash(){
+  const { data, error } = await sb
+    .from('directory_admin_config')
+    .select('password_hash')
+    .eq('admin_email', ADMIN_EMAIL)
+    .maybeSingle();
+  if(!error && data && data.password_hash){
+    return String(data.password_hash).trim().toLowerCase();
+  }
+  return FALLBACK_ADMIN_HASH;
+}
+
+async function unlockAdminPanel(){
+  if(isAdmin){
+    updateAdmin();
+    await loadDirectoryAll();
+    return;
+  }
+  const lockState = JSON.parse(sessionStorage.getItem(ADMIN_ATTEMPT_KEY) || '{"count":0,"until":0}');
+  if(Date.now() < lockState.until){
+    alert(`Too many failed attempts. Try again in ${Math.ceil((lockState.until - Date.now()) / 1000)}s.`);
+    return;
+  }
+  const emailInput = (prompt('Authorized Admin Gmail:') || '').trim().toLowerCase();
+  if(emailInput !== ADMIN_EMAIL.toLowerCase()){
+    recordFailedAdminAttempt(lockState);
+    alert('Unauthorized Gmail ID');
+    return;
+  }
+  const pass = prompt('Admin Password:');
+  if(!pass) return;
+
+  const activeHash = await fetchOnlineAdminHash();
+  const inputHash = await sha256(pass.trim());
+  if(inputHash === activeHash){
+    sessionStorage.removeItem(ADMIN_ATTEMPT_KEY);
+    isAdmin = true;
+    sessionStorage.setItem(ADMIN_KEY, 'yes');
+    updateAdmin();
+    await loadDirectoryAll();
+  } else {
+    recordFailedAdminAttempt(lockState);
+    alert('Wrong admin password');
+  }
+}
+
+function lockAdminPanel(){
+  isAdmin = false;
+  sessionStorage.removeItem(ADMIN_KEY);
+  updateAdmin();
+}
+
+async function changeAdminPasswordOnline(){
+  if(!isAdmin) return alert('Admin required');
+  const inp = document.getElementById('newAdminPassInput');
+  const newPass = (inp?.value || '').trim();
+  if(newPass.length < 6) return alert('অন্তত ৬ অক্ষরের নতুন পাসওয়ার্ড দিন');
+
+  const newHash = await sha256(newPass);
+  const { error } = await sb
+    .from('directory_admin_config')
+    .upsert([{
+      admin_email: ADMIN_EMAIL,
+      password_hash: newHash,
+      updated_at: new Date().toISOString()
+    }], { onConflict: 'admin_email' });
+
+  if(error) return alert('পাসওয়ার্ড আপডেট হয়নি: ' + error.message);
+  inp.value = '';
+  await logDirectoryActivity('Admin Password Updated (Online)', ADMIN_EMAIL);
+  alert('নতুন পাসওয়ার্ড অনলাইনে সেভ হয়েছে। সব ডিভাইসে এটি কাজ করবে।');
+}
+
+let mnfgTitleTapCount = 0;
+let mnfgTitleTapTimer = null;
+
+function bindTitleFiveTapAdminTrigger(){
+  const brandTitle = document.querySelector('.top b');
+  if(!brandTitle) return;
+  brandTitle.style.cursor = 'pointer';
+  brandTitle.addEventListener('click', () => {
+    mnfgTitleTapCount += 1;
+    clearTimeout(mnfgTitleTapTimer);
+    mnfgTitleTapTimer = setTimeout(() => { mnfgTitleTapCount = 0; }, 2500);
+    if(mnfgTitleTapCount >= 5){
+      mnfgTitleTapCount = 0;
+      clearTimeout(mnfgTitleTapTimer);
+      unlockAdminPanel();
+    }
+  });
+}
+
+bindTitleFiveTapAdminTrigger();
+         
 </script>
 <div style="position:fixed;bottom:0;left:0;right:0;background:white;padding:10px;border-top:1px solid #ddd;text-align:center;z-index:999">
   <button type="button" onclick="lockApp()" style="background:#ff3b30;color:white;border:none;padding:10px 30px;border-radius:20px;font-size:16px;width:90%;cursor:pointer">🔒 Lock / Log Out</button>
