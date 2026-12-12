@@ -20,31 +20,37 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 </script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:sans-serif}
-body{background:#f0f2f5;padding-bottom:80px}
+body{background:#ffffff;color:#0f172a;padding-bottom:84px}
 .top{background:#1877f2;color:#fff;padding:12px;text-align:center;position:sticky;top:0;z-index:10}
 .top b{font-size:20px}
 .top span{font-size:12px;background:#42b72a;padding:3px 8px;border-radius:10px}
-.lang{position:absolute;right:8px;top:14px;background:#fff;color:#1877f2;border:none;padding:2px 7px;border-radius:20px;font-size:11px;font-weight:bold;cursor:pointer}
+.lang{position:absolute;right:8px;top:14px;background:#fff;color:#1877f2;border:none;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:bold;cursor:pointer}
 .admin-mini{position:absolute;left:8px;top:14px;background:#ff9800;color:#fff;border:none;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:bold;cursor:pointer}
 .admin-mini.on{background:#2e7d32}
-.tabs{display:flex;gap:8px;padding:10px;position:sticky;top:48px;background:#f0f2f5;z-index:9}
-.tabs button{flex:1;padding:10px;border:none;border-radius:20px;background:#fff;font-weight:bold;cursor:pointer}
-.tabs button.active{background:#1877f2;color:#fff}
-.layer-tabs{display:flex;gap:8px;margin:0 10px 10px}
-.layer-tabs button{flex:1;padding:9px;border:none;border-radius:10px;background:#fff;font-weight:bold;font-size:13px;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.08)}
-.layer-tabs button.active{background:#1877f2;color:#fff}
-.card{background:#fff;margin:10px;border-radius:12px;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.1)}
-input,textarea,select{width:100%;padding:11px;border:1px solid #ddd;border-radius:10px;margin-bottom:8px;font-size:15px;background:#fff}
-.btn{background:#1877f2;color:#fff;border:none;padding:11px;border-radius:10px;width:100%;font-weight:bold;font-size:16px;cursor:pointer}
-.btn.green{background:#42b72a}
-.item{border-bottom:1px solid #eee;padding:10px 0;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;word-break:break-word}
+.tabs{display:flex;gap:8px;padding:10px;position:sticky;top:48px;background:#f8fafc;z-index:9;border-bottom:1px solid #e2e8f0}
+.tabs button{flex:1;padding:10px;border:1px solid #e2e8f0;border-radius:20px;background:#fff;font-weight:bold;cursor:pointer}
+.tabs button.active{background:#1877f2;color:#fff;border-color:#1877f2}
+.layer-tabs{display:flex;gap:8px;margin:10px}
+.layer-tabs button{flex:1;padding:9px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;font-weight:bold;font-size:13px;cursor:pointer}
+.layer-tabs button.active{background:#1877f2;color:#fff;border-color:#1877f2}
+.card{background:#fff;margin:10px;border-radius:14px;padding:14px;border:1px solid #e2e8f0;box-shadow:0 1px 3px rgba(15,23,42,.06)}
+input,textarea,select{width:100%;padding:11px 14px;border:1px solid #cbd5e1;border-radius:12px;margin-bottom:8px;font-size:15px;background:#fff;color:#0f172a}
+.search-round{border-radius:999px;padding-left:16px;padding-right:16px}
+.btn{background:#1877f2;color:#fff;border:none;padding:11px;border-radius:12px;width:100%;font-weight:bold;font-size:15px;cursor:pointer}
+.btn.green{background:#16a34a}
+.btn.gray{background:#64748b}
+.item{border-bottom:1px solid #f1f5f9;padding:12px 0;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;word-break:break-word}
 .item:last-child{border-bottom:none}
-.item small{color:#888}
-.actions{display:flex;flex-direction:column;gap:5px;min-width:60px}
-.act-btn{border:none;padding:5px 7px;border-radius:6px;font-size:11px;font-weight:bold;color:#fff;text-decoration:none;text-align:center;cursor:pointer}
-.tag{display:inline-block;background:#e7f3ff;color:#1877f2;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:bold;margin-bottom:4px}
-.sub-box{border:1px solid #e5e7eb;border-radius:10px;padding:10px;margin-bottom:12px}
-.filter-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.item small{color:#64748b}
+.actions{display:flex;flex-direction:column;gap:5px;min-width:68px}
+.act-btn{border:none;padding:6px 10px;border-radius:8px;font-size:11px;font-weight:bold;color:#fff;text-decoration:none;text-align:center;cursor:pointer}
+.call-btn{background:#16a34a;padding:8px 12px;border-radius:10px;font-size:12px}
+.tag{display:inline-block;background:#eff6ff;color:#1d4ed8;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:bold;margin-bottom:4px}
+.sec-pill{border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;padding:6px 14px;border-radius:999px;font-size:12px;font-weight:bold;cursor:pointer}
+.sec-pill.active{background:#1877f2;color:#fff;border-color:#1877f2}
+.sub-box{border:1px solid #e2e8f0;border-radius:12px;padding:12px;margin-bottom:12px;background:#ffffff}
+.filter-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.empty-box{padding:20px 10px;text-align:center;color:#64748b;font-size:14px}
 </style>
 </head>
 <body>
@@ -64,17 +70,19 @@ input,textarea,select{width:100%;padding:11px;border:1px solid #ddd;border-radiu
 
 <div id="page-contact" style="display:block">
   <div class="layer-tabs">
-    <button type="button" class="active" id="tabPub" onclick="switchLayer('public')" data-i18n="pubTab">🏢 Public Directory</button>
+    <button type="button" class="active" id="tabPub" onclick="switchLayer('public')" data-i18n="pubTab">🏢 Public Contacts</button>
     <button type="button" id="tabSec" onclick="switchLayer('secret')" data-i18n="secTab">🔐 My Secret</button>
   </div>
 
-  <!-- LAYER 1: PUBLIC DIRECTORY + NEW ADMIN PANEL -->
   <div id="layerPublic">
     <div class="card" id="dirPublicCard">
-      <h3 style="margin-bottom:8px" data-i18n="pubListTitle">Public Contacts</h3>
-      <input id="dirSearch" type="text" data-i18n-ph="searchPh" placeholder="Search..." oninput="renderDirectoryPublic()">
+      <h3 style="margin-bottom:10px" data-i18n="pubTitle">Public Contacts</h3>
+      <input id="dirSearch" class="search-round" type="text" data-i18n-ph="dirSearchPh" placeholder="Search company name, phone, or address..." oninput="renderDirectoryPublic()">
       <div id="dirSectorBar" class="filter-row"></div>
       <div id="dirCompanyList">Loading...</div>
+      <div id="dirLoadMoreWrap" style="margin-top:10px;display:none">
+        <button type="button" class="btn gray" onclick="loadMorePublicCompanies()">Load More</button>
+      </div>
     </div>
 
     <div class="card" id="dirAdminPanel" style="display:none">
@@ -97,19 +105,21 @@ input,textarea,select{width:100%;padding:11px;border:1px solid #ddd;border-radiu
         <input id="dirCompanyPhone" type="text" placeholder="Phone Number *">
         <textarea id="dirCompanyAddr" placeholder="Address *"></textarea>
         <input id="dirCompanyPhoto" type="text" placeholder="Company Profile Photo URL (JPG/PNG/WebP)">
+        <input id="dirCompanyFile" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" onchange="handleCompanyPhotoFile(this)">
+        <small style="display:block;margin-bottom:8px">Allowed: JPG, JPEG, PNG, WebP (Max 5 MB)</small>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button type="button" class="btn" style="flex:1;background:#64748b" onclick="saveDirectoryCompany('Draft')">Save Draft</button>
+          <button type="button" class="btn gray" style="flex:1" onclick="saveDirectoryCompany('Draft')">Save Draft</button>
           <button type="button" class="btn green" style="flex:1" onclick="saveDirectoryCompany('Published')">Publish</button>
           <button type="button" class="btn" style="width:auto;background:#94a3b8" onclick="resetCompanyForm()">Clear</button>
         </div>
       </div>
 
       <div class="filter-row">
-        <button type="button" class="act-btn" style="background:#1877f2;padding:7px 10px" onclick="setAdminCompanyFilter('All')">All</button>
-        <button type="button" class="act-btn" style="background:#2e7d32;padding:7px 10px" onclick="setAdminCompanyFilter('Published')">Published</button>
-        <button type="button" class="act-btn" style="background:#d97706;padding:7px 10px" onclick="setAdminCompanyFilter('Draft')">Draft</button>
-        <button type="button" class="act-btn" style="background:#475569;padding:7px 10px" onclick="setAdminCompanyFilter('Unpublished')">Unpublished</button>
-        <button type="button" class="act-btn" style="background:#dc2626;padding:7px 10px" onclick="setAdminCompanyFilter('Deleted')">Deleted Recovery</button>
+        <button type="button" class="act-btn" style="background:#1877f2;padding:7px 10px" onclick="setAdminCompanyFilter('All')">Company Management</button>
+        <button type="button" class="act-btn" style="background:#2e7d32;padding:7px 10px" onclick="setAdminCompanyFilter('Published')">Published Companies</button>
+        <button type="button" class="act-btn" style="background:#d97706;padding:7px 10px" onclick="setAdminCompanyFilter('Draft')">Draft Management</button>
+        <button type="button" class="act-btn" style="background:#475569;padding:7px 10px" onclick="setAdminCompanyFilter('Unpublished')">Unpublished Companies</button>
+        <button type="button" class="act-btn" style="background:#dc2626;padding:7px 10px" onclick="setAdminCompanyFilter('Deleted')">Deleted Data Recovery</button>
       </div>
       <div id="dirAdminCompanyList" style="margin-bottom:12px"></div>
 
@@ -119,9 +129,7 @@ input,textarea,select{width:100%;padding:11px;border:1px solid #ddd;border-radiu
       </div>
     </div>
   </div>
-
-  <!-- LAYER 2: PERSONAL SECRET CONTACTS (RPC + PIN + LOCK) -->
-  <div id="layerSecret" style="display:none">
+    <div id="layerSecret" style="display:none">
     <div class="card" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
       <input id="secretPinInput" type="password" placeholder="Secret PIN" oninput="onSecretPinChange()" style="flex:1;min-width:140px;margin-bottom:0">
       <button type="button" class="btn" onclick="lockSecretSession()" style="width:auto;padding:10px 14px;font-size:13px;background:#546e7a">🔒 Lock Secret</button>
@@ -137,7 +145,7 @@ input,textarea,select{width:100%;padding:11px;border:1px solid #ddd;border-radiu
 
     <div class="card">
       <h3 data-i18n="savedContacts">My Secret Contacts</h3><br>
-      <input id="secSearch" data-i18n-ph="searchPh" placeholder="Search..." oninput="renderSecret()">
+      <input id="secSearch" class="search-round" data-i18n-ph="searchPh" placeholder="Search..." oninput="renderSecret()">
       <div id="secretList">Loading...</div>
     </div>
   </div>
@@ -146,8 +154,12 @@ input,textarea,select{width:100%;padding:11px;border:1px solid #ddd;border-radiu
 <script>
 const MNFG_ID = (localStorage.getItem('mnfg_id') || '').trim().toLowerCase();
 const ADMIN_PASS_HASH = "8f4b2b7a9e6d5c1f3a0b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f";
+const ADMIN_EMAIL = "";
 const ADMIN_KEY = "mnfg_admin_unlocked";
+const ADMIN_ATTEMPT_KEY = "mnfg_admin_attempts";
 const SECRET_PIN_KEY = "mnfg_secret_pin_" + (MNFG_ID || "guest");
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const PAGE_SIZE = 20;
 
 let lang = localStorage.getItem('mnfg_lang') || 'en';
 let isAdmin = sessionStorage.getItem(ADMIN_KEY) === 'yes';
@@ -156,19 +168,22 @@ let dirCompanies = [];
 let dirActivities = [];
 let selectedDirSector = 'ALL';
 let adminCompanyFilter = 'All';
+let publicVisibleLimit = PAGE_SIZE;
 
 const dict = {
   en: {
     post:"Post", chat:"Chat", video:"Video", contact:"Contact", history:"History",
-    pubTab:"🏢 Public Directory", secTab:"🔐 My Secret",
-    pubListTitle:"Public Contacts",
+    pubTab:"🏢 Public Contacts", secTab:"🔐 My Secret",
+    pubTitle:"Public Contacts",
+    dirSearchPh:"Search company name, phone, or address...",
     saveContact:"Save Secret Contact", saveBtn:"Save Contact", savedContacts:"My Secret Contacts",
     namePh:"Full Name", phonePh:"Phone Number", addrPh:"Full Address", searchPh:"Search..."
   },
   bn: {
     post:"পোস্ট", chat:"চ্যাট", video:"ভিডিও", contact:"কন্টাক্ট", history:"হিস্ট্রি",
-    pubTab:"🏢 পাবলিক ডিরেক্টরি", secTab:"🔐 সিক্রেট কন্টাক্ট",
-    pubListTitle:"পাবলিক কন্টাক্ট",
+    pubTab:"🏢 পাবলিক কন্টাক্টস", secTab:"🔐 সিক্রেট কন্টাক্ট",
+    pubTitle:"Public Contacts",
+    dirSearchPh:"কোম্পানির নাম, ফোন বা ঠিকানা খুঁজুন...",
     saveContact:"সিক্রেট কন্টাক্ট সেভ করো", saveBtn:"সেভ করো", savedContacts:"আমার সিক্রেট কন্টাক্ট",
     namePh:"পুরো নাম", phonePh:"ফোন নাম্বার", addrPh:"সম্পূর্ণ ঠিকানা", searchPh:"খুঁজুন..."
   }
@@ -206,16 +221,37 @@ async function toggleAdminMode(){
     updateAdmin();
     return;
   }
+  const lockState = JSON.parse(sessionStorage.getItem(ADMIN_ATTEMPT_KEY) || '{"count":0,"until":0}');
+  if(Date.now() < lockState.until){
+    alert(`Too many failed attempts. Try again in ${Math.ceil((lockState.until - Date.now()) / 1000)}s.`);
+    return;
+  }
+  if(ADMIN_EMAIL){
+    const emailInput = (prompt('Authorized Admin Gmail:') || '').trim().toLowerCase();
+    if(emailInput !== ADMIN_EMAIL.toLowerCase()){
+      recordFailedAdminAttempt(lockState);
+      alert('Unauthorized Gmail ID');
+      return;
+    }
+  }
   const pass = prompt('Admin Password:');
   if(!pass) return;
   if(await sha256(pass.trim()) === ADMIN_PASS_HASH){
+    sessionStorage.removeItem(ADMIN_ATTEMPT_KEY);
     isAdmin = true;
     sessionStorage.setItem(ADMIN_KEY, 'yes');
     updateAdmin();
     await loadDirectoryAll();
   } else {
+    recordFailedAdminAttempt(lockState);
     alert('Wrong admin password');
   }
+}
+
+function recordFailedAdminAttempt(lockState){
+  const nextCount = (lockState.count || 0) + 1;
+  const until = nextCount >= 3 ? Date.now() + 30000 : 0;
+  sessionStorage.setItem(ADMIN_ATTEMPT_KEY, JSON.stringify({ count: nextCount, until }));
 }
 
 function switchLayer(layer){
@@ -224,12 +260,8 @@ function switchLayer(layer){
   document.getElementById('layerSecret').style.display = pub ? 'none' : 'block';
   document.getElementById('tabPub').classList.toggle('active', pub);
   document.getElementById('tabSec').classList.toggle('active', !pub);
-  if(pub){
-    renderDirectoryPublic();
-  } else {
-    restoreSecretPinInput();
-    renderSecret();
-  }
+  if(pub) renderDirectoryPublic();
+  else { restoreSecretPinInput(); renderSecret(); }
 }
 
 function applyLang(){
@@ -264,61 +296,65 @@ function show(p){
 function copyVal(v){
   if(navigator.clipboard) navigator.clipboard.writeText(v).then(()=>alert('Copied'));
 }
+  function isValidPhotoValue(val){
+  const v = (val || '').trim();
+  if(!v) return true;
+  if(/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(v)) return true;
+  return /^https?:\/\/.+/i.test(v) && /\.(jpg|jpeg|png|webp)(\?.*)?$/i.test(v);
+}
 
-function isValidImageUrl(url){
-  const u = (url || '').trim();
-  if(!u) return true;
-  return /^https?:\/\/.+/i.test(u) && /\.(jpg|jpeg|png|webp)(\?.*)?$/i.test(u);
+function handleCompanyPhotoFile(input){
+  const file = input?.files?.[0];
+  if(!file) return;
+  if(!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)){
+    alert('Only JPG, JPEG, PNG, and WebP images are allowed');
+    input.value = '';
+    return;
+  }
+  if(file.size > MAX_IMAGE_BYTES){
+    alert('Image size must be 5 MB or less');
+    input.value = '';
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => { document.getElementById('dirCompanyPhoto').value = String(reader.result || ''); };
+  reader.readAsDataURL(file);
 }
 
 async function logDirectoryActivity(actionName, targetName, details = ''){
   await sb.from('directory_activity_logs').insert([{
-    action_name: actionName,
-    actor_id: MNFG_ID || 'unknown',
-    target_name: targetName,
-    details
+    action_name: actionName, actor_id: MNFG_ID || 'admin', target_name: targetName, details
   }]);
 }
 
 async function loadDirectoryAll(){
-  const [secRes, compRes, actRes] = await Promise.all([
+  const [secRes, compRes] = await Promise.all([
     sb.from('directory_sectors').select('*').order('name', { ascending: true }),
-    sb.from('directory_companies').select('*').order('created_at', { ascending: false }),
-    sb.from('directory_activity_logs').select('*').order('created_at', { ascending: false }).limit(30)
+    sb.from('directory_companies').select('*').order('created_at', { ascending: false })
   ]);
-
   if(!secRes.error && Array.isArray(secRes.data)) dirSectors = secRes.data;
   if(!compRes.error && Array.isArray(compRes.data)) dirCompanies = compRes.data;
-  if(!actRes.error && Array.isArray(actRes.data)) dirActivities = actRes.data;
-
+  if(isAdmin){
+    const actRes = await sb.from('directory_activity_logs').select('*').order('created_at', { ascending: false }).limit(40);
+    if(!actRes.error && Array.isArray(actRes.data)) dirActivities = actRes.data;
+  }
   renderDirectorySectors();
   renderDirectoryPublic();
-  if(isAdmin){
-    renderDirectoryAdmin();
-    renderDirectoryActivities();
-  }
+  if(isAdmin){ renderDirectoryAdmin(); renderDirectoryActivities(); }
 }
 
 function renderDirectorySectors(){
   const bar = document.getElementById('dirSectorBar');
   const sel = document.getElementById('dirCompanySector');
   const mgList = document.getElementById('dirSectorManageList');
-
   if(bar){
-    const allBtn = `<button type="button" class="act-btn" style="background:${selectedDirSector==='ALL'?'#1877f2':'#e2e8f0'};color:${selectedDirSector==='ALL'?'#fff':'#0f172a'};padding:6px 12px" onclick="selectDirSector('ALL')">All</button>`;
-    const secBtns = dirSectors.map(s => {
-      const active = String(selectedDirSector) === String(s.id);
-      return `<button type="button" class="act-btn" style="background:${active?'#1877f2':'#e2e8f0'};color:${active?'#fff':'#0f172a'};padding:6px 12px" onclick="selectDirSector('${s.id}')">${esc(s.name)}</button>`;
-    }).join('');
+    const allBtn = `<button type="button" class="${selectedDirSector==='ALL'?'sec-pill active':'sec-pill'}" onclick="selectDirSector('ALL')">All</button>`;
+    const secBtns = dirSectors.map(s => `<button type="button" class="${String(selectedDirSector)===String(s.id)?'sec-pill active':'sec-pill'}" onclick="selectDirSector('${s.id}')">${esc(s.name)}</button>`).join('');
     bar.innerHTML = allBtn + secBtns;
   }
-
   if(sel){
-    sel.innerHTML = `<option value="">Select Sector *</option>` + dirSectors.map(s =>
-      `<option value="${s.id}">${esc(s.name)}</option>`
-    ).join('');
+    sel.innerHTML = `<option value="">Select Sector *</option>` + dirSectors.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
   }
-
   if(mgList && isAdmin){
     mgList.innerHTML = dirSectors.length ? dirSectors.map(s => `
       <div class="item">
@@ -327,60 +363,52 @@ function renderDirectorySectors(){
           <button type="button" class="act-btn" style="background:#0284c7" onclick="renameDirectorySector(${s.id}, '${esc(s.name)}')">Rename</button>
           <button type="button" class="act-btn" style="background:#dc2626" onclick="deleteDirectorySector(${s.id}, '${esc(s.name)}')">Delete</button>
         </div>
-      </div>
-    `).join('') : `<small>No sectors created yet.</small>`;
+      </div>`).join('') : `<small>No sectors created yet.</small>`;
   }
 }
 
 function selectDirSector(secId){
   selectedDirSector = secId;
+  publicVisibleLimit = PAGE_SIZE;
   renderDirectorySectors();
+  renderDirectoryPublic();
+}
+
+function loadMorePublicCompanies(){
+  publicVisibleLimit += PAGE_SIZE;
   renderDirectoryPublic();
 }
 
 function renderDirectoryPublic(){
   const el = document.getElementById('dirCompanyList');
+  const moreWrap = document.getElementById('dirLoadMoreWrap');
   if(!el) return;
-
   const q = (document.getElementById('dirSearch')?.value || '').trim().toLowerCase();
   const sectorMap = Object.fromEntries(dirSectors.map(s => [String(s.id), s.name]));
-
-  let list = dirCompanies.filter(c => c.status === 'Published');
-  if(selectedDirSector !== 'ALL'){
-    list = list.filter(c => String(c.sector_id) === String(selectedDirSector));
-  }
-  if(q){
-    list = list.filter(c => [c.name, c.phone, c.address].some(v => String(v || '').toLowerCase().includes(q)));
-  }
-
+  const publishedAll = dirCompanies.filter(c => c.status === 'Published');
+  let list = publishedAll;
+  if(selectedDirSector !== 'ALL') list = list.filter(c => String(c.sector_id) === String(selectedDirSector));
+  if(q) list = list.filter(c => [c.name, c.phone, c.address].some(v => String(v || '').toLowerCase().includes(q)));
   if(!list.length){
-    const msg = !dirCompanies.some(c => c.status === 'Published')
-      ? 'No Companies Available'
-      : (selectedDirSector !== 'ALL' && !q ? 'No Results in This Sector' : 'No Companies Found');
-    el.innerHTML = `<div class="item"><small>${msg}</small></div>`;
+    if(moreWrap) moreWrap.style.display = 'none';
+    const msg = !publishedAll.length ? 'No Companies Available' : (selectedDirSector !== 'ALL' && !q ? 'No Results in This Sector' : 'No Companies Found');
+    el.innerHTML = `<div class="empty-box">${msg}</div>`;
     return;
   }
-
-  el.innerHTML = list.map(c => {
+  const sliced = list.slice(0, publicVisibleLimit);
+  if(moreWrap) moreWrap.style.display = list.length > publicVisibleLimit ? 'block' : 'none';
+  el.innerHTML = sliced.map(c => {
     const tel = cleanTel(c.phone);
     const secName = sectorMap[String(c.sector_id)] || 'General';
     const imgHtml = c.photo_url
-      ? `<img src="${esc(c.photo_url)}" alt="${esc(c.name)}" style="width:52px;height:52px;object-fit:cover;border-radius:8px;flex-shrink:0">`
-      : `<div style="width:52px;height:52px;border-radius:8px;background:#e2e8f0;display:flex;align-items:center;justify-content:center;font-weight:bold;color:#334155;flex-shrink:0">${esc((c.name || 'CO').slice(0,2).toUpperCase())}</div>`;
-
+      ? `<img src="${esc(c.photo_url)}" alt="${esc(c.name)}" style="width:56px;height:56px;object-fit:cover;border-radius:10px;flex-shrink:0">`
+      : `<div style="width:56px;height:56px;border-radius:10px;background:#eff6ff;color:#1d4ed8;display:flex;align-items:center;justify-content:center;font-weight:bold;flex-shrink:0">${esc((c.name || 'CO').slice(0,2).toUpperCase())}</div>`;
     return `<div class="item" style="align-items:center">
       <div style="display:flex;gap:10px;align-items:flex-start">
         ${imgHtml}
-        <div>
-          <span class="tag">${esc(secName)}</span><br>
-          <b>${esc(c.name)}</b><br>
-          <span>${esc(c.address)}</span><br>
-          <small>${esc(c.phone)}</small>
-        </div>
+        <div><span class="tag">${esc(secName)}</span><br><b>${esc(c.name)}</b><br><span>${esc(c.address)}</span><br><small>${esc(c.phone)}</small></div>
       </div>
-      <div class="actions">
-        ${tel ? `<a class="act-btn" style="background:#25D366;padding:8px 10px" href="tel:${tel}">Call</a>` : ''}
-      </div>
+      <div class="actions">${tel ? `<a class="act-btn call-btn" href="tel:${tel}">📞 Call</a>` : ''}</div>
     </div>`;
   }).join('');
 }
@@ -390,14 +418,9 @@ async function createDirectorySector(){
   const input = document.getElementById('newSectorName');
   const name = (input?.value || '').trim();
   if(!name) return alert('Sector name required');
-
-  if(dirSectors.some(s => s.name.trim().toLowerCase() === name.toLowerCase())){
-    return alert('Duplicate sector not allowed');
-  }
-
+  if(dirSectors.some(s => s.name.trim().toLowerCase() === name.toLowerCase())) return alert('Duplicate sector not allowed');
   const { error } = await sb.from('directory_sectors').insert([{ name }]);
   if(error) return alert(error.message);
-
   input.value = '';
   await logDirectoryActivity('Sector Created', name);
   await loadDirectoryAll();
@@ -408,29 +431,21 @@ async function renameDirectorySector(id, oldName){
   const nextName = prompt('New Sector Name:', oldName);
   if(!nextName || !nextName.trim()) return;
   const clean = nextName.trim();
-
-  if(dirSectors.some(s => s.id !== id && s.name.trim().toLowerCase() === clean.toLowerCase())){
-    return alert('Duplicate sector name');
-  }
-
+  if(dirSectors.some(s => s.id !== id && s.name.trim().toLowerCase() === clean.toLowerCase())) return alert('Duplicate sector name');
   const { error } = await sb.from('directory_sectors').update({ name: clean }).eq('id', id);
   if(error) return alert(error.message);
-
   await logDirectoryActivity('Sector Renamed', clean, `From ${oldName} to ${clean}`);
   await loadDirectoryAll();
 }
 
 async function deleteDirectorySector(id, name){
   if(!isAdmin) return alert('Admin required');
-  const hasCompanies = dirCompanies.some(c => String(c.sector_id) === String(id) && c.status !== 'Deleted');
-  if(hasCompanies){
+  if(dirCompanies.some(c => String(c.sector_id) === String(id) && c.status !== 'Deleted')){
     return alert('এই Sector-এর অধীনে কোম্পানি আছে। আগে অন্য Sector-এ সরান।');
   }
   if(!confirm(`Delete sector "${name}"?`)) return;
-
   const { error } = await sb.from('directory_sectors').delete().eq('id', id);
   if(error) return alert(error.message);
-
   await logDirectoryActivity('Sector Deleted', name);
   await loadDirectoryAll();
 }
@@ -441,4 +456,209 @@ function resetCompanyForm(){
   document.getElementById('dirCompanySector').value = '';
   document.getElementById('dirCompanyName').value = '';
   document.getElementById('dirCompanyPhone').value = '';
-  document.getElementById('dirCompanyAddr').value =
+  document.getElementById('dirCompanyAddr').value = '';
+  document.getElementById('dirCompanyPhoto').value = '';
+  const f = document.getElementById('dirCompanyFile');
+  if(f) f.value = '';
+}
+
+function startEditCompany(id){
+  const c = dirCompanies.find(x => String(x.id) === String(id));
+  if(!c) return;
+  document.getElementById('editCompanyId').value = c.id;
+  document.getElementById('dirFormTitle').innerText = 'Edit Company';
+  document.getElementById('dirCompanySector').value = c.sector_id || '';
+  document.getElementById('dirCompanyName').value = c.name || '';
+  document.getElementById('dirCompanyPhone').value = c.phone || '';
+  document.getElementById('dirCompanyAddr').value = c.address || '';
+  document.getElementById('dirCompanyPhoto').value = c.photo_url || '';
+}
+
+async function saveDirectoryCompany(targetStatus){
+  if(!isAdmin) return alert('Admin required');
+  const editId = document.getElementById('editCompanyId').value.trim();
+  const sector_id = document.getElementById('dirCompanySector').value;
+  const name = document.getElementById('dirCompanyName').value.trim();
+  const phone = document.getElementById('dirCompanyPhone').value.trim();
+  const address = document.getElementById('dirCompanyAddr').value.trim();
+  const photo_url = document.getElementById('dirCompanyPhoto').value.trim();
+  if(!sector_id || !name || !phone || !address) return alert('Sector, Company Name, Phone Number এবং Address বাধ্যতামূলক');
+  if(!isValidPhotoValue(photo_url)) return alert('Photo অবশ্যই JPG, JPEG, PNG বা WebP ফরম্যাটে হতে হবে');
+
+  const dup = dirCompanies.find(c =>
+    c.status !== 'Deleted' && String(c.id) !== String(editId) &&
+    String(c.sector_id) === String(sector_id) &&
+    (c.name.trim().toLowerCase() === name.toLowerCase() || c.phone.trim() === phone)
+  );
+  if(dup && !confirm(`সম্ভাব্য Duplicate কোম্পানি পাওয়া গেছে (${dup.name} - ${dup.phone})। তবুও এগোবেন?`)) return;
+
+  const payload = { sector_id: Number(sector_id), name, phone, address, photo_url, status: targetStatus, created_by: MNFG_ID, updated_at: new Date().toISOString() };
+  if(editId){
+    const { error } = await sb.from('directory_companies').update(payload).eq('id', editId);
+    if(error) return alert(error.message);
+    await logDirectoryActivity('Company Edited', name, `Status: ${targetStatus}`);
+  } else {
+    const { error } = await sb.from('directory_companies').insert([payload]);
+    if(error) return alert(error.message);
+    await logDirectoryActivity(targetStatus === 'Published' ? 'Company Published' : 'Company Added', name, `Status: ${targetStatus}`);
+  }
+  resetCompanyForm();
+  await loadDirectoryAll();
+}
+
+async function changeCompanyStatus(id, nextStatus, actionLabel){
+  if(!isAdmin) return alert('Admin required');
+  if(nextStatus === 'Deleted' && !confirm('Move this company to Deleted Recovery?')) return;
+  const target = dirCompanies.find(x => String(x.id) === String(id));
+  const { error } = await sb.from('directory_companies').update({ status: nextStatus, updated_at: new Date().toISOString() }).eq('id', id);
+  if(error) return alert(error.message);
+  await logDirectoryActivity(actionLabel, target?.name || String(id));
+  await loadDirectoryAll();
+}
+
+async function hardDeleteCompany(id, name){
+  if(!isAdmin) return alert('Admin required');
+  if(!confirm(`স্থায়ীভাবে (Permanent) "${name}" ডিলিট করবেন? এটি আর ফেরানো যাবে না।`)) return;
+  const { error } = await sb.from('directory_companies').delete().eq('id', id);
+  if(error) return alert(error.message);
+  await logDirectoryActivity('Company Permanently Deleted', name);
+  await loadDirectoryAll();
+}
+
+function setAdminCompanyFilter(st){ adminCompanyFilter = st; renderDirectoryAdmin(); }
+
+function renderDirectoryAdmin(){
+  const el = document.getElementById('dirAdminCompanyList');
+  if(!el || !isAdmin) return;
+  const list = adminCompanyFilter === 'All' ? dirCompanies.filter(c => c.status !== 'Deleted') : dirCompanies.filter(c => c.status === adminCompanyFilter);
+  if(!list.length){ el.innerHTML = `<div class="empty-box">No records in ${esc(adminCompanyFilter)}</div>`; return; }
+  el.innerHTML = list.map(c => `
+    <div class="item">
+      <div><span class="tag">${esc(c.status)}</span> <b>${esc(c.name)}</b><br><small>${esc(c.phone)} — ${esc(c.address)}</small></div>
+      <div class="actions">
+        ${c.status !== 'Deleted' ? `
+          <button type="button" class="act-btn" style="background:#0284c7" onclick="startEditCompany(${c.id})">Edit</button>
+          ${c.status !== 'Published' ? `<button type="button" class="act-btn" style="background:#2e7d32" onclick="changeCompanyStatus(${c.id}, 'Published', 'Company Published')">Publish</button>` : ''}
+          ${c.status === 'Published' ? `<button type="button" class="act-btn" style="background:#d97706" onclick="changeCompanyStatus(${c.id}, 'Unpublished', 'Company Unpublished')">Unpublish</button>` : ''}
+          <button type="button" class="act-btn" style="background:#dc2626" onclick="changeCompanyStatus(${c.id}, 'Deleted', 'Company Deleted')">Delete</button>
+        ` : `
+          <button type="button" class="act-btn" style="background:#16a34a" onclick="changeCompanyStatus(${c.id}, 'Unpublished', 'Company Restored')">Restore</button>
+          <button type="button" class="act-btn" style="background:#7f1d1d" onclick="hardDeleteCompany(${c.id}, '${esc(c.name)}')">Permanent Del</button>
+        `}
+      </div>
+    </div>`).join('');
+}
+
+function renderDirectoryActivities(){
+  const el = document.getElementById('dirActivityList');
+  if(!el || !isAdmin) return;
+  el.innerHTML = dirActivities.length ? dirActivities.map(a => `
+    <div class="item">
+      <div><b>${esc(a.action_name)}</b> — ${esc(a.target_name)}<br><small>${esc(a.actor_id)} • ${a.created_at ? new Date(a.created_at).toLocaleString() : ''}${a.details ? ' • ' + esc(a.details) : ''}</small></div>
+    </div>`).join('') : `<small>No activity logs yet.</small>`;
+}
+
+function getSecretPin(){
+  const inputEl = document.getElementById('secretPinInput');
+  const fromInput = (inputEl?.value || '').trim();
+  if(fromInput){ sessionStorage.setItem(SECRET_PIN_KEY, fromInput); return fromInput; }
+  return (sessionStorage.getItem(SECRET_PIN_KEY) || '').trim();
+}
+
+function onSecretPinChange(){
+  const val = (document.getElementById('secretPinInput')?.value || '').trim();
+  if(val) sessionStorage.setItem(SECRET_PIN_KEY, val);
+  else sessionStorage.removeItem(SECRET_PIN_KEY);
+  renderSecret();
+}
+
+function lockSecretSession(){
+  sessionStorage.removeItem(SECRET_PIN_KEY);
+  const inputEl = document.getElementById('secretPinInput');
+  const searchEl = document.getElementById('secSearch');
+  if(inputEl) inputEl.value = '';
+  if(searchEl) searchEl.value = '';
+  renderSecret();
+}
+
+function restoreSecretPinInput(){
+  const saved = sessionStorage.getItem(SECRET_PIN_KEY) || '';
+  const inputEl = document.getElementById('secretPinInput');
+  if(inputEl && !inputEl.value && saved) inputEl.value = saved;
+}
+
+async function saveSecretContact(){
+  const nameEl = document.getElementById('cName');
+  const phoneEl = document.getElementById('cPhone');
+  const addrEl = document.getElementById('cAddress');
+  const name = (nameEl?.value || '').trim();
+  const phone = (phoneEl?.value || '').trim();
+  const address = (addrEl?.value || '').trim();
+  if(!name || !address){ alert(lang === 'en' ? 'Name + Address required' : 'নাম + ঠিকানা লাগবো'); return; }
+  const pin = getSecretPin();
+  if(!MNFG_ID || !pin){ alert(lang === 'en' ? 'Enter Secret PIN first' : 'আগে Secret PIN লিখুন'); return; }
+  const { data, error } = await sb.rpc('save_secret_contact', { p_user_id: MNFG_ID, p_pin: pin, p_name: name, p_phone: phone, p_address: address });
+  if(error || !data || !data.ok){ alert((error && error.message) || (data && data.error) || 'Save failed'); return; }
+  await sb.from('history').insert([{ type: 'SECRET_CONTACT', detail: `${MNFG_ID}: ${name}` }]);
+  nameEl.value = ''; phoneEl.value = ''; addrEl.value = '';
+  alert(lang === 'en' ? 'Saved Secret Contact!' : 'সিক্রেট কন্টাক্ট সেভ হয়েছে!');
+  if((document.getElementById('secSearch')?.value || '').trim()) await renderSecret();
+}
+
+async function renderSecret(){
+  const el = document.getElementById('secretList');
+  if(!el) return;
+  const q = (document.getElementById('secSearch')?.value || '').trim().toLowerCase();
+  if(!q){ el.innerHTML = `<div class="item"><small>${lang==='en'?'Type name, phone, or address to view secret contacts':'সিক্রেট কন্টাক্ট দেখতে নাম, নম্বর বা ঠিকানা লিখুন'}</small></div>`; return; }
+  const pin = getSecretPin();
+  if(!MNFG_ID || !pin){ el.innerHTML = `<div class="item"><small>${lang==='en'?'Enter Secret PIN above to search':'খুঁজতে ওপরে Secret PIN লিখুন'}</small></div>`; return; }
+  el.innerHTML = `<div class="item"><small>${lang==='en'?'Searching...':'খোঁজা হচ্ছে...'}</small></div>`;
+  const { data, error } = await sb.rpc('search_secret_contacts', { p_user_id: MNFG_ID, p_pin: pin, p_query: q });
+  if(error){ el.innerHTML = `<div class="item"><small>${esc(error.message)}</small></div>`; return; }
+  const list = Array.isArray(data) ? data : [];
+  if(!list.length){ el.innerHTML = `<div class="item"><small>${lang==='en'?'No matching secret contacts or wrong PIN':'কোনো সিক্রেট কন্টাক্ট মেলেনি বা PIN ভুল'}</small></div>`; return; }
+  el.innerHTML = list.map(c=>{
+    const tel = cleanTel(c.phone);
+    const cp = esc(`${c.name} ${c.phone} ${c.address}`.trim());
+    return `<div class="item">
+      <div><b>${esc(c.name)}</b>${c.phone?' - '+esc(c.phone):''}<br>${esc(c.address)}<br><small>${c.created_at?new Date(c.created_at).toLocaleString():''}</small></div>
+      <div class="actions">
+        ${tel?`<a class="act-btn" style="background:#25D366" href="tel:${tel}">Call</a>`:''}
+        <button class="act-btn" style="background:#546e7a" type="button" onclick="copyVal('${cp}')">Copy</button>
+        <button class="act-btn" style="background:#e74c3c" type="button" onclick="delSecret('${esc(String(c.id))}')">Del</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function delSecret(id){
+  if(!confirm('Delete?')) return;
+  const pin = getSecretPin();
+  if(!MNFG_ID || !pin){ alert(lang === 'en' ? 'Secret PIN required' : 'সিক্রেট PIN লিখুন'); return; }
+  const { data, error } = await sb.rpc('delete_secret_contact', { p_user_id: MNFG_ID, p_pin: pin, p_id: Number(id) });
+  if(error || !data){ alert(lang === 'en' ? 'Delete failed or wrong PIN' : 'ডিলিট হয়নি বা PIN ভুল'); return; }
+  await renderSecret();
+}
+
+function lockApp(){
+  sessionStorage.removeItem(ADMIN_KEY);
+  sessionStorage.removeItem(SECRET_PIN_KEY);
+  localStorage.setItem('mnfg_login', 'no');
+  localStorage.removeItem('mnfg_id');
+  location.href = 'login.html';
+}
+
+applyLang();
+updateAdmin();
+restoreSecretPinInput();
+switchLayer('public');
+loadDirectoryAll();
+renderSecret();
+setInterval(loadDirectoryAll, 5000);
+</script>
+
+<div style="position:fixed;bottom:0;left:0;right:0;background:white;padding:10px;border-top:1px solid #ddd;text-align:center;z-index:999">
+  <button type="button" onclick="lockApp()" style="background:#ff3b30;color:white;border:none;padding:10px 30px;border-radius:20px;font-size:16px;width:90%;cursor:pointer">🔒 Lock / Log Out</button>
+</div>
+</body>
+</html>
