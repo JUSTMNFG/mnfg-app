@@ -66,7 +66,7 @@ input,textarea,select{width:100%;padding:11px;border:1px solid #ddd;border-radiu
     <button type="button" id="tabSec" onclick="switchLayer('secret')" data-i18n="secTab">🔐 My Secret</button>
   </div>
 
-  <!-- LAYER 1: PUBLIC DIRECTORY -->
+  <!-- LAYER 1: PUBLIC DIRECTORY + MASTER DIRECTORY EXTENSION -->
   <div id="layerPublic">
     <div class="card" id="publicPostBox">
       <h3 data-i18n="addPub">Add Public Contact</h3><br>
@@ -87,9 +87,58 @@ input,textarea,select{width:100%;padding:11px;border:1px solid #ddd;border-radiu
       <input id="pubSearch" data-i18n-ph="searchPh" placeholder="Search..." oninput="renderPublic()">
       <div id="publicList">Loading...</div>
     </div>
+
+    <div class="card" id="dirPublicCard">
+      <h3 style="margin-bottom:8px">Public Contacts</h3>
+      <input id="dirSearch" type="text" placeholder="Search name, phone, or address..." oninput="renderDirectoryPublic()">
+      <div id="dirSectorBar" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"></div>
+      <div id="dirCompanyList">Loading...</div>
+    </div>
+
+    <div class="card" id="dirAdminPanel" style="display:none">
+      <h3 style="margin-bottom:10px">Secret Admin — Directory Management</h3>
+
+      <div style="border:1px solid #e5e7eb;border-radius:10px;padding:10px;margin-bottom:12px">
+        <b>Sector Management</b>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <input id="newSectorName" type="text" placeholder="New Sector Name" style="margin-bottom:0">
+          <button type="button" class="btn" style="width:auto;padding:0 14px" onclick="createDirectorySector()">Create Sector</button>
+        </div>
+        <div id="dirSectorManageList" style="margin-top:8px"></div>
+      </div>
+
+      <div style="border:1px solid #e5e7eb;border-radius:10px;padding:10px;margin-bottom:12px">
+        <b id="dirFormTitle">Add Company</b>
+        <input type="hidden" id="editCompanyId">
+        <select id="dirCompanySector" style="margin-top:8px"></select>
+        <input id="dirCompanyName" type="text" placeholder="Company Name *">
+        <input id="dirCompanyPhone" type="text" placeholder="Phone Number *">
+        <textarea id="dirCompanyAddr" placeholder="Address *"></textarea>
+        <input id="dirCompanyPhoto" type="text" placeholder="Company Profile Photo URL (JPG/PNG/WebP)">
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn" style="flex:1;background:#64748b" onclick="saveDirectoryCompany('Draft')">Save Draft</button>
+          <button type="button" class="btn green" style="flex:1" onclick="saveDirectoryCompany('Published')">Publish</button>
+          <button type="button" class="btn" style="width:auto;background:#94a3b8" onclick="resetCompanyForm()">Clear</button>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+        <button type="button" class="act-btn" style="background:#1877f2;padding:7px 10px" onclick="setAdminCompanyFilter('All')">All</button>
+        <button type="button" class="act-btn" style="background:#2e7d32;padding:7px 10px" onclick="setAdminCompanyFilter('Published')">Published</button>
+        <button type="button" class="act-btn" style="background:#d97706;padding:7px 10px" onclick="setAdminCompanyFilter('Draft')">Draft</button>
+        <button type="button" class="act-btn" style="background:#475569;padding:7px 10px" onclick="setAdminCompanyFilter('Unpublished')">Unpublished</button>
+        <button type="button" class="act-btn" style="background:#dc2626;padding:7px 10px" onclick="setAdminCompanyFilter('Deleted')">Deleted Recovery</button>
+      </div>
+      <div id="dirAdminCompanyList" style="margin-bottom:12px"></div>
+
+      <div style="border:1px solid #e5e7eb;border-radius:10px;padding:10px">
+        <b>Activity History</b>
+        <div id="dirActivityList" style="margin-top:8px"></div>
+      </div>
+    </div>
   </div>
 
-  <!-- LAYER 2: PERSONAL SECRET CONTACTS -->
+  <!-- LAYER 2: PERSONAL SECRET CONTACTS (RPC + PIN + LOCK) -->
   <div id="layerSecret" style="display:none">
     <div class="card" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
       <input id="secretPinInput" type="password" placeholder="Secret PIN" oninput="onSecretPinChange()" style="flex:1;min-width:140px;margin-bottom:0">
@@ -121,6 +170,11 @@ const SECRET_PIN_KEY = "mnfg_secret_pin_" + (MNFG_ID || "guest");
 let lang = localStorage.getItem('mnfg_lang') || 'en';
 let isAdmin = sessionStorage.getItem(ADMIN_KEY) === 'yes';
 let publicData = JSON.parse(localStorage.getItem('mnfg_pub_cache') || '[]');
+let dirSectors = [];
+let dirCompanies = [];
+let dirActivities = [];
+let selectedDirSector = 'ALL';
+let adminCompanyFilter = 'All';
 
 const dict = {
   en: {
@@ -153,10 +207,18 @@ async function sha256(t){
 
 function updateAdmin(){
   const btn = document.getElementById('adminBtn');
-  if(!btn) return;
-  btn.classList.toggle('on', isAdmin);
-  btn.innerText = isAdmin ? '🔓 Admin ON' : '🛡️ Admin';
+  const dirPanel = document.getElementById('dirAdminPanel');
+  if(btn){
+    btn.classList.toggle('on', isAdmin);
+    btn.innerText = isAdmin ? '🔓 Admin ON' : '🛡️ Admin';
+  }
+  if(dirPanel){
+    dirPanel.style.display = isAdmin ? 'block' : 'none';
+  }
   renderPublic();
+  renderDirectorySectors();
+  renderDirectoryAdmin();
+  renderDirectoryActivities();
 }
 
 async function toggleAdminMode(){
@@ -185,6 +247,7 @@ function switchLayer(layer){
   document.getElementById('tabSec').classList.toggle('active', !pub);
   if(pub){
     renderPublic();
+    renderDirectoryPublic();
   } else {
     restoreSecretPinInput();
     renderSecret();
@@ -209,6 +272,7 @@ function toggleLang(){
   localStorage.setItem('mnfg_lang', lang);
   applyLang();
   renderPublic();
+  renderDirectoryPublic();
   renderSecret();
 }
 
@@ -217,7 +281,10 @@ function show(p){
   const contactTab = document.getElementById('t-contact');
   if(contactPage) contactPage.style.display = p === 'contact' ? 'block' : 'none';
   if(contactTab) contactTab.classList.toggle('active', p === 'contact');
-  if(p === 'contact') loadContacts();
+  if(p === 'contact'){
+    loadContacts();
+    loadDirectoryAll();
+  }
 }
 
 function copyVal(v){
@@ -383,86 +450,4 @@ async function renderSecret(){
   el.innerHTML = `<div class="item"><small>${lang==='en'?'Searching...':'খোঁজা হচ্ছে...'}</small></div>`;
 
   const { data, error } = await sb.rpc('search_secret_contacts', {
-    p_user_id: MNFG_ID,
-    p_pin: pin,
-    p_query: q
-  });
-
-  if(error){
-    el.innerHTML = `<div class="item"><small>${esc(error.message)}</small></div>`;
-    return;
-  }
-
-  const list = Array.isArray(data) ? data : [];
-  if(!list.length){
-    el.innerHTML = `<div class="item"><small>${lang==='en'?'No matching secret contacts or wrong PIN':'কোনো সিক্রেট কন্টাক্ট মেলেনি বা PIN ভুল'}</small></div>`;
-    return;
-  }
-
-  el.innerHTML = list.map(c=>{
-    const tel = cleanTel(c.phone);
-    const cp = esc(`${c.name} ${c.phone} ${c.address}`.trim());
-    return `<div class="item">
-      <div><b>${esc(c.name)}</b>${c.phone?' - '+esc(c.phone):''}<br>${esc(c.address)}<br><small>${c.created_at?new Date(c.created_at).toLocaleString():''}</small></div>
-      <div class="actions">
-        ${tel?`<a class="act-btn" style="background:#25D366" href="tel:${tel}">Call</a>`:''}
-        <button class="act-btn" style="background:#546e7a" type="button" onclick="copyVal('${cp}')">Copy</button>
-        <button class="act-btn" style="background:#e74c3c" type="button" onclick="delSecret('${esc(String(c.id))}')">Del</button>
-      </div>
-    </div>`;
-  }).join('');
-}
-
-async function delSecret(id){
-  if(!confirm('Delete?')) return;
-  const pin = getSecretPin();
-  if(!MNFG_ID || !pin){
-    alert(lang === 'en' ? 'Secret PIN required' : 'সিক্রেট PIN লিখুন');
-    return;
-  }
-
-  const { data, error } = await sb.rpc('delete_secret_contact', {
-    p_user_id: MNFG_ID,
-    p_pin: pin,
-    p_id: Number(id)
-  });
-
-  if(error || !data){
-    alert(lang === 'en' ? 'Delete failed or wrong PIN' : 'ডিলিট হয়নি বা PIN ভুল');
-    return;
-  }
-  await renderSecret();
-}
-
-async function loadContacts(){
-  const pubRes = await sb.from('public_contacts').select('*').order('created_at', { ascending: false });
-  if(!pubRes.error && Array.isArray(pubRes.data)){
-    publicData = pubRes.data;
-    localStorage.setItem('mnfg_pub_cache', JSON.stringify(publicData));
-  }
-  renderPublic();
-}
-
-function lockApp(){
-  sessionStorage.removeItem(ADMIN_KEY);
-  sessionStorage.removeItem(SECRET_PIN_KEY);
-  localStorage.setItem('mnfg_login', 'no');
-  localStorage.removeItem('mnfg_id');
-  location.href = 'login.html';
-}
-
-applyLang();
-updateAdmin();
-restoreSecretPinInput();
-switchLayer('public');
-loadContacts();
-renderSecret();
-setInterval(loadContacts, 5000);
-</script>
-
-<div style="position:fixed;bottom:0;left:0;right:0;background:white;padding:10px;border-top:1px solid #ddd;text-align:center;z-index:999">
-  <button type="button" onclick="lockApp()" style="background:#ff3b30;color:white;border:none;padding:10px 30px;border-radius:20px;font-size:16px;width:90%;cursor:pointer">🔒 Lock / Log Out</button>
-</div>
-</body>
-  </html>
-  
+    p_user_id: MNFG_I
