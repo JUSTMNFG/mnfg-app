@@ -131,13 +131,14 @@ OTP_LENGTH = 6
 
 class EmailPurposeRequest(BaseModel):
     email: str = Field(min_length=6, max_length=254)
-    purpose: Literal["register", "reset_password"] = "register"
+    purpose: Literal["register", "reset_password", "login"] = "register"
+    password: str | None = Field(default=None, min_length=1, max_length=128)
 
 
 class VerifyOTPRequest(BaseModel):
     email: str = Field(min_length=6, max_length=254)
     otp: str = Field(pattern=r"^[0-9]{6}$")
-    purpose: Literal["register", "reset_password"] = "register"
+    purpose: Literal["register", "reset_password", "login"] = "register"
 
 
 class RegisterRequest(BaseModel):
@@ -483,17 +484,8 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# CORS is configured after startup settings are loaded by a small middleware
-# factory below; origins are read from environment and never use wildcard
-# together with credentials.
-cors_origins = [
-    item.strip()
-    for item in os.getenv(
-        "CORS_ORIGINS",
-        "http://localhost:5500,http://127.0.0.1:5500",
-    ).split(",")
-    if item.strip()
-]
+# Explicit GitHub Pages allowlist; wildcard origins are not permitted.
+cors_origins = ["https://justmnfg.github.io"]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins,
@@ -532,6 +524,15 @@ async def send_otp(
         if not found:
             # Generic response avoids exposing whether an account exists.
             return {"message": "যদি অ্যাকাউন্ট থাকে, OTP ইমেইলে পাঠানো হবে।"}
+
+    if purpose == "login":
+        if not body.password:
+            raise HTTPException(status_code=422, detail="Login-এর জন্য পাসওয়ার্ড দিতে হবে।")
+        # Validate password before issuing OTP; no session is created yet.
+        await supabase_request(
+            get_http(request), settings, "POST", "/auth/v1/token?grant_type=password",
+            json_body={"email": email, "password": body.password},
+        )
 
     async with pool.acquire() as connection:
         recent = await connection.fetchval(
@@ -612,6 +613,7 @@ async def send_otp(
 @app.post("/auth/verify-otp")
 async def verify_otp(
     body: VerifyOTPRequest,
+    response: Response,
     settings: Annotated[Settings, Depends(get_app_settings)],
     pool: Annotated[asyncpg.Pool, Depends(get_pool)],
 ):
@@ -673,6 +675,39 @@ async def verify_otp(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="OTP সঠিক নয়।",
         )
+
+    if body.purpose == "login":
+        # A successful login OTP is single-use; create the session only now.
+        async with pool.acquire() as connection:
+            async with connection.transaction():
+                row = await connection.fetchrow(
+                    """
+                    SELECT id FROM public.mnfg_auth_otps
+                    WHERE email = $1 AND purpose = 'login'
+                      AND verified_at IS NOT NULL AND consumed_at IS NULL
+                      AND expires_at > NOW()
+                    ORDER BY created_at DESC LIMIT 1 FOR UPDATE
+                    """,
+                    email,
+                )
+                if not row:
+                    raise HTTPException(status_code=400, detail="Login OTP আর ব্যবহারযোগ্য নয়।")
+                await connection.execute(
+                    "UPDATE public.mnfg_auth_otps SET consumed_at = NOW() WHERE id = $1",
+                    row["id"],
+                )
+                user_id = await connection.fetchval(
+                    "SELECT id FROM auth.users WHERE lower(email) = $1 LIMIT 1", email
+                )
+                if not user_id:
+                    raise HTTPException(status_code=401, detail="এই Gmail-এর অ্যাকাউন্ট পাওয়া যায়নি।")
+                session_id = await create_application_session(pool, str(user_id))
+        set_auth_cookie(response, settings, session_id)
+        return {
+            "verified": True, "authenticated": True,
+            "message": "OTP Verify সফল হয়েছে। Login সম্পন্ন।",
+            "user": {"id": str(user_id), "email": email},
+        }
 
     return {"verified": True, "message": "OTP সঠিকভাবে যাচাই হয়েছে।"}
 
