@@ -28,6 +28,11 @@ body{font-family:'Inter',sans-serif;margin:0;background:linear-gradient(155deg,#
 </div>
 <div class="flex justify-between text-[13px] gap-2"><label class="flex items-center gap-1.5"><input type="checkbox" id="rememberMe" checked> Remember me</label><button type="button" id="forgotPasswordBtn" class="text-[#0e9f76]">Forgot Password?</button></div>
 <button id="t1" type="submit" class="btn-login-gradient w-full py-3.5 rounded-xl text-white font-bold">LOGIN / লগইন</button>
+<div id="loginOtpBox" hidden class="space-y-2">
+<p class="text-xs text-gray-500">আপনার Gmail-এ পাঠানো ৬ সংখ্যার OTP লিখুন। / Enter the 6-digit OTP sent to your Gmail.</p>
+<input id="loginOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="৬ সংখ্যার OTP" class="w-full px-4 py-3 text-sm border border-gray-200 rounded-xl outline-none focus:border-[#1eb854]">
+<button id="verifyLoginOtpBtn" type="button" class="w-full py-3 rounded-xl text-white font-bold bg-[#10944b]">OTP Verify করুন / Verify OTP</button>
+</div>
 <button type="button" id="logoutBtn" class="w-full py-2.5 rounded-xl text-sm font-semibold text-red-600 bg-red-50 border border-red-200">লগআউট / Logout</button>
 </form>
 <p class="text-center text-[13px] text-gray-500 mt-5">Don't have an account? <button type="button" id="t2" class="text-[#14a351] font-bold">নতুন Account / Sign Up</button></p>
@@ -61,7 +66,7 @@ body{font-family:'Inter',sans-serif;margin:0;background:linear-gradient(155deg,#
 </main>
 <script>
 'use strict';
-const API = 'https://mnfg-app.onrender.com';
+const API_BASE_URL = "https://mnfg-app.onrender.com";
 const APP_VERSION = '1.0.0';
 const VERSION_FILE = './version.json';
 let registrationOtpVerified = false;
@@ -82,7 +87,7 @@ async function apiRequest(path, payload, method='POST') {
     options.headers['Content-Type'] = 'application/json';
     options.body = JSON.stringify(payload);
   }
-  const response = await fetch(API + path, options);
+  const response = await fetch(API_BASE_URL + path, options);
   const raw = await response.text();
   let data = {};
   try { data = raw ? JSON.parse(raw) : {}; } catch (_) { data = {message:raw}; }
@@ -166,21 +171,33 @@ $('loginForm').addEventListener('submit', async event => {
   const email = $('l_id').value.trim().toLowerCase(), password = $('l_pass').value;
   if (!validGmail(email)) return setStatus('সঠিক @gmail.com ঠিকানা দিন। / Enter a valid Gmail address.', true);
   if (!password) return setStatus('পাসওয়ার্ড দিন। / Enter your password.', true);
-  setBusy(true); setStatus('লগইন হচ্ছে... / Logging in...');
+  setBusy(true); setStatus('প্রথমে Gmail ও Password যাচাই হচ্ছে... / Verifying Gmail and password...');
   try {
-    const result = await apiRequest('/auth/login', {email, password, rememberMe:$('rememberMe').checked});
-    // Save only a server-issued session/token, never the password.
-    const session = result.session || (result.token ? {token:result.token} : null);
-    if (session) {
-      const target = $('rememberMe').checked ? localStorage : sessionStorage;
-      target.setItem('mnfg_session', JSON.stringify(session));
-      (target === localStorage ? sessionStorage : localStorage).removeItem('mnfg_session');
-    }
+    const result = await apiRequest('/auth/send-otp', {email, password, purpose:'login'});
+    $('loginOtpBox').hidden = false;
+    $('loginOtp').value = '';
     $('l_pass').value = '';
-    setStatus(result.message || 'লগইন সফল হয়েছে। / Login successful.');
+    setStatus(result.message || 'Password সঠিক। Gmail-এ OTP পাঠানো হয়েছে। / Password verified; OTP sent.');
+  } catch (e) {
+    $('loginOtpBox').hidden = true;
+    setStatus(e.message || 'Gmail অথবা Password সঠিক নয়। / Invalid Gmail or password.', true);
+  } finally { setBusy(false); }
+});
+
+$('verifyLoginOtpBtn').addEventListener('click', async () => {
+  const email = $('l_id').value.trim().toLowerCase(), otp = $('loginOtp').value.trim();
+  if (!validGmail(email) || !validSixDigits(otp))
+    return setStatus('সঠিক Gmail ও ৬ সংখ্যার OTP দিন। / Enter valid Gmail and 6-digit OTP.', true);
+  setBusy(true); setStatus('OTP যাচাই হচ্ছে... / Verifying OTP...');
+  try {
+    const result = await apiRequest('/auth/verify-otp', {email, otp, purpose:'login'});
+    $('loginOtpBox').hidden = true;
+    $('loginOtp').value = '';
+    setStatus(result.message || 'OTP Verify সফল হয়েছে। Login সম্পন্ন।');
     if (typeof result.redirectUrl === 'string' && result.redirectUrl) location.assign(result.redirectUrl);
-  } catch (e) { setStatus(e.message || 'লগইন করা যায়নি। / Login failed.', true); }
-  finally { setBusy(false); }
+  } catch (e) {
+    setStatus(e.message || 'OTP সঠিক নয় অথবা মেয়াদ শেষ। / Invalid or expired OTP.', true);
+  } finally { setBusy(false); }
 });
 
 $('logoutBtn').addEventListener('click', async () => {
