@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import logging
 import hmac
 import os
 import re
@@ -50,6 +51,8 @@ import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+
+logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
@@ -588,6 +591,8 @@ async def send_otp(
     try:
         await asyncio.to_thread(send_gmail_otp, settings, email, otp, purpose)
     except Exception:
+        # Log the actual SMTP exception and traceback for Render diagnostics.
+        logger.exception("Gmail SMTP OTP delivery failed (purpose=%s)", purpose)
         # Do not delete the OTP row; mark it consumed so it cannot be used.
         async with pool.acquire() as connection:
             await connection.execute(
