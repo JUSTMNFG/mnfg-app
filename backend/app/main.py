@@ -19,8 +19,10 @@ SUPABASE_PUBLISHABLE_KEY
 SUPABASE_SERVICE_ROLE_KEY
 DATABASE_URL
 SESSION_SECRET_KEY
-GMAIL_ADDRESS
-GMAIL_APP_PASSWORD
+
+Email delivery (configure in Render):
+RESEND_API_KEY
+RESEND_FROM_EMAIL (must use a verified Resend sending domain)
 
 Optional:
 APP_ENV=production
@@ -37,7 +39,6 @@ import hmac
 import os
 import re
 import secrets
-import smtplib
 import uuid
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -66,9 +67,8 @@ class Settings:
     supabase_service_role_key: str
     database_url: str
     session_secret_key: str
-    gmail_address: str
-    gmail_user: str
-    gmail_app_password: str
+    resend_api_key: str
+    resend_from_email: str
     app_env: str
     session_cookie_name: str
     cors_origins: tuple[str, ...]
@@ -85,9 +85,6 @@ def get_settings() -> Settings:
         "SUPABASE_SERVICE_ROLE_KEY": os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip(),
         "DATABASE_URL": os.getenv("DATABASE_URL", "").strip(),
         "SESSION_SECRET_KEY": os.getenv("SESSION_SECRET_KEY", "").strip(),
-        "GMAIL_ADDRESS": os.getenv("GMAIL_ADDRESS", "").strip(),
-        "GMAIL_USER": os.getenv("GMAIL_USER", "").strip(),
-        "GMAIL_APP_PASSWORD": os.getenv("GMAIL_APP_PASSWORD", "").strip(),
     }
     missing = [key for key, value in required.items() if not value]
     if missing:
@@ -113,9 +110,10 @@ def get_settings() -> Settings:
         supabase_service_role_key=required["SUPABASE_SERVICE_ROLE_KEY"],
         database_url=required["DATABASE_URL"],
         session_secret_key=required["SESSION_SECRET_KEY"],
-        gmail_address=required["GMAIL_ADDRESS"],
-        gmail_user=required["GMAIL_USER"],
-        gmail_app_password=required["GMAIL_APP_PASSWORD"].replace(" ", ""),
+        # Resend credentials are optional at startup so the service can deploy
+        # before the owner adds these values in Render.
+        resend_api_key=os.getenv("RESEND_API_KEY", "").strip(),
+        resend_from_email=os.getenv("RESEND_FROM_EMAIL", "").strip(),
         app_env=os.getenv("APP_ENV", "development").strip(),
         session_cookie_name=os.getenv("SESSION_COOKIE_NAME", "mnfg_session").strip(),
         cors_origins=origins,
@@ -298,7 +296,20 @@ async def supabase_request(
 # Gmail OTP delivery
 # ---------------------------------------------------------------------------
 
-def send_gmail_otp(settings: Settings, email: str, otp: str, purpose: str) -> None:
+async def send_resend_otp(
+    http: httpx.AsyncClient,
+    settings: Settings,
+    email: str,
+    otp: str,
+    purpose: str,
+) -> dict:
+    if not settings.resend_api_key:
+        raise RuntimeError("RESEND_API_KEY is not configured in the Render environment.")
+    if not settings.resend_from_email:
+        raise RuntimeError(
+            "RESEND_FROM_EMAIL is not configured. Set it to an address on a verified Resend domain."
+        )
+
     if purpose == "register":
         subject = "MNFG - Email Verification Code"
         intro = "তোমার MNFG অ্যাকাউন্ট Registration সম্পন্ন করার Verification Code:"
@@ -306,27 +317,41 @@ def send_gmail_otp(settings: Settings, email: str, otp: str, purpose: str) -> No
         subject = "MNFG - Password Reset Code"
         intro = "তোমার MNFG Password Reset করার Verification Code:"
 
-    message = EmailMessage()
-    message["Subject"] = subject
-    message["From"] = settings.gmail_address
-    message["To"] = email
-    message.set_content(
+    text_body = (
         f"{intro}\n\n"
         f"{otp}\n\n"
         "এই কোড ৫ মিনিট পর্যন্ত বৈধ।\n"
         "তুমি যদি এই অনুরোধ না করে থাকো, তাহলে এই ইমেইল উপেক্ষা করো।"
     )
 
-    def _send() -> None:
-        with smtplib.SMTP("smtp.gmail.com", 587, timeout=20) as server:
-            server.ehlo()
-            server.starttls()
-            server.ehlo()
-            server.login(settings.gmail_user, settings.gmail_app_password)
-            server.send_message(message)
+    response = await http.post(
+        "https://api.resend.com/emails",
+        headers={
+            "Authorization": f"Bearer {settings.resend_api_key}",
+            "Content-Type": "application/json",
+            "User-Agent": "MNFG-Auth/1.0",
+        },
+        json={
+            "from": settings.resend_from_email,
+            "to": [email],
+            "subject": subject,
+            "text": text_body,
+        },
+    )
 
-    # FastAPI endpoint calls this through asyncio.to_thread.
-    _send()
+    try:
+        result = response.json() if response.content else {}
+    except ValueError:
+        result = {"message": response.text[:1000]}
+
+    if response.is_error:
+        # Do not log request headers or the API key.
+        raise RuntimeError(
+            f"Resend API returned HTTP {response.status_code}: "
+            f"{result.get('message') or result.get('name') or result}"
+        )
+
+    return result if isinstance(result, dict) else {}
 
 
 # ---------------------------------------------------------------------------
@@ -589,10 +614,17 @@ async def send_otp(
             )
 
     try:
-        await asyncio.to_thread(send_gmail_otp, settings, email, otp, purpose)
+        resend_result = await send_resend_otp(
+            get_http(request), settings, email, otp, purpose
+        )
+        logger.info(
+            "Resend accepted OTP email (purpose=%s, email_id=%s)",
+            purpose,
+            resend_result.get("id", "unknown"),
+        )
     except Exception:
         # Log the actual SMTP exception and traceback for Render diagnostics.
-        logger.exception("Gmail SMTP OTP delivery failed (purpose=%s)", purpose)
+        logger.exception("Resend OTP email delivery failed (purpose=%s)", purpose)
         # Do not delete the OTP row; mark it consumed so it cannot be used.
         async with pool.acquire() as connection:
             await connection.execute(
