@@ -64,6 +64,7 @@ class Settings:
     database_url: str
     session_secret_key: str
     gmail_address: str
+    gmail_user: str
     gmail_app_password: str
     app_env: str
     session_cookie_name: str
@@ -82,6 +83,7 @@ def get_settings() -> Settings:
         "DATABASE_URL": os.getenv("DATABASE_URL", "").strip(),
         "SESSION_SECRET_KEY": os.getenv("SESSION_SECRET_KEY", "").strip(),
         "GMAIL_ADDRESS": os.getenv("GMAIL_ADDRESS", "").strip(),
+        "GMAIL_USER": os.getenv("GMAIL_USER", "").strip(),
         "GMAIL_APP_PASSWORD": os.getenv("GMAIL_APP_PASSWORD", "").strip(),
     }
     missing = [key for key, value in required.items() if not value]
@@ -109,6 +111,7 @@ def get_settings() -> Settings:
         database_url=required["DATABASE_URL"],
         session_secret_key=required["SESSION_SECRET_KEY"],
         gmail_address=required["GMAIL_ADDRESS"],
+        gmail_user=required["GMAIL_USER"],
         gmail_app_password=required["GMAIL_APP_PASSWORD"].replace(" ", ""),
         app_env=os.getenv("APP_ENV", "development").strip(),
         session_cookie_name=os.getenv("SESSION_COOKIE_NAME", "mnfg_session").strip(),
@@ -316,7 +319,7 @@ def send_gmail_otp(settings: Settings, email: str, otp: str, purpose: str) -> No
             server.ehlo()
             server.starttls()
             server.ehlo()
-            server.login(settings.gmail_address, settings.gmail_app_password)
+            server.login(settings.gmail_user, settings.gmail_app_password)
             server.send_message(message)
 
     # FastAPI endpoint calls this through asyncio.to_thread.
@@ -483,8 +486,16 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Explicit GitHub Pages allowlist; wildcard origins are not permitted.
-cors_origins = ["https://justmnfg.github.io"]
+# Read the allowed frontend origins from Render environment configuration.
+# Wildcard origins are not permitted when credentials are enabled.
+cors_origins = [
+    item.strip()
+    for item in os.getenv(
+        "CORS_ORIGINS",
+        "https://justmnfg.github.io",
+    ).split(",")
+    if item.strip()
+]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins,
