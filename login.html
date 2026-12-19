@@ -82,11 +82,33 @@ async function apiRequest(path, payload, method='POST') {
     options.headers['Content-Type'] = 'application/json';
     options.body = JSON.stringify(payload);
   }
-  const response = await fetch(API_BASE_URL + path, options);
+  let response;
+  try {
+    response = await fetch(API_BASE_URL + path, options);
+  } catch (error) {
+    const reason = error && error.message ? error.message : 'Network/CORS error';
+    throw new Error('Backend-এর সঙ্গে সংযোগ করা যায়নি (network/CORS): ' + reason);
+  }
+
   const raw = await response.text();
   let data = {};
-  try { data = raw ? JSON.parse(raw) : {}; } catch (_) { data = {message:raw}; }
-  if (!response.ok || data.success === false) throw new Error(data.message || data.error || `Request failed (${response.status})`);
+  try { data = raw ? JSON.parse(raw) : {}; }
+  catch (_) { data = {message:raw}; }
+
+  if (!response.ok || data.success === false) {
+    let detail = data.detail;
+    if (Array.isArray(detail)) {
+      detail = detail.map(item => {
+        const field = Array.isArray(item.loc) ? item.loc.slice(1).join('.') : '';
+        return (field ? field + ': ' : '') + (item.msg || JSON.stringify(item));
+      }).join(' | ');
+    } else if (detail && typeof detail === 'object') {
+      detail = JSON.stringify(detail);
+    }
+    const message = detail || data.message || data.error || data.msg ||
+      (raw && !data.message ? raw : '') || `Request failed (${response.status})`;
+    throw new Error(typeof message === 'string' ? message : JSON.stringify(message));
+  }
   return data;
 }
 function setBusy(value) {
