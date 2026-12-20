@@ -38,6 +38,23 @@
       letter-spacing: -.8px;
     }
     h1 span { color: #28c745; }
+    .settings-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 150px;
+      margin-top: 8px;
+      padding: 12px 24px;
+      border: 0;
+      border-radius: 14px;
+      background: linear-gradient(90deg, #088c43 0%, #2fd453 100%);
+      box-shadow: 0 8px 20px -4px rgba(16,158,78,.35);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .settings-link:focus-visible { outline: 3px solid #0d6b38; outline-offset: 3px; }
   </style>
 </head>
 <body>
@@ -48,6 +65,7 @@
       <path d="M23 36C12 44 10 58 24 66C42 76 78 66 102 35C82 58 46 65 29 57C20 53 19 45 23 36Z" fill="#22c751"/>
     </svg>
     <h1>MNFG <span>One Line</span></h1>
+    <a class="settings-link" href="settings.html" aria-label="Open Settings">Settings</a>
   </main>
 </body>
 </html>
