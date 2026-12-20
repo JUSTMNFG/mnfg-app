@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#06733b">
+  <title>Settings | MNFG One Line</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{--green:#06733b;--green2:#10944b;--lime:#3fd158;--text:#173c27;--muted:#718477;--line:#e5eee7;--soft:#eaf6ec}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;background:linear-gradient(155deg,#06733b 0%,#10944b 38%,#3fd158 78%,#6fe65c 100%);font-family:Inter,"Noto Sans Bengali",Arial,sans-serif;color:var(--text);padding:24px 14px}
+    .shell{width:min(100%,680px);margin:0 auto;background:#f7fbf7;border-radius:28px;overflow:hidden;box-shadow:0 22px 55px rgba(0,65,25,.28)}
+    .topbar{display:flex;align-items:center;justify-content:space-between;padding:20px 22px;background:#fff;border-bottom:1px solid var(--line)}
+    .brand{display:flex;align-items:center;gap:11px;font-weight:800;color:#0d6b38;font-size:17px}
+    .brand svg{width:43px;height:31px;flex:none}
+    .back{width:40px;height:40px;border:0;border-radius:13px;background:var(--soft);color:var(--green);font-size:22px;display:grid;place-items:center}
+    main{padding:22px}
+    .profile{display:flex;align-items:center;gap:14px;padding:16px;background:#fff;border:1px solid var(--line);border-radius:19px;margin-bottom:22px}
+    .avatar{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#dff5e4,#bcebc7);color:#08783d;font-size:24px;font-weight:800}
+    .profile-name{font-size:16px;font-weight:800;margin:0 0 4px}
+    .profile-caption{font-size:12px;color:var(--muted);margin:0}
+    .profile-arrow{margin-left:auto;color:#8a9c8e;font-size:24px}
+    h1{font-size:27px;line-height:1.2;margin:0;color:#08783d}
+    .subtitle{font-size:13px;color:var(--muted);margin:7px 0 20px}
+    .section-label{font-size:12px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#64816c;margin:20px 4px 9px}
+    .group{background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden}
+    .item{display:flex;align-items:center;gap:13px;padding:14px 15px;min-height:68px;border-bottom:1px solid #edf2ee}
+    .item:last-child{border-bottom:0}
+    .ico{width:40px;height:40px;flex:none;border-radius:13px;background:#e8f5ea;color:#138143;display:grid;place-items:center}
+    .ico svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+    .item-copy{min-width:0;flex:1}
+    .item-title{font-size:14px;font-weight:700;color:#173c27;margin:0 0 4px}
+    .item-desc{font-size:11.5px;line-height:1.45;color:#718477;margin:0}
+    .chevron{font-size:22px;color:#8a9c8e;padding-left:4px}
+    .subitems{font-size:12px;color:#597362;line-height:1.8;margin:0;padding:0 18px 13px 68px}
+    .subitems span{display:inline-block;margin:3px 6px 3px 0;padding:4px 9px;background:#f1f8f2;border:1px solid #e3f0e5;border-radius:20px}
+    .footer{text-align:center;color:#6b8672;font-size:11px;padding:4px 0 20px}
+    @media(max-width:420px){body{padding:12px 8px}.shell{border-radius:22px}main{padding:17px}.topbar{padding:16px}.brand{font-size:15px}.item{padding:12px;gap:10px}.ico{width:37px;height:37px}.item-title{font-size:13px}}
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <svg viewBox="0 0 120 80" fill="none" role="img" aria-label="MNFG logo"><path d="M27 62V19C27 16.5 29.5 15 31.8 16.2L60 36L49 44.5L39 36.5V62H27Z" fill="#0a783d"/><path d="M93 62V19C93 16.5 90.5 15 88.2 16.2L60 36L71 44.5L81 36.5V62H93Z" fill="#17b54a"/><path d="M23 36C12 44 10 58 24 66C42 76 78 66 102 35C82 58 46 65 29 57C20 53 19 45 23 36Z" fill="#22c751"/></svg>
+        <span>MNFG One Line</span>
+      </div>
+      <div class="back" aria-label="Back" title="Back">‹</div>
+    </header>
+    <main>
+      <section class="profile" aria-label="Customer profile">
+        <div class="avatar" aria-hidden="true">C</div>
+        <div>
+          <p class="profile-name">Customer Name</p>
+          <p class="profile-caption">Account Profile</p>
+        </div>
+        <span class="profile-arrow" aria-hidden="true">›</span>
+      </section>
+
+      <h1>Settings</h1>
+      <p class="subtitle">Manage your app preferences · অ্যাপের সেটিংস পরিচালনা করুন</p>
+
+      <div class="section-label">Account & Preferences</div>
+      <section class="group" aria-label="Account and preferences">
+        <div class="item"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 2.9-.2-.1a1.7 1.7 0 0 0-1.9.2l-.1.1h-3.4l-.1-.2a1.7 1.7 0 0 0-1.6-1.1 1.7 1.7 0 0 0-1.1.4l-.2.1-2.9-1.7.1-.2a1.7 1.7 0 0 0-.2-1.9l-.1-.1v-3.4l.2-.1a1.7 1.7 0 0 0 1.1-1.6 1.7 1.7 0 0 0-.4-1.1l-.1-.2 1.7-2.9.2.1a1.7 1.7 0 0 0 1.9-.2l.1-.1h3.4l.1.2a1.7 1.7 0 0 0 1.6 1.1 1.7 1.7 0 0 0 1.1-.4l.2-.1 2.9 1.7-.1.2a1.7 1.7 0 0 0 .2 1.9l.1.1z"/></svg></div><div class="item-copy"><p class="item-title">Appearance</p><p class="item-desc">Theme and display · রং ও প্রদর্শন</p></div><span class="chevron">›</span></div>
+        <div class="item"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.7-3.4 3.1-5.2 7-5.2s6.3 1.8 7 5.2"/></svg></div><div class="item-copy"><p class="item-title">Account</p><p class="item-desc">Profile, account number, history and account actions</p></div><span class="chevron">›</span></div>
+        <div class="item"><div class="ico"><svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg></div><div class="item-copy"><p class="item-title">Notification Settings</p><p class="item-desc">Friend requests, messages, account updates and security alerts</p></div><span class="chevron">›</span></div>
+        <div class="item"><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z"/><path d="m9 12 2 2 4-4"/></svg></div><div class="item-copy"><p class="item-title">Privacy &amp; Security</p><p class="item-desc">Privacy preferences and account protection</p></div><span class="chevron">›</span></div>
+        <div class="item"><div class="ico"><svg viewBox="0 0 24 24"><path d="m5 8 7-5 7 5-7 5z"/><path d="m5 12 7 5 7-5M5 16l7 5 7-5"/></svg></div><div class="item-copy"><p class="item-title">Language Change</p><p class="item-desc">Choose your preferred app language · ভাষা নির্বাচন</p></div><span class="chevron">›</span></div>
+      </section>
+
+      <div class="section-label">Storage & App Management</div>
+      <section class="group" aria-label="Storage and app management">
+        <div class="item"><div class="ico"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></div><div class="item-copy"><p class="item-title">Storage &amp; Data Management</p><p class="item-desc">Manage photos, audio, videos, posts and documents</p></div><span class="chevron">›</span></div>
+        <div class="subitems"><span>Photo Management</span><span>Audio Management</span><span>Video Management</span><span>Post Management</span><span>Document Management</span><span>Data Restore</span><span>Data Usage</span></div>
+        <div class="item"><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M5 19h14"/></svg></div><div class="item-copy"><p class="item-title">Device Management</p><p class="item-desc">Review devices signed in to your account</p></div><span class="chevron">›</span></div>
+        <div class="item"><div class="ico"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 6-7"/></svg></div><div class="item-copy"><p class="item-title">Login Activity</p><p class="item-desc">Review recent account sign-in activity</p></div><span class="chevron">›</span></div>
+        <div class="item"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h7"/><path d="M18 14v6m-3-3h6"/></svg></div><div class="item-copy"><p class="item-title">Accessibility</p><p class="item-desc">Text size and easier app navigation</p></div><span class="chevron">›</span></div>
+      </section>
+
+      <div class="section-label">Support & Information</div>
+      <section class="group" aria-label="Support and information">
+        <div class="item"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.4 1.6c-1.2 1-2 1.4-2 3"/><path d="M12 17h.01"/></svg></div><div class="item-copy"><p class="item-title">Help &amp; Support</p><p class="item-desc">Contact MNFG Customer Support</p></div><span class="chevron">›</span></div>
+        <div class="item"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg></div><div class="item-copy"><p class="item-title">About MNFG One Line</p><p class="item-desc">App details, version, copyright and official information</p></div><span class="chevron">›</span></div>
+        <div class="item"><div class="ico"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></div><div class="item-copy"><p class="item-title">Terms &amp; Privacy Policy</p><p class="item-desc">Read the terms of use and privacy policy</p></div><span class="chevron">›</span></div>
+      </section>
+
+      <div class="section-label">Display</div>
+      <section class="group" aria-label="Display">
+        <div class="item"><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/><circle cx="12" cy="12" r="4"/></svg></div><div class="item-copy"><p class="item-title">Dark Mode</p><p class="item-desc">Dark appearance option · ডার্ক থিম</p></div><span class="chevron">›</span></div>
+      </section>
+      <div class="footer">MNFG One Line · Settings Preview</div>
+    </main>
+  </div>
+</body>
+</html>
