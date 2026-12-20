@@ -193,6 +193,7 @@ $('loginForm').addEventListener('submit', async event => {
     const result = await apiRequest('/auth/login', {email, password});
     setStatus(result.message || 'Login সফল হয়েছে। / Login successful.');
     if (typeof result.redirectUrl === 'string' && result.redirectUrl) location.assign(result.redirectUrl);
+    location.assign('home.html');
   } catch (e) {
     setStatus(e.message || 'Gmail অথবা Password সঠিক নয়। / Invalid Gmail or password.', true);
   } finally { setBusy(false); }
