@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#06733b">
+  <title>MNFG One Line</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; margin: 0; }
+    body {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      font-family: Inter, Arial, sans-serif;
+      background: linear-gradient(155deg, #06733b 0%, #10944b 38%, #3fd158 78%, #6fe65c 100%);
+    }
+    main {
+      width: 100%;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      padding: 32px 20px;
+      background: radial-gradient(ellipse at center, rgba(255,255,255,.98) 0%, rgba(255,255,255,.9) 38%, rgba(255,255,255,.12) 100%);
+    }
+    svg { width: min(42vw, 190px); height: auto; display: block; }
+    h1 {
+      margin: 0;
+      color: #0d6b38;
+      font-size: clamp(27px, 6vw, 42px);
+      line-height: 1.15;
+      font-weight: 800;
+      text-align: center;
+      letter-spacing: -.8px;
+    }
+    h1 span { color: #28c745; }
+  </style>
+</head>
+<body>
+  <main aria-label="MNFG One Line">
+    <svg viewBox="0 0 120 80" fill="none" role="img" aria-label="MNFG M logo">
+      <path d="M27 62V19C27 16.5 29.5 15 31.8 16.2L60 36L49 44.5L39 36.5V62H27Z" fill="#0a783d"/>
+      <path d="M93 62V19C93 16.5 90.5 15 88.2 16.2L60 36L71 44.5L81 36.5V62H93Z" fill="#17b54a"/>
+      <path d="M23 36C12 44 10 58 24 66C42 76 78 66 102 35C82 58 46 65 29 57C20 53 19 45 23 36Z" fill="#22c751"/>
+    </svg>
+    <h1>MNFG <span>One Line</span></h1>
+  </main>
+</body>
+</html>
