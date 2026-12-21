@@ -18,7 +18,7 @@ body{font-family:'Inter',sans-serif;margin:0;background:linear-gradient(155deg,#
 <div class="flex flex-col items-center text-center mb-6">
 <svg class="w-24 h-16" viewBox="0 0 120 80" fill="none" aria-label="MNFG Online logo" role="img"><path d="M27 62V19C27 16.5 29.5 15 31.8 16.2L60 36L49 44.5L39 36.5V62H27Z" fill="#0a783d"/><path d="M93 62V19C93 16.5 90.5 15 88.2 16.2L60 36L71 44.5L81 36.5V62H93Z" fill="#17b54a"/><path d="M23 36C12 44 10 58 24 66C42 76 78 66 102 35C82 58 46 65 29 57C20 53 19 45 23 36Z" fill="#22c751"/></svg>
 <h1 class="text-[28px] font-extrabold"><span class="text-[#0d6b38]">MNFG</span> <span class="text-[#28c745]">Online</span></h1>
-<p class="text-[12.5px] text-gray-500 mt-1.5">Welcome back, please login. / লগইন করতে Gmail ও পাসওয়ার্ড দিন।</p>
+<p class="text-[12.5px] text-gray-500 mt-1.5" data-i18n="welcome">Welcome back, please login.</p>
 </div>
 <form id="loginForm" class="space-y-4">
 <input type="email" id="l_id" autocomplete="username" placeholder="Gmail Address" data-i18n-placeholder="email" required class="w-full px-4 py-3 text-sm border border-gray-200 rounded-xl outline-none focus:border-[#1eb854]">
@@ -27,25 +27,25 @@ body{font-family:'Inter',sans-serif;margin:0;background:linear-gradient(155deg,#
 <button type="button" id="togglePassword" aria-label="Show or hide password" class="absolute right-3 top-3 text-[#149e50]">👁️</button>
 </div>
 <div class="flex justify-between text-[13px] gap-2"><label class="flex items-center gap-1.5"><input type="checkbox" id="rememberMe" checked> <span data-i18n="remember">Remember me</span></label><button type="button" id="forgotPasswordBtn" class="text-[#0e9f76]" data-i18n="forgot">Forgot Password?</button></div>
-<button id="t1" type="submit" class="btn-login-gradient w-full py-3.5 rounded-xl text-white font-bold">LOGIN / লগইন</button>
-<button type="button" id="logoutBtn" class="w-full py-2.5 rounded-xl text-sm font-semibold text-red-600 bg-red-50 border border-red-200">লগআউট / Logout</button>
+<button id="t1" type="submit" class="btn-login-gradient w-full py-3.5 rounded-xl text-white font-bold" data-i18n="login">Login</button>
+<button type="button" id="logoutBtn" class="w-full py-2.5 rounded-xl text-sm font-semibold text-red-600 bg-red-50 border border-red-200" data-i18n="logout">Logout</button>
 </form>
 <p class="text-center text-[13px] text-gray-500 mt-5">Don't have an account? <button type="button" id="t2" class="text-[#14a351] font-bold" data-i18n="signup">Create New Account</button></p>
 <section id="regBox" hidden class="mt-4 pt-4 border-t space-y-3">
-<h2 class="text-center text-base font-bold text-[#0d6b38]">নতুন Account তৈরি করুন / Create Account</h2>
-<input id="r_name" autocomplete="name" placeholder="আপনার নাম / Full Name" class="w-full px-3.5 py-2.5 border rounded-xl">
-<input id="r_addr" autocomplete="street-address" placeholder="ঠিকানা / Address" class="w-full px-3.5 py-2.5 border rounded-xl">
-<input id="r_id" type="email" autocomplete="email" placeholder="Gmail ঠিকানা (@gmail.com)" class="w-full px-3.5 py-2.5 border rounded-xl">
+<h2 class="text-center text-base font-bold text-[#0d6b38]" data-i18n="create">Create Account</h2>
+<input id="r_name" autocomplete="name" placeholder="Full Name" data-i18n-placeholder="fullName" class="w-full px-3.5 py-2.5 border rounded-xl">
+<input id="r_addr" autocomplete="street-address" placeholder="Address" data-i18n-placeholder="address" class="w-full px-3.5 py-2.5 border rounded-xl">
+<input id="r_id" type="email" autocomplete="email" placeholder="Gmail Address" data-i18n-placeholder="email" class="w-full px-3.5 py-2.5 border rounded-xl">
 <div class="relative">
 <input id="r_pass" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="[0-9]{6}" placeholder="পাসওয়ার্ড (৬ সংখ্যা)" class="w-full px-3.5 py-2.5 border rounded-xl">
 <button type="button" data-toggle="r_pass" class="absolute right-3 top-2.5 text-[#149e50]" aria-label="Show or hide registration password">👁️</button>
 </div>
-<button id="sendOtpBtn" type="button" class="w-full py-2.5 rounded-xl text-white bg-[#10944b]">জিমেইল ভেরিফিকেশন কোড পাঠাও / Send OTP</button>
+<button id="sendOtpBtn" type="button" class="w-full py-2.5 rounded-xl text-white bg-[#10944b]" data-i18n="sendOtp">Send OTP</button>
 <div id="otpBox" hidden class="space-y-2">
 <p class="text-xs text-gray-500">আপনার Gmail-এ পাঠানো ৬ সংখ্যার OTP লিখুন। / Enter the 6-digit OTP sent to your Gmail.</p>
 <input id="r_otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="৬ সংখ্যার OTP" class="w-full px-3.5 py-2.5 border rounded-xl">
-<button id="verifyOtpBtn" type="button" class="w-full py-2.5 rounded-xl text-white bg-[#10944b]">OTP Verify করুন</button>
-<button id="registerBtn" type="button" disabled class="btn-login-gradient w-full py-2.5 rounded-xl text-white disabled:opacity-50 disabled:cursor-not-allowed">Account বানাও / Create Account</button>
+<button id="verifyOtpBtn" type="button" class="w-full py-2.5 rounded-xl text-white bg-[#10944b]" data-i18n="verifyOtp">Verify OTP</button>
+<button id="registerBtn" type="button" disabled class="btn-login-gradient w-full py-2.5 rounded-xl text-white disabled:opacity-50 disabled:cursor-not-allowed" data-i18n="create">Create Account</button>
 </div>
 </section>
 <p id="status" role="status" aria-live="polite" class="text-center text-xs mt-4 text-gray-600"></p>
