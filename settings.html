@@ -53,6 +53,34 @@
     .language-search{width:100%;height:43px;border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:13px}
     .language-empty{font-size:12px;color:var(--muted);text-align:center;padding:12px}
     .language-save-message{font-size:11px;color:#08783d;background:#eff9f0;border-radius:10px;padding:9px 11px;margin:12px 0 0}
+
+    .theme-toggle{border:0;border-radius:999px;padding:9px 17px;min-width:76px;background:#e7eee8;color:#365441;font:700 12px Inter,"Noto Sans Bengali",Arial,sans-serif;cursor:pointer;transition:background .2s,color .2s}
+    .theme-toggle[aria-pressed="true"]{background:#15934a;color:#fff}
+    body.dark-mode{background:linear-gradient(155deg,#071b12 0%,#0d2b1c 45%,#102d20 100%);color:#e3eee6}
+    body.dark-mode .shell{background:#14251c;box-shadow:0 22px 55px rgba(0,0,0,.48)}
+    body.dark-mode .topbar{background:#192d22;border-color:#2c4435}
+    body.dark-mode .brand,body.dark-mode h1{color:#75d995}
+    body.dark-mode .back{background:#254532;color:#a5e8b8}
+    body.dark-mode .profile,body.dark-mode .group,body.dark-mode .language-panel{background:#1b3024;border-color:#304a38}
+    body.dark-mode .avatar{background:linear-gradient(145deg,#315a40,#24452f);color:#b6efc5}
+    body.dark-mode .profile-caption,body.dark-mode .subtitle,body.dark-mode .item-desc,body.dark-mode .footer{color:#a0b5a6}
+    body.dark-mode .profile-arrow,body.dark-mode .chevron{color:#91aa98}
+    body.dark-mode .section-label,body.dark-mode .language-heading{color:#a6c8ae}
+    body.dark-mode .item{border-color:#2b4333}
+    body.dark-mode .item-title{color:#e2eee5}
+    body.dark-mode .ico{background:#294936;color:#8ee0a5}
+    body.dark-mode .language-option{background:#20382a;border-color:#385541;color:#e2eee5}
+    body.dark-mode .language-option:hover{background:#294634}
+    body.dark-mode .language-option[aria-pressed="true"]{background:#254b32;border-color:#54b977}
+    body.dark-mode .language-number{color:#a0b5a6}
+    body.dark-mode .language-status{background:#315c3d;color:#b8efc4}
+    body.dark-mode .language-search-wrap{background:#203629;border-color:#385541}
+    body.dark-mode .language-search{color:#e2eee5}
+    body.dark-mode .language-search::placeholder{color:#9db2a2}
+    body.dark-mode .language-save-message{background:#254b32;color:#b8efc4}
+    body.dark-mode .theme-toggle{background:#385342;color:#d8e8dc}
+    body.dark-mode .theme-toggle[aria-pressed="true"]{background:#15934a;color:#fff}
+
     @media(max-width:520px){.language-list{grid-template-columns:1fr}.language-option{min-height:51px}}
 
     @media(max-width:420px){body{padding:12px 8px}.shell{border-radius:22px}main{padding:17px}.topbar{padding:16px}.brand{font-size:15px}.item{padding:12px;gap:10px}.ico{width:37px;height:37px}.item-title{font-size:13px}}
@@ -82,7 +110,7 @@
 
       <div class="section-label" data-i18n="appearance">Appearance</div>
       <section class="group" aria-label="Appearance">
-        <div class="item"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 2.9-.2-.1a1.7 1.7 0 0 0-1.9.2l-.1.1h-3.4l-.1-.2a1.7 1.7 0 0 0-1.6-1.1 1.7 1.7 0 0 0-1.1.4l-.2.1-2.9-1.7.1-.2a1.7 1.7 0 0 0-.2-1.9l-.1-.1v-3.4l.2-.1a1.7 1.7 0 0 0 1.1-1.6 1.7 1.7 0 0 0-.4-1.1l-.1-.2 1.7-2.9.2.1a1.7 1.7 0 0 0 1.9-.2l.1-.1h3.4l.1.2a1.7 1.7 0 0 0 1.6 1.1 1.7 1.7 0 0 0 1.1-.4l.2-.1 2.9 1.7-.1.2a1.7 1.7 0 0 0 .2 1.9l.1.1z"/></svg></div><div class="item-copy"><p class="item-title" data-i18n="appearance">Appearance</p><p class="item-desc" data-i18n="theme">Theme and display</p></div><span class="chevron">›</span></div>
+        <div class="item"><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9c0-.5 0-1-.1-1.4A7 7 0 0 1 13.4 3.1C13 3 12.5 3 12 3z"/></svg></div><div class="item-copy"><p class="item-title" data-i18n="darkMode">Dark Mode</p><p class="item-desc" data-i18n="theme">Theme and display</p></div><button type="button" class="theme-toggle" id="darkModeToggle" aria-pressed="false"><span id="darkModeState">Off</span></button></div>
       </section>
 
       <div class="section-label" data-i18n="account">Account</div>
@@ -194,6 +222,23 @@
         {n:49,name:"Svenska",flag:"se",code:"sv"},
         {n:50,name:"Polski",flag:"pl",code:"pl"}
       ];
+      const darkModeKey = "mnfg_one_line_dark_mode";
+      const darkModeToggle = document.getElementById("darkModeToggle");
+      const darkModeState = document.getElementById("darkModeState");
+      function applyDarkMode(enabled) {
+        document.body.classList.toggle("dark-mode", enabled);
+        darkModeToggle.setAttribute("aria-pressed", String(enabled));
+        darkModeState.textContent = window.MNFGI18N ? window.MNFGI18N.t(enabled ? "darkModeOn" : "darkModeOff") : (enabled ? "On" : "Off");
+      }
+      let darkModeEnabled = false;
+      try { darkModeEnabled = localStorage.getItem(darkModeKey) === "true"; } catch (_) {}
+      applyDarkMode(darkModeEnabled);
+      darkModeToggle.addEventListener("click", () => {
+        darkModeEnabled = !darkModeEnabled;
+        try { localStorage.setItem(darkModeKey, String(darkModeEnabled)); } catch (_) {}
+        applyDarkMode(darkModeEnabled);
+      });
+
       const storageKey = "mnfg_one_line_language";
       const list = document.getElementById("languageList");
       const search = document.getElementById("languageSearch");
