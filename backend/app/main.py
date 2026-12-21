@@ -157,6 +157,17 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+class AccountCompletionRequest(BaseModel):
+    full_name: str = Field(min_length=1, max_length=120)
+    phone_number: str = Field(min_length=7, max_length=24)
+    address: str = Field(min_length=1, max_length=300)
+    profile_photo: str = Field(min_length=30, max_length=2800000)
+
+
+class ContactMatchRequest(BaseModel):
+    phone_numbers: list[str] = Field(min_length=1, max_length=500)
+
+
 class ResetPasswordRequest(BaseModel):
     email: str = Field(min_length=6, max_length=254)
     otp: str = Field(pattern=r"^[0-9]{6}$")
@@ -456,6 +467,43 @@ async def get_current_session(
         session_id=str(row["id"]),
         user_id=str(row["user_id"]),
     )
+
+
+async def fetch_auth_user(
+    request: Request,
+    settings: Settings,
+    user_id: str,
+) -> dict:
+    return await supabase_request(
+        get_http(request),
+        settings,
+        "GET",
+        f"/auth/v1/admin/users/{quote(user_id, safe='')}",
+        admin=True,
+    )
+
+
+def account_profile_complete(metadata: dict | None) -> bool:
+    data = metadata or {}
+    return all(
+        str(data.get(key) or "").strip()
+        for key in ("full_name", "phone_number", "address", "profile_photo")
+    )
+
+
+async def get_completed_session(
+    request: Request,
+    current: Annotated[CurrentSession, Depends(get_current_session)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> CurrentSession:
+    user = await fetch_auth_user(request, settings, current.user_id)
+    metadata = user.get("user_metadata") or {}
+    if not account_profile_complete(metadata):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account Complete না করা পর্যন্ত এই অংশে প্রবেশ করা যাবে না।",
+        )
+    return current
 
 
 async def create_application_session(
@@ -783,6 +831,8 @@ async def register(
 
     return {
         "message": "Registration সফল হয়েছে।",
+        "profile_complete": False,
+        "redirectUrl": "account-complete.html",
         "user": {
             "id": user_id,
             "email": email,
@@ -823,12 +873,16 @@ async def login(
     session_id = await create_application_session(pool, user_id)
     set_auth_cookie(response, settings, session_id)
 
+    metadata = user.get("user_metadata") or {}
+    profile_complete = account_profile_complete(metadata)
     return {
         "message": "Login সফল হয়েছে।",
+        "profile_complete": profile_complete,
+        "redirectUrl": "home.html" if profile_complete else "account-complete.html",
         "user": {
             "id": user_id,
             "email": user.get("email", email),
-            "user_metadata": user.get("user_metadata", {}),
+            "profile_complete": profile_complete,
         },
     }
 
@@ -847,15 +901,134 @@ async def me(
         f"/auth/v1/admin/users/{quote(current.user_id, safe='')}",
         admin=True,
     )
+    metadata = user.get("user_metadata") or {}
     return {
         "authenticated": True,
+        "profile_complete": account_profile_complete(metadata),
         "user": {
             "id": user.get("id", current.user_id),
             "email": user.get("email"),
-            "user_metadata": user.get("user_metadata", {}),
         },
         "session": {"id": current.session_id},
     }
+
+
+@app.get("/account/me")
+async def account_me(
+    request: Request,
+    current: Annotated[CurrentSession, Depends(get_current_session)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+):
+    user = await fetch_auth_user(request, settings, current.user_id)
+    metadata = user.get("user_metadata") or {}
+    return {
+        "profile_complete": account_profile_complete(metadata),
+        "profile": {
+            "id": current.user_id,
+            "email": user.get("email"),
+            "full_name": metadata.get("full_name", ""),
+            "phone_number": metadata.get("phone_number", ""),
+            "address": metadata.get("address", ""),
+            "profile_photo": metadata.get("profile_photo", ""),
+        },
+    }
+
+
+@app.post("/account/complete")
+async def account_complete(
+    body: AccountCompletionRequest,
+    request: Request,
+    current: Annotated[CurrentSession, Depends(get_current_session)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+):
+    name = body.full_name.strip()
+    phone = re.sub(r"[\s().-]", "", body.phone_number.strip())
+    address = body.address.strip()
+    photo = body.profile_photo.strip()
+    if not name or not address:
+        raise HTTPException(status_code=422, detail="নাম ও ঠিকানা বাধ্যতামূলক।")
+    if not re.fullmatch(r"\+?[0-9]{7,20}", phone):
+        raise HTTPException(status_code=422, detail="সঠিক Phone Number দিন।")
+    if not re.fullmatch(r"data:image/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+", photo):
+        raise HTTPException(status_code=422, detail="JPG, PNG অথবা WebP Profile Photo দিন।")
+
+    existing = await fetch_auth_user(request, settings, current.user_id)
+    metadata = existing.get("user_metadata") or {}
+    metadata.update({
+        "full_name": name,
+        "phone_number": phone,
+        "address": address,
+        "profile_photo": photo,
+        "profile_complete": True,
+    })
+    await supabase_request(
+        get_http(request), settings, "PUT",
+        f"/auth/v1/admin/users/{quote(current.user_id, safe='')}",
+        admin=True, json_body={"user_metadata": metadata},
+    )
+    return {"profile_complete": True, "redirectUrl": "home.html", "message": "Account Complete সফল হয়েছে।"}
+
+
+@app.get("/profiles/{user_id}")
+async def get_profile(
+    user_id: str,
+    request: Request,
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+):
+    user = await fetch_auth_user(request, settings, user_id)
+    metadata = user.get("user_metadata") or {}
+    if not account_profile_complete(metadata):
+        raise HTTPException(status_code=404, detail="Profile পাওয়া যায়নি।")
+    public_profile = {
+        "id": user.get("id", user_id),
+        "full_name": metadata.get("full_name", ""),
+        "profile_photo": metadata.get("profile_photo", ""),
+    }
+    if user_id == current.user_id:
+        public_profile.update({
+            "email": user.get("email"),
+            "phone_number": metadata.get("phone_number", ""),
+            "address": metadata.get("address", ""),
+        })
+    return {"profile": public_profile}
+
+
+@app.post("/contacts/match")
+async def match_contacts(
+    body: ContactMatchRequest,
+    request: Request,
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    normalized = list(dict.fromkeys(
+        re.sub(r"[\s().-]", "", value.strip())
+        for value in body.phone_numbers
+        if re.fullmatch(r"\+?[0-9][0-9\s().-]{5,22}", value.strip())
+    ))
+    if not normalized:
+        return {"contacts": []}
+    async with pool.acquire() as connection:
+        rows = await connection.fetch(
+            """
+            SELECT id, raw_user_meta_data
+            FROM auth.users
+            WHERE raw_user_meta_data->>'phone_number' = ANY($1::text[])
+              AND id <> $2
+            """,
+            normalized,
+            uuid.UUID(current.user_id),
+        )
+    contacts = []
+    for row in rows:
+        data = row["raw_user_meta_data"] or {}
+        if account_profile_complete(data):
+            contacts.append({
+                "id": str(row["id"]),
+                "full_name": data.get("full_name", ""),
+                "profile_photo": data.get("profile_photo", ""),
+            })
+    return {"contacts": contacts}
 
 
 @app.post("/auth/heartbeat")

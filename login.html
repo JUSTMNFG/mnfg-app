@@ -177,10 +177,11 @@ $('registerBtn').addEventListener('click', async () => {
   if (!$('r_name').value.trim() || !$('r_addr').value.trim() || !validSixDigits(password)) return setStatus(statusText('fill'), true);
   setBusy(true); setStatus(statusText('creating'));
   try {
-    await apiRequest('/auth/register', {
+    const registered = await apiRequest('/auth/register', {
       full_name:$('r_name').value.trim(), address:$('r_addr').value.trim(),
       email, password, otp:$('r_otp').value.trim()
     });
+    if (registered.redirectUrl) { location.assign(registered.redirectUrl); return; }
     $('l_id').value = email; $('l_pass').value = '';
     $('regBox').hidden = true; $('otpBox').hidden = true;
     $('r_pass').value = ''; $('r_otp').value = '';
@@ -199,8 +200,7 @@ $('loginForm').addEventListener('submit', async event => {
   try {
     const result = await apiRequest('/auth/login', {email, password});
     setStatus(statusText('created'));
-    if (typeof result.redirectUrl === 'string' && result.redirectUrl) location.assign(result.redirectUrl);
-    location.assign('home.html');
+    location.assign(result.redirectUrl === 'home.html' ? 'home.html' : 'account-complete.html');
   } catch (e) {
     setStatus(statusText('invalidLogin'), true);
   } finally { setBusy(false); }

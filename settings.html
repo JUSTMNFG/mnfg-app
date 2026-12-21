@@ -114,7 +114,7 @@
     @media(max-width:420px){body{padding:12px 8px}.shell{border-radius:22px}main{padding:17px}.topbar{padding:16px}.brand{font-size:15px}.item{padding:12px;gap:10px}.ico{width:37px;height:37px}.item-title{font-size:13px}}
   </style>
 </head>
-<body>
+<body style="visibility:hidden">
   <div class="shell">
     <header class="topbar">
       <div class="brand">
@@ -392,5 +392,5 @@
     })();
   </script>
 
-</body>
+<script>(async()=>{try{const r=await fetch('https://mnfg-app.onrender.com/auth/me',{credentials:'include',headers:{Accept:'application/json'}});if(!r.ok){location.replace('login.html');return;}const d=await r.json();if(!d.profile_complete){location.replace('account-complete.html');return;}document.body.style.visibility='visible';}catch(_){location.replace('login.html');}})();</script></body>
 </html>

@@ -58,7 +58,7 @@
     .settings-link:focus-visible { outline: 3px solid #0d6b38; outline-offset: 3px; }
   </style>
 </head>
-<body>
+<body style="visibility:hidden">
   <main aria-label="MNFG One Line">
     <svg viewBox="0 0 120 80" fill="none" role="img" aria-label="MNFG M logo">
       <path d="M27 62V19C27 16.5 29.5 15 31.8 16.2L60 36L49 44.5L39 36.5V62H27Z" fill="#0a783d"/>
@@ -69,6 +69,6 @@
     <a class="settings-link" href="settings.html" aria-label="Open Settings" data-i18n="settings">Settings</a>
     <a class="settings-link" href="profile.html" data-i18n="profile">Profile</a>
   </main>
-  <script>window.MNFGI18N?.apply();</script>
+  <script>(async()=>{try{const r=await fetch('https://mnfg-app.onrender.com/auth/me',{credentials:'include',headers:{Accept:'application/json'}});if(!r.ok){location.replace('login.html');return;}const d=await r.json();if(!d.profile_complete){location.replace('account-complete.html');return;}document.body.style.visibility='visible';window.MNFGI18N?.apply();}catch(_){location.replace('login.html');}})();</script>
 </body>
 </html>
