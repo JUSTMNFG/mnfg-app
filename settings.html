@@ -36,8 +36,6 @@
     .item-title{font-size:14px;font-weight:700;color:#173c27;margin:0 0 4px}
     .item-desc{font-size:11.5px;line-height:1.45;color:#718477;margin:0}
     .chevron{font-size:22px;color:#8a9c8e;padding-left:4px}
-    .subitems{font-size:12px;color:#597362;line-height:1.8;margin:0;padding:0 18px 13px 68px}
-    .subitems span{display:inline-block;margin:3px 6px 3px 0;padding:4px 9px;background:#f1f8f2;border:1px solid #e3f0e5;border-radius:20px}
     .footer{text-align:center;color:#6b8672;font-size:11px;padding:4px 0 20px}
     .language-panel{background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px;overflow:hidden}
     .language-heading{font-size:12px;font-weight:800;color:#64816c;margin:2px 2px 9px}
@@ -85,19 +83,16 @@
       <div class="section-label" data-i18n="appearance">Appearance</div>
       <section class="group" aria-label="Appearance">
         <div class="item"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 2.9-.2-.1a1.7 1.7 0 0 0-1.9.2l-.1.1h-3.4l-.1-.2a1.7 1.7 0 0 0-1.6-1.1 1.7 1.7 0 0 0-1.1.4l-.2.1-2.9-1.7.1-.2a1.7 1.7 0 0 0-.2-1.9l-.1-.1v-3.4l.2-.1a1.7 1.7 0 0 0 1.1-1.6 1.7 1.7 0 0 0-.4-1.1l-.1-.2 1.7-2.9.2.1a1.7 1.7 0 0 0 1.9-.2l.1-.1h3.4l.1.2a1.7 1.7 0 0 0 1.6 1.1 1.7 1.7 0 0 0 1.1-.4l.2-.1 2.9 1.7-.1.2a1.7 1.7 0 0 0 .2 1.9l.1.1z"/></svg></div><div class="item-copy"><p class="item-title" data-i18n="appearance">Appearance</p><p class="item-desc" data-i18n="theme">Theme and display</p></div><span class="chevron">›</span></div>
-        <div class="subitems"><span data-i18n="darkMode">Dark Mode</span><span data-i18n="accessibility">Accessibility</span></div>
       </section>
 
       <div class="section-label" data-i18n="account">Account</div>
       <section class="group" aria-label="Account">
         <div class="item"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.7-3.4 3.1-5.2 7-5.2s6.3 1.8 7 5.2"/></svg></div><div class="item-copy"><p class="item-title" data-i18n="account">Account</p><p class="item-desc" data-i18n="accountDescription">Manage your profile and account details.</p></div><span class="chevron">›</span></div>
-        <div class="subitems"><span data-i18n="profile">Profile</span><span data-i18n="name">Customer Name</span><span data-i18n="number">Account Number</span><span data-i18n="accountHistory">Account History</span><span data-i18n="transactionHistory">Transaction History</span><span data-i18n="savedItems">Saved Items</span><span data-i18n="logout">Log Out</span><span data-i18n="deleteAccount">Delete Account</span></div>
       </section>
 
       <div class="section-label" data-i18n="notifications">Notification Settings</div>
       <section class="group" aria-label="Notification settings">
         <div class="item"><div class="ico"><svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg></div><div class="item-copy"><p class="item-title" data-i18n="notifications">Notification Settings</p><p class="item-desc" data-i18n="notificationDescription">Friend requests, messages, account updates and security alerts</p></div><span class="chevron">›</span></div>
-        <div class="subitems"><span data-i18n="friendRequests">Friend Requests</span><span data-i18n="newMessages">New Messages</span><span data-i18n="accountUpdates">Account Updates</span><span data-i18n="securityAlerts">Security Alerts</span></div>
       </section>
 
       <div class="section-label" data-i18n="privacy">Privacy &amp; Security</div>
@@ -114,12 +109,12 @@
           <input id="languageSearch" class="language-search" type="search" placeholder="Search language..." data-i18n-placeholder="search" autocomplete="off" aria-label="Search language">
         </label>
         <div class="language-heading" data-i18n="main">Main Language</div>
-        <button class="language-option main-language" type="button" data-language="en" aria-pressed="true">
+        <div class="language-option main-language" aria-live="polite">
           <span class="language-number">1.</span>
           <img class="language-flag" src="https://flagcdn.com/w40/us.png" alt="English flag">
           <span class="language-name">English</span>
           <span class="language-status" aria-live="polite">Saved</span>
-        </button>
+        </div>
         <div class="language-heading change-heading" data-i18n="change">Change Language</div>
         <div id="languageList" class="language-list" aria-live="polite"></div>
         <p id="languageEmpty" class="language-empty" data-i18n="noLanguageMatch" hidden>No matching language found.</p>
@@ -129,19 +124,16 @@
       <div class="section-label" data-i18n="storage">Storage &amp; Data Management</div>
       <section class="group" aria-label="Storage and data management">
         <div class="item"><div class="ico"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></div><div class="item-copy"><p class="item-title" data-i18n="storage">Storage &amp; Data Management</p><p class="item-desc" data-i18n="storageDescription">Organize and manage your photos, audio, videos, posts and documents.</p></div><span class="chevron">›</span></div>
-        <div class="subitems"><span data-i18n="photoManagement">Photo Management</span><span data-i18n="audioManagement">Audio Management</span><span data-i18n="videoManagement">Video Management</span><span data-i18n="postManagement">Post Management</span><span data-i18n="documentManagement">Document Management</span><span data-i18n="dataRestore">Data Restore</span><span data-i18n="dataUsage">Data Usage</span><span data-i18n="localGallery">Local Gallery · Phone</span><span data-i18n="onlineGallery">Online Gallery · Server</span></div>
       </section>
 
       <div class="section-label" data-i18n="appInfo">App Information</div>
       <section class="group" aria-label="App information">
         <div class="item"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg></div><div class="item-copy"><p class="item-title" data-i18n="appInfo">App Information</p><p class="item-desc" data-i18n="appInfoDescription">View the app version, product details, terms and privacy information.</p></div><span class="chevron">›</span></div>
-        <div class="subitems"><span data-i18n="appVersion">App Version</span><span data-i18n="about">About</span><span data-i18n="terms">Terms</span><span data-i18n="privacyPolicy">Privacy Policy</span></div>
       </section>
 
       <div class="section-label" data-i18n="support">Support</div>
       <section class="group" aria-label="Support">
         <div class="item"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.4 1.6c-1.2 1-2 1.4-2 3"/><path d="M12 17h.01"/></svg></div><div class="item-copy"><p class="item-title" data-i18n="support">Support</p><p class="item-desc" data-i18n="supportDescription">Find help or contact MNFG Customer Support.</p></div><span class="chevron">›</span></div>
-        <div class="subitems"><span data-i18n="help">Help</span><span data-i18n="contact">Contact</span><span data-i18n="reportProblem">Report a Problem</span></div>
       </section>
 
       <div class="footer">MNFG One Line · <span data-i18n="settings">Settings</span></div>
@@ -207,6 +199,8 @@
       const empty = document.getElementById("languageEmpty");
       const message = document.getElementById("languageSaveMessage");
       const mainOption = document.querySelector(".main-language");
+      const mainFlag = mainOption.querySelector(".language-flag");
+      const mainName = mainOption.querySelector(".language-name");
       let selected = "en";
       try { selected = localStorage.getItem(storageKey) || "en"; } catch (_) {}
 
@@ -237,8 +231,10 @@
       }
 
       function updateSelected() {
-        mainOption.setAttribute("aria-pressed", String(selected === "en"));
-        mainOption.querySelector(".language-status").hidden = selected !== "en";
+        const current = selected === "en" ? {name:"English",flag:"us"} : (languages.find(item => item.code === selected) || {name:"English",flag:"us"});
+        mainFlag.src = "https://flagcdn.com/w40/" + current.flag + ".png";
+        mainFlag.alt = current.name + " flag";
+        mainName.textContent = current.name;
         list.querySelectorAll(".language-option").forEach(button => {
           const active = button.dataset.language === selected;
           button.setAttribute("aria-pressed", String(active));
@@ -266,7 +262,6 @@
         empty.hidden = matches.length !== 0;
       }
 
-      mainOption.addEventListener("click", () => saveLanguage("en", "English"));
       search.addEventListener("input", () => render(search.value));
       const savedName = selected === "en" ? "English" : (languages.find(item => item.code === selected)?.name || "English");
       document.documentElement.lang = selected;
