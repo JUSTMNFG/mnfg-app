@@ -29,6 +29,10 @@
       background: radial-gradient(ellipse at center, rgba(255,255,255,.98) 0%, rgba(255,255,255,.9) 38%, rgba(255,255,255,.12) 100%);
     }
     svg { width: min(42vw, 190px); height: auto; display: block; }
+    .customer-profile{display:flex;align-items:center;gap:12px;padding:11px 16px;border-radius:16px;background:#fff;box-shadow:0 8px 22px rgba(0,65,25,.12);min-width:min(100%,280px)}
+    .customer-avatar{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;overflow:hidden;background:#dff5e4;color:#08783d;font-weight:800;font-size:20px;flex:none}
+    .customer-avatar img{width:100%;height:100%;object-fit:cover}
+    .customer-copy{min-width:0;text-align:left}.customer-name{margin:0;color:#0d6b38;font-weight:800;font-size:15px;overflow-wrap:anywhere}.customer-label{margin:3px 0 0;color:#718477;font-size:11px}
     h1 {
       margin: 0;
       color: #0d6b38;
@@ -66,9 +70,10 @@
       <path d="M23 36C12 44 10 58 24 66C42 76 78 66 102 35C82 58 46 65 29 57C20 53 19 45 23 36Z" fill="#22c751"/>
     </svg>
     <h1>MNFG <span>One Line</span></h1>
+    <section class="customer-profile" aria-label="Customer profile"><div class="customer-avatar" id="customerAvatar">C</div><div class="customer-copy"><p class="customer-name" id="customerName">Customer</p><p class="customer-label" data-i18n="account">Customer Account</p></div></section>
     <a class="settings-link" href="settings.html" aria-label="Open Settings" data-i18n="settings">Settings</a>
     <a class="settings-link" href="profile.html" data-i18n="profile">Profile</a>
   </main>
-  <script>(async()=>{try{const r=await fetch('https://mnfg-app.onrender.com/auth/me',{credentials:'include',headers:{Accept:'application/json'}});if(!r.ok){location.replace('login.html');return;}const d=await r.json();if(!d.profile_complete){location.replace('account-complete.html');return;}document.body.style.visibility='visible';window.MNFGI18N?.apply();}catch(_){location.replace('login.html');}})();</script>
+  <script>(async()=>{try{const r=await fetch('https://mnfg-app.onrender.com/auth/me',{credentials:'include',headers:{Accept:'application/json'}});if(!r.ok){location.replace('login.html');return;}const d=await r.json();if(!d.profile_complete){location.replace('account-complete.html');return;}const profileResponse=await fetch('https://mnfg-app.onrender.com/account/me',{credentials:'include',headers:{Accept:'application/json'}});if(!profileResponse.ok)throw Error('Profile load failed');const profileData=await profileResponse.json(),profile=profileData.profile||{};document.getElementById('customerName').textContent=profile.full_name||'Customer';if(profile.profile_photo){const image=document.createElement('img');image.src=profile.profile_photo;image.alt='Profile photo';document.getElementById('customerAvatar').replaceChildren(image)}else document.getElementById('customerAvatar').textContent=(profile.full_name||'C').charAt(0).toUpperCase();document.body.style.visibility='visible';window.MNFGI18N?.apply();}catch(_){location.replace('login.html');}})();</script>
 </body>
 </html>
