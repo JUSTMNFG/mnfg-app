@@ -243,7 +243,8 @@ async function checkAppVersion() {
     }
   } catch (e) { console.warn('MNFG version check:', e.message); }
 }
-window.MNFGI18N?.apply();\ncheckAppVersion();
+window.MNFGI18N?.apply();
+checkAppVersion();
 </script>
 </body>
 </html>
