@@ -81,6 +81,21 @@
     body.dark-mode .theme-toggle{background:#385342;color:#d8e8dc}
     body.dark-mode .theme-toggle[aria-pressed="true"]{background:#15934a;color:#fff}
 
+
+    .language-picker{position:relative;overflow:visible}
+    .language-picker .language-heading{margin:2px 2px 9px}
+    .main-language{min-height:50px;padding:10px 12px}
+    .language-chevron{font-size:20px;color:#718477;padding:0 4px}
+    .language-popup{position:absolute;z-index:30;top:calc(100% - 5px);left:10px;right:10px;padding:12px;background:#fff;border:1px solid #dce9df;border-radius:15px;box-shadow:0 16px 38px rgba(10,55,27,.2);max-height:390px;overflow:hidden}
+    .language-popup[hidden]{display:none}
+    .language-popup .language-search-wrap{margin-bottom:10px}
+    .language-popup .language-list{display:grid;grid-template-columns:1fr;gap:6px;max-height:295px;overflow-y:auto;overscroll-behavior:contain;padding-right:3px}
+    .language-popup .language-option{min-height:48px;padding:8px 10px}
+    body.dark-mode .language-popup{background:#172b20;border-color:#385541;box-shadow:0 16px 38px rgba(0,0,0,.48)}
+    body.dark-mode .language-chevron{color:#a0b5a6}
+    body.dark-mode .language-popup .language-option{background:#20382a;border-color:#385541;color:#e2eee5}
+    body.dark-mode .language-popup .language-option[aria-pressed="true"]{background:#254b32;border-color:#54b977}
+
     @media(max-width:520px){.language-list{grid-template-columns:1fr}.language-option{min-height:51px}}
 
     @media(max-width:420px){body{padding:12px 8px}.shell{border-radius:22px}main{padding:17px}.topbar{padding:16px}.brand{font-size:15px}.item{padding:12px;gap:10px}.ico{width:37px;height:37px}.item-title{font-size:13px}}
@@ -131,22 +146,21 @@
       </section>
 
       <div class="section-label" data-i18n="language">Language</div>
-      <section class="language-panel" aria-label="Language selection">
-        <label class="language-search-wrap">
-          <span class="language-search-icon" aria-hidden="true">⌕</span>
-          <input id="languageSearch" class="language-search" type="search" placeholder="Search language..." data-i18n-placeholder="search" autocomplete="off" aria-label="Search language">
-        </label>
-        <div class="language-heading" data-i18n="main">Main Language</div>
-        <div class="language-option main-language" aria-live="polite">
-          <span class="language-number">1.</span>
+      <section class="language-panel language-picker" aria-label="Language selection">
+        <div class="language-heading" data-i18n="selectLanguage">ভাষা নির্বাচন করুন</div>
+        <button type="button" class="language-option main-language" id="languagePickerToggle" aria-expanded="false" aria-controls="languagePopup">
           <img class="language-flag" src="https://flagcdn.com/w40/us.png" alt="English flag">
           <span class="language-name">English</span>
-          <span class="language-status" aria-live="polite" data-i18n="saved">Saved</span>
+          <span class="language-chevron" aria-hidden="true">⌄</span>
+        </button>
+        <div class="language-popup" id="languagePopup" hidden>
+          <label class="language-search-wrap">
+            <span class="language-search-icon" aria-hidden="true">⌕</span>
+            <input id="languageSearch" class="language-search" type="search" placeholder="Search language..." data-i18n-placeholder="search" autocomplete="off" data-i18n-aria="search">
+          </label>
+          <div id="languageList" class="language-list" aria-live="polite"></div>
+          <p id="languageEmpty" class="language-empty" data-i18n="noLanguageMatch" hidden>No matching language found.</p>
         </div>
-        <div class="language-heading change-heading" data-i18n="change">Change Language</div>
-        <div id="languageList" class="language-list" aria-live="polite"></div>
-        <p id="languageEmpty" class="language-empty" data-i18n="noLanguageMatch" hidden>No matching language found.</p>
-        <p id="languageSaveMessage" class="language-save-message" role="status" aria-live="polite" data-i18n="saved">Saved</p>
       </section>
 
       <div class="section-label" data-i18n="storage">Storage &amp; Data Management</div>
@@ -243,10 +257,26 @@
       const list = document.getElementById("languageList");
       const search = document.getElementById("languageSearch");
       const empty = document.getElementById("languageEmpty");
-      const message = document.getElementById("languageSaveMessage");
-      const mainOption = document.querySelector(".main-language");
+      const mainOption = document.getElementById("languagePickerToggle");
       const mainFlag = mainOption.querySelector(".language-flag");
       const mainName = mainOption.querySelector(".language-name");
+      const popup = document.getElementById("languagePopup");
+      function closeLanguagePopup() {
+        popup.hidden = true;
+        mainOption.setAttribute("aria-expanded", "false");
+      }
+      mainOption.addEventListener("click", () => {
+        const opening = popup.hidden;
+        popup.hidden = !opening;
+        mainOption.setAttribute("aria-expanded", String(opening));
+        if (opening) search.focus();
+      });
+      document.addEventListener("click", event => {
+        if (!event.target.closest(".language-picker")) closeLanguagePopup();
+      });
+      document.addEventListener("keydown", event => {
+        if (event.key === "Escape") closeLanguagePopup();
+      });
       let selected = "en";
       try { selected = localStorage.getItem(storageKey) || "en"; } catch (_) {}
 
@@ -291,13 +321,13 @@
       function saveLanguage(code, name) {
         selected = code;
         try { localStorage.setItem(storageKey, code); } catch (_) {
-          message.textContent = window.MNFGI18N?.t("support") || "";
+          return;
           return;
         }
         document.documentElement.lang = code;
         window.MNFGI18N?.setLanguage(code);
         updateSelected();
-        message.textContent = (window.MNFGI18N?.t("saved") || "") + " · " + name;
+        closeLanguagePopup();
       }
 
       function render(query) {
@@ -314,7 +344,7 @@
       window.MNFGI18N?.apply();
       render("");
       updateSelected();
-      message.textContent = (window.MNFGI18N?.t("saved") || "") + " · " + savedName;
+
     })();
   </script>
 
