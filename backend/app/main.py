@@ -1046,6 +1046,11 @@ async def get_profile(
         public_profile.update({
             "email": user.get("email"),
             "phone_number": metadata.get("phone_number", ""),
+            "country": metadata.get("country", ""),
+            "district": metadata.get("district", ""),
+            "birthdate": metadata.get("birthdate", ""),
+            "gender": metadata.get("gender", ""),
+            "age": calculate_age(metadata.get("birthdate", "")),
             "address": metadata.get("address", ""),
         })
     return {"profile": public_profile}
