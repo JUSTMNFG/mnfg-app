@@ -160,7 +160,15 @@ class LoginRequest(BaseModel):
 class AccountCompletionRequest(BaseModel):
     full_name: str = Field(min_length=1, max_length=120)
     phone_number: str = Field(min_length=7, max_length=24)
+    country: str = Field(min_length=2, max_length=100)
+    district: str = Field(min_length=1, max_length=100)
+    birthdate: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    gender: str = Field(min_length=1, max_length=30)
     address: str = Field(min_length=1, max_length=300)
+    profile_photo: str = Field(min_length=30, max_length=2800000)
+
+
+class ProfilePhotoUpdateRequest(BaseModel):
     profile_photo: str = Field(min_length=30, max_length=2800000)
 
 
@@ -483,12 +491,23 @@ async def fetch_auth_user(
     )
 
 
+def calculate_age(birthdate: str | None) -> int | None:
+    if not birthdate:
+        return None
+    try:
+        born = datetime.strptime(str(birthdate), "%Y-%m-%d").date()
+        today = datetime.now(timezone.utc).date()
+        if born > today:
+            return None
+        return today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+    except (TypeError, ValueError):
+        return None
+
+
 def account_profile_complete(metadata: dict | None) -> bool:
     data = metadata or {}
-    return all(
-        str(data.get(key) or "").strip()
-        for key in ("full_name", "phone_number", "address", "profile_photo")
-    )
+    required = ("full_name", "phone_number", "country", "district", "birthdate", "gender", "address", "profile_photo")
+    return all(str(data.get(key) or "").strip() for key in required) and data.get("gender") in {"ছেলে", "মেয়ে", "তৃতীয় লিঙ্গ"} and calculate_age(data.get("birthdate")) is not None
 
 
 async def get_completed_session(
@@ -928,6 +947,11 @@ async def account_me(
             "email": user.get("email"),
             "full_name": metadata.get("full_name", ""),
             "phone_number": metadata.get("phone_number", ""),
+            "country": metadata.get("country", ""),
+            "district": metadata.get("district", ""),
+            "birthdate": metadata.get("birthdate", ""),
+            "gender": metadata.get("gender", ""),
+            "age": calculate_age(metadata.get("birthdate", "")),
             "address": metadata.get("address", ""),
             "profile_photo": metadata.get("profile_photo", ""),
         },
@@ -943,10 +967,18 @@ async def account_complete(
 ):
     name = body.full_name.strip()
     phone = re.sub(r"[\s().-]", "", body.phone_number.strip())
+    country = body.country.strip()
+    district = body.district.strip()
+    birthdate = body.birthdate.strip()
+    gender = body.gender.strip()
     address = body.address.strip()
     photo = body.profile_photo.strip()
-    if not name or not address:
-        raise HTTPException(status_code=422, detail="নাম ও ঠিকানা বাধ্যতামূলক।")
+    if not name or not country or not district or not address:
+        raise HTTPException(status_code=422, detail="নাম, Country, District ও ঠিকানা বাধ্যতামূলক।")
+    if gender not in {"ছেলে", "মেয়ে", "তৃতীয় লিঙ্গ"}:
+        raise HTTPException(status_code=422, detail="সঠিক Gender নির্বাচন করুন।")
+    if calculate_age(birthdate) is None:
+        raise HTTPException(status_code=422, detail="সঠিক Birthdate দিন।")
     if not re.fullmatch(r"\+?[0-9]{7,20}", phone):
         raise HTTPException(status_code=422, detail="সঠিক Phone Number দিন।")
     if not re.fullmatch(r"data:image/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+", photo):
@@ -957,6 +989,10 @@ async def account_complete(
     metadata.update({
         "full_name": name,
         "phone_number": phone,
+        "country": country,
+        "district": district,
+        "birthdate": birthdate,
+        "gender": gender,
         "address": address,
         "profile_photo": photo,
         "profile_complete": True,
@@ -967,6 +1003,27 @@ async def account_complete(
         admin=True, json_body={"user_metadata": metadata},
     )
     return {"profile_complete": True, "redirectUrl": "home.html", "message": "Account Complete সফল হয়েছে।"}
+
+
+@app.post("/account/profile-photo")
+async def update_profile_photo(
+    body: ProfilePhotoUpdateRequest,
+    request: Request,
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+):
+    photo = body.profile_photo.strip()
+    if not re.fullmatch(r"data:image/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+", photo):
+        raise HTTPException(status_code=422, detail="JPG, PNG অথবা WebP Profile Photo দিন।")
+    existing = await fetch_auth_user(request, settings, current.user_id)
+    metadata = existing.get("user_metadata") or {}
+    metadata["profile_photo"] = photo
+    await supabase_request(
+        get_http(request), settings, "PUT",
+        f"/auth/v1/admin/users/{quote(current.user_id, safe='')}",
+        admin=True, json_body={"user_metadata": metadata},
+    )
+    return {"updated": True, "profile_photo": photo}
 
 
 @app.get("/profiles/{user_id}")
