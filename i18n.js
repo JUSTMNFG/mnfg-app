@@ -418,6 +418,8 @@ const aliases={accessibility:'support',friendRequests:'notifications',newMessage
 function t(k){const l=lang(),alias=aliases[k];return (L[l]&&L[l][k])||(alias&&L[l]&&L[l][alias])||(L.en[k])||(alias&&L.en[alias])||''}
 function apply(root=document){const l=lang();document.documentElement.lang=l;document.documentElement.dir=rtl.has(l)?'rtl':'ltr';root.querySelectorAll('[data-i18n]').forEach(e=>{const v=t(e.dataset.i18n);if(v)e.textContent=v});root.querySelectorAll('[data-i18n-placeholder]').forEach(e=>e.placeholder=t(e.dataset.i18nPlaceholder));root.querySelectorAll('[data-i18n-aria]').forEach(e=>e.setAttribute('aria-label',t(e.dataset.i18nAria)));document.querySelectorAll('[data-i18n-title]').forEach(e=>e.title=t(e.dataset.i18nTitle));}
 function setLanguage(l){try{localStorage.setItem(key,l)}catch(_){}apply();window.dispatchEvent(new CustomEvent('mnfg:languagechange',{detail:{language:l}}))}
+Object.assign(L.en,{birthdate:"Birthdate",thirdGender:"Third gender",changeProfilePicture:"Profile Picture Change / Update",district:"District / State"});
+Object.assign(L.bn,{birthdate:"জন্মতারিখ",thirdGender:"তৃতীয় লিঙ্গ",changeProfilePicture:"প্রোফাইল ছবি পরিবর্তন / আপডেট",district:"জেলা / রাজ্য"});
 window.MNFGI18N={t,apply,setLanguage,getLanguage:lang,languages:names};
 document.addEventListener('DOMContentLoaded',()=>apply());
 })();
