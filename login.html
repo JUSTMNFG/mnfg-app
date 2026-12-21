@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#06733b">
 <title>MNFG One Line</title>
-<script src="https://cdn.tailwindcss.com"></script>\n<script src="i18n.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="i18n.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 body{font-family:'Inter',sans-serif;margin:0;background:linear-gradient(155deg,#06733b 0%,#10944b 38%,#3fd158 78%,#6fe65c 100%);min-height:100vh}
@@ -72,7 +73,13 @@ function setStatus(message, error=false) {
   $('status').textContent = message;
   $('status').className = 'text-center text-xs mt-4 ' + (error ? 'text-red-600' : 'text-gray-600');
 }
-function statusText(key) {\n  const t = k => window.MNFGI18N?.t(k) || '';\n  const pair = (a,b) => [t(a),t(b)].filter(Boolean).join(' · ');\n  const map = {invalidEmail:pair('email','login'),passwordRequired:t('password'),otpSending:t('sendOtp'),otpSent:pair('saved','email'),otpVerifying:t('verifyOtp'),otpVerified:pair('saved','create'),otpInvalid:t('verifyOtp'),verifyFirst:t('verifyOtp'),creating:t('create'),created:pair('saved','login'),loginVerifying:t('login'),invalidLogin:pair('email','password'),loggingOut:t('logout'),loggedOut:pair('logout','saved'),requestFailed:t('support'),forgot:t('support'),update:t('appInfo'),updateRequired:pair('appInfo','login'),fill:pair('name','address'),passwordLength:t('password')};\n  return map[key] || t('support');\n}\nfunction validGmail(value) {
+function statusText(key) {
+  const t = k => window.MNFGI18N?.t(k) || '';
+  const pair = (a,b) => [t(a),t(b)].filter(Boolean).join(' · ');
+  const map = {invalidEmail:pair('email','login'),passwordRequired:t('password'),otpSending:t('sendOtp'),otpSent:pair('saved','email'),otpVerifying:t('verifyOtp'),otpVerified:pair('saved','create'),otpInvalid:t('verifyOtp'),verifyFirst:t('verifyOtp'),creating:t('create'),created:pair('saved','login'),loginVerifying:t('login'),invalidLogin:pair('email','password'),loggingOut:t('logout'),loggedOut:pair('logout','saved'),requestFailed:t('support'),forgot:t('support'),update:t('appInfo'),updateRequired:pair('appInfo','login'),fill:pair('name','address'),passwordLength:t('password')};
+  return map[key] || t('support');
+}
+function validGmail(value) {
   return /^[a-zA-Z0-9._%+-]+@gmail\.com$/i.test(String(value || '').trim());
 }
 function validSixDigits(value) { return /^[0-9]{6}$/.test(String(value || '')); }
