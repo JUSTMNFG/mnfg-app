@@ -16,7 +16,7 @@ body{font-family:'Inter',sans-serif;margin:0;background:linear-gradient(155deg,#
 <body class="relative flex flex-col items-center justify-center min-h-screen px-4 py-8">
 <main class="relative z-10 w-full max-w-[390px] flex flex-col items-center">
 <div class="w-full bg-white rounded-[26px] shadow-[0_20px_50px_-12px_rgba(0,65,25,0.32)] px-7 py-8">
-<div class="flex flex-col items-center text-center mb-6">
+<div class="flex justify-end mb-3"><select id="languageSelect" aria-label="Language" class="text-xs border border-gray-200 rounded-lg px-2 py-2 bg-white text-gray-700"></select></div><div class="flex flex-col items-center text-center mb-6">
 <svg class="w-24 h-16" viewBox="0 0 120 80" fill="none" aria-label="MNFG Online logo" role="img"><path d="M27 62V19C27 16.5 29.5 15 31.8 16.2L60 36L49 44.5L39 36.5V62H27Z" fill="#0a783d"/><path d="M93 62V19C93 16.5 90.5 15 88.2 16.2L60 36L71 44.5L81 36.5V62H93Z" fill="#17b54a"/><path d="M23 36C12 44 10 58 24 66C42 76 78 66 102 35C82 58 46 65 29 57C20 53 19 45 23 36Z" fill="#22c751"/></svg>
 <h1 class="text-[28px] font-extrabold"><span class="text-[#0d6b38]">MNFG</span> <span class="text-[#28c745]">Online</span></h1>
 <p class="text-[12.5px] text-gray-500 mt-1.5" data-i18n="welcome">Welcome back, please login.</p>
@@ -250,6 +250,11 @@ async function checkAppVersion() {
     }
   } catch (e) { console.warn('MNFG version check:', e.message); }
 }
+const languageSelect=document.getElementById('languageSelect');
+Object.entries(window.MNFGI18N?.languages||{en:'English',bn:'বাংলা'}).forEach(([code,name])=>{const option=document.createElement('option');option.value=code;option.textContent=name;languageSelect.append(option);});
+languageSelect.value=window.MNFGI18N?.getLanguage()||'en';
+languageSelect.addEventListener('change',()=>window.MNFGI18N?.setLanguage(languageSelect.value));
+window.addEventListener('mnfg:languagechange',event=>{languageSelect.value=event.detail.language;});
 window.MNFGI18N?.apply();
 checkAppVersion();
 </script>
