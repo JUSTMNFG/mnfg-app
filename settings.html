@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="i18n.js"></script>
   <style>
     :root{--green:#06733b;--green2:#10944b;--lime:#3fd158;--text:#173c27;--muted:#718477;--line:#e5eee7;--soft:#eaf6ec}
     *{box-sizing:border-box}
@@ -252,6 +253,7 @@
           return;
         }
         document.documentElement.lang = code;
+        window.MNFGI18N?.setLanguage(code);
         updateSelected();
         message.textContent = name + " is your saved language.";
       }
@@ -268,6 +270,7 @@
       search.addEventListener("input", () => render(search.value));
       const savedName = selected === "en" ? "English" : (languages.find(item => item.code === selected)?.name || "English");
       document.documentElement.lang = selected;
+      window.MNFGI18N?.apply();
       render("");
       updateSelected();
       message.textContent = savedName + " is your saved language.";
