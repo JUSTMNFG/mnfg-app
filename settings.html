@@ -96,6 +96,19 @@
     body.dark-mode .language-popup .language-option{background:#20382a;border-color:#385541;color:#e2eee5}
     body.dark-mode .language-popup .language-option[aria-pressed="true"]{background:#254b32;border-color:#54b977}
 
+
+    .account-action{width:100%;text-align:left;text-decoration:none;color:inherit;font:inherit;background:#fff;cursor:pointer;border:0;border-bottom:1px solid #edf2ee}
+    .account-action:last-child{border-bottom:0}
+    .account-action .item-title{display:block}
+    .item-status{flex:none;font-size:10px;font-weight:700;color:#728579;background:#eef4ef;padding:5px 8px;border-radius:20px}
+    .coming-soon-action:hover,.logout-action:hover{background:#f6faf6}
+    .delete-action{opacity:.62;cursor:not-allowed}
+    .account-action:focus-visible{outline:2px solid #15934a;outline-offset:-3px}
+    body.dark-mode .account-action{background:#1b3024;border-color:#2b4333}
+    body.dark-mode .account-action:hover{background:#203b2b}
+    body.dark-mode .item-status{background:#304738;color:#c2d6c7}
+    body.dark-mode .delete-action{opacity:.58}
+
     @media(max-width:520px){.language-list{grid-template-columns:1fr}.language-option{min-height:51px}}
 
     @media(max-width:420px){body{padding:12px 8px}.shell{border-radius:22px}main{padding:17px}.topbar{padding:16px}.brand{font-size:15px}.item{padding:12px;gap:10px}.ico{width:37px;height:37px}.item-title{font-size:13px}}
@@ -129,8 +142,15 @@
       </section>
 
       <div class="section-label" data-i18n="account">Account</div>
-      <section class="group" aria-label="Account">
-        <div class="item"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.7-3.4 3.1-5.2 7-5.2s6.3 1.8 7 5.2"/></svg></div><div class="item-copy"><p class="item-title" data-i18n="account">Account</p><p class="item-desc" data-i18n="accountDescription">Manage your profile and account details.</p></div><span class="chevron">›</span></div>
+      <section class="group account-group" aria-label="Account">
+        <a class="item account-action" href="profile.html"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.7-3.4 3.1-5.2 7-5.2s6.3 1.8 7 5.2"/></svg></span><span class="item-copy"><span class="item-title" data-i18n="profile"></span></span><span class="chevron" aria-hidden="true">›</span></a>
+        <a class="item account-action" href="profile.html"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20c.8-3.5 3.4-5.2 8-5.2s7.2 1.7 8 5.2"/><circle cx="12" cy="7.5" r="3.5"/></svg></span><span class="item-copy"><span class="item-title" data-i18n="name"></span></span><span class="chevron" aria-hidden="true">›</span></a>
+        <a class="item account-action" href="profile.html"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10h4m-4 4h2m5-4h3m-3 4h3"/></svg></span><span class="item-copy"><span class="item-title" data-i18n="number"></span></span><span class="chevron" aria-hidden="true">›</span></a>
+        <button class="item account-action coming-soon-action" type="button" data-coming-soon><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5m4-1v5l3 2"/></svg></span><span class="item-copy"><span class="item-title" data-i18n="accountHistory"></span></span><span class="item-status" data-i18n="comingSoon"></span></button>
+        <button class="item account-action coming-soon-action" type="button" data-coming-soon><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h15l-3-3m4 13H5l3 3"/><path d="M19 7v4M5 17v-4"/></svg></span><span class="item-copy"><span class="item-title" data-i18n="transactionHistory"></span></span><span class="item-status" data-i18n="comingSoon"></span></button>
+        <button class="item account-action coming-soon-action" type="button" data-coming-soon><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 4h12v17l-6-4-6 4z"/></svg></span><span class="item-copy"><span class="item-title" data-i18n="savedItems"></span></span><span class="item-status" data-i18n="comingSoon"></span></button>
+        <button class="item account-action logout-action" id="accountLogoutButton" type="button"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5m5 5H3"/><path d="M13 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5"/></svg></span><span class="item-copy"><span class="item-title" data-i18n="logout"></span></span><span class="chevron" aria-hidden="true">›</span></button>
+        <button class="item account-action delete-action" id="deleteAccountButton" type="button" aria-disabled="true"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16m-10 4v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></span><span class="item-copy"><span class="item-title" data-i18n="deleteAccount"></span></span><span class="item-status" data-i18n="comingSoon"></span></button>
       </section>
 
       <div class="section-label" data-i18n="notifications">Notification Settings</div>
@@ -236,6 +256,33 @@
         {n:49,name:"Svenska",flag:"se",code:"sv"},
         {n:50,name:"Polski",flag:"pl",code:"pl"}
       ];
+
+      const API_BASE_URL = "https://mnfg-app.onrender.com";
+      const accountLogoutButton = document.getElementById("accountLogoutButton");
+      const deleteAccountButton = document.getElementById("deleteAccountButton");
+      function accountMessage(key) {
+        return window.MNFGI18N?.t(key) || key;
+      }
+      document.querySelectorAll("[data-coming-soon]").forEach(button => {
+        button.addEventListener("click", () => window.alert(accountMessage("comingSoon")));
+      });
+      deleteAccountButton.addEventListener("click", () => window.alert(accountMessage("deleteComingSoon")));
+      accountLogoutButton.addEventListener("click", async () => {
+        if (!window.confirm(accountMessage("logoutConfirm"))) return;
+        accountLogoutButton.disabled = true;
+        try {
+          const response = await fetch(API_BASE_URL + "/auth/logout", {
+            method:"POST", credentials:"include", headers:{Accept:"application/json"}
+          });
+          if (!response.ok) throw new Error("Logout failed");
+          try { localStorage.removeItem("mnfg_session"); sessionStorage.removeItem("mnfg_session"); } catch (_) {}
+          window.location.assign("login.html");
+        } catch (_) {
+          accountLogoutButton.disabled = false;
+          window.alert(accountMessage("logoutFailed"));
+        }
+      });
+
       const darkModeKey = "mnfg_one_line_dark_mode";
       const darkModeToggle = document.getElementById("darkModeToggle");
       const darkModeState = document.getElementById("darkModeState");
