@@ -108,6 +108,10 @@
 
       <div class="section-label">Language</div>
       <section class="language-panel" aria-label="Language selection">
+        <label class="language-search-wrap">
+          <span class="language-search-icon" aria-hidden="true">⌕</span>
+          <input id="languageSearch" class="language-search" type="search" placeholder="Search language..." autocomplete="off" aria-label="Search language">
+        </label>
         <div class="language-heading">Main Language</div>
         <button class="language-option main-language" type="button" data-language="en" aria-pressed="true">
           <span class="language-number">1.</span>
@@ -116,10 +120,6 @@
           <span class="language-status" aria-live="polite">Saved</span>
         </button>
         <div class="language-heading change-heading">Change Language</div>
-        <label class="language-search-wrap">
-          <span class="language-search-icon" aria-hidden="true">⌕</span>
-          <input id="languageSearch" class="language-search" type="search" placeholder="Search language..." autocomplete="off" aria-label="Search language">
-        </label>
         <div id="languageList" class="language-list" aria-live="polite"></div>
         <p id="languageEmpty" class="language-empty" hidden>No matching language found.</p>
         <p id="languageSaveMessage" class="language-save-message" role="status" aria-live="polite">English is your saved language.</p>
