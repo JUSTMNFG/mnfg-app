@@ -22,22 +22,19 @@
 const API='https://mnfg-app.onrender.com',el=id=>document.getElementById(id);let profilePhoto='';
 function put(id,value){el(id).textContent=value||'—'}
 function ageFromBirthdate(value){if(!value)return '—';const b=new Date(value+'T00:00:00');if(Number.isNaN(b.getTime()))return '—';const n=new Date();let age=n.getFullYear()-b.getFullYear();if(n.getMonth()<b.getMonth()||(n.getMonth()===b.getMonth()&&n.getDate()<b.getDate()))age--;return age>=0?String(age):'—'}
-(async()=>{const status=el('profileStatus');try{
+(async()=>{const status=el('profileStatus');const avatar=el('profileAvatar');try{
 status.textContent='তথ্য লোড হচ্ছে...';
-const auth=await fetch(API+'/auth/me',{credentials:'include',headers:{Accept:'application/json'},cache:'no-store'});
-if(!auth.ok)throw Error('Login session যাচাই করা যায়নি ('+auth.status+').');
-const authData=await auth.json();
-if(!authData.profile_complete){location.replace('account-complete.html');return;}
-const response=await fetch(API+'/account/me',{credentials:'include',headers:{Accept:'application/json'},cache:'no-store'});
+const response=await fetch(API+'/account/me',{method:'GET',credentials:'include',headers:{Accept:'application/json'},cache:'no-store'});
 if(!response.ok){const err=await response.json().catch(()=>({}));throw Error(err.detail||'Account তথ্য আনা যায়নি ('+response.status+').');}
 const result=await response.json();
-const profile=result.profile;
-if(!profile)throw Error('Server থেকে Profile তথ্য পাওয়া যায়নি।');
-const name=profile.full_name||'';
-const birthdate=profile.birthdate||'';
-put('profileName',name);put('vName',name);put('vEmail',profile.email);put('vPhone',profile.phone_number);put('vBirthdate',birthdate);put('vAge',profile.age??ageFromBirthdate(birthdate));put('vGender',profile.gender);put('vCountry',profile.country);put('vDistrict',profile.district);put('vAddress',profile.address);
-profilePhoto=profile.profile_photo||'';
-const avatar=el('profileAvatar');
+if(result.profile_complete===false){location.replace('account-complete.html');return;}
+const p=result.profile||result.user?.user_metadata||result.user||{};
+if(!p||typeof p!=='object'||Object.keys(p).length===0)throw Error('Server থেকে Account Profile তথ্য পাওয়া যায়নি।');
+const pick=(...keys)=>{for(const key of keys){const value=p[key];if(value!==undefined&&value!==null&&String(value).trim()!=='')return value;}return '';};
+const name=pick('full_name','fullName','name');
+const birthdate=pick('birthdate','date_of_birth','dob');
+put('profileName',name);put('vName',name);put('vEmail',pick('email')||result.email);put('vPhone',pick('phone_number','phone','mobile'));put('vBirthdate',birthdate);put('vAge',pick('age')||ageFromBirthdate(birthdate));put('vGender',pick('gender'));put('vCountry',pick('country'));put('vDistrict',pick('district','state','region'));put('vAddress',pick('address'));
+profilePhoto=pick('profile_photo','profilePhoto','profile_photo_url','photo_url');
 if(profilePhoto){const img=document.createElement('img');img.src=profilePhoto;img.alt='Profile photo';img.onerror=()=>{avatar.textContent=(name||'C').charAt(0).toUpperCase();};avatar.replaceChildren(img);}else{avatar.textContent=(name||'C').charAt(0).toUpperCase();}
 status.textContent='';
 }catch(error){status.textContent='তথ্য লোড করা যায়নি: '+(error.message||'অজানা সমস্যা');console.error('MNFG Profile load error:',error);}})();
