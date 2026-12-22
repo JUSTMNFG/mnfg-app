@@ -1490,11 +1490,11 @@ async def voice_signed_url(http: httpx.AsyncClient, settings: Settings, storage_
 async def audio_upload_voice_message(
     conversation_id: str,
     request: Request,
-    duration_ms: int = Query(..., ge=1, le=120000),
     current: Annotated[CurrentSession, Depends(get_completed_session)],
     pool: Annotated[asyncpg.Pool, Depends(get_pool)],
     settings: Annotated[Settings, Depends(get_app_settings)],
     http: Annotated[httpx.AsyncClient, Depends(get_http)],
+    duration_ms: int = Query(..., ge=1, le=120000),
 ):
     try:
         cid = uuid.UUID(conversation_id)
