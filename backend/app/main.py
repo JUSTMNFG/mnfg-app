@@ -1203,3 +1203,230 @@ async def reset_password(
 # Run locally:
 # uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
 # ---------------------------------------------------------------------------
+
+# ---------------------------------------------------------------------------
+# MNFG Audio: private 1:1 chat and WebRTC call signalling
+# ---------------------------------------------------------------------------
+
+class ConversationCreateRequest(BaseModel):
+    other_user_id: str = Field(min_length=36, max_length=36)
+
+class MessageCreateRequest(BaseModel):
+    body: str = Field(min_length=1, max_length=5000)
+
+class CallCreateRequest(BaseModel):
+    callee_id: str = Field(min_length=36, max_length=36)
+    offer: dict
+
+class CallUpdateRequest(BaseModel):
+    status: Literal["accepted", "rejected", "ended"] | None = None
+    answer: dict | None = None
+    candidate: dict | None = None
+
+
+async def audio_member(connection: asyncpg.Connection, conversation_id: uuid.UUID, user_id: uuid.UUID) -> bool:
+    return bool(await connection.fetchval(
+        "SELECT EXISTS(SELECT 1 FROM public.mnfg_conversation_members WHERE conversation_id=$1 AND user_id=$2)",
+        conversation_id, user_id
+    ))
+
+
+@app.get("/audio/conversations")
+async def audio_conversations(
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    uid = uuid.UUID(current.user_id)
+    async with pool.acquire() as c:
+        rows = await c.fetch("""
+            SELECT v.id, v.is_group, v.title, v.updated_at,
+                   u.id AS other_id,
+                   u.raw_user_meta_data->>'full_name' AS other_name,
+                   u.raw_user_meta_data->>'profile_photo' AS other_photo,
+                   (SELECT body FROM public.mnfg_messages m WHERE m.conversation_id=v.id ORDER BY m.created_at DESC LIMIT 1) AS last_message,
+                   (SELECT created_at FROM public.mnfg_messages m WHERE m.conversation_id=v.id ORDER BY m.created_at DESC LIMIT 1) AS last_message_at
+            FROM public.mnfg_conversations v
+            JOIN public.mnfg_conversation_members mine ON mine.conversation_id=v.id AND mine.user_id=$1
+            JOIN public.mnfg_conversation_members theirs ON theirs.conversation_id=v.id AND theirs.user_id<>$1
+            JOIN auth.users u ON u.id=theirs.user_id
+            ORDER BY COALESCE((SELECT max(m.created_at) FROM public.mnfg_messages m WHERE m.conversation_id=v.id),v.updated_at) DESC
+            LIMIT 100
+        """, uid)
+    return {"conversations":[dict(x) for x in rows]}
+
+
+@app.post("/audio/conversations", status_code=201)
+async def audio_create_conversation(
+    body: ConversationCreateRequest,
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    try:
+        other = uuid.UUID(body.other_user_id)
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Invalid contact.")
+    mine = uuid.UUID(current.user_id)
+    if other == mine:
+        raise HTTPException(status_code=400, detail="নিজের সঙ্গে Chat শুরু করা যাবে না।")
+    async with pool.acquire() as c:
+        exists = await c.fetchval("SELECT EXISTS(SELECT 1 FROM auth.users WHERE id=$1)", other)
+        if not exists:
+            raise HTTPException(status_code=404, detail="Contact পাওয়া যায়নি।")
+        # Reuse an existing direct conversation.
+        existing = await c.fetchval("""
+            SELECT a.conversation_id
+            FROM public.mnfg_conversation_members a
+            JOIN public.mnfg_conversation_members b ON b.conversation_id=a.conversation_id
+            JOIN public.mnfg_conversations v ON v.id=a.conversation_id AND v.is_group=false
+            WHERE a.user_id=$1 AND b.user_id=$2
+            LIMIT 1
+        """, mine, other)
+        if existing:
+            return {"conversation_id":str(existing)}
+        async with c.transaction():
+            cid = uuid.uuid4()
+            await c.execute("INSERT INTO public.mnfg_conversations(id,created_by,is_group) VALUES($1,$2,false)",cid,mine)
+            await c.executemany(
+                "INSERT INTO public.mnfg_conversation_members(conversation_id,user_id) VALUES($1,$2)",
+                [(cid,mine),(cid,other)]
+            )
+    return {"conversation_id":str(cid)}
+
+
+@app.get("/audio/conversations/{conversation_id}/messages")
+async def audio_get_messages(
+    conversation_id: str,
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+    after: str | None = None,
+):
+    try: cid=uuid.UUID(conversation_id)
+    except ValueError: raise HTTPException(status_code=404,detail="Chat পাওয়া যায়নি।")
+    async with pool.acquire() as c:
+        if not await audio_member(c,cid,uuid.UUID(current.user_id)):
+            raise HTTPException(status_code=404,detail="Chat পাওয়া যায়নি।")
+        rows=await c.fetch("""
+            SELECT id,sender_id,body,created_at FROM public.mnfg_messages
+            WHERE conversation_id=$1 AND ($2::timestamptz IS NULL OR created_at>$2::timestamptz)
+            ORDER BY created_at ASC LIMIT 200
+        """,cid,after)
+        await c.execute("UPDATE public.mnfg_conversation_members SET last_read_at=now() WHERE conversation_id=$1 AND user_id=$2",cid,uuid.UUID(current.user_id))
+    return {"messages":[dict(x) for x in rows]}
+
+
+@app.post("/audio/conversations/{conversation_id}/messages",status_code=201)
+async def audio_send_message(
+    conversation_id: str,
+    body: MessageCreateRequest,
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    try: cid=uuid.UUID(conversation_id)
+    except ValueError: raise HTTPException(status_code=404,detail="Chat পাওয়া যায়নি।")
+    message=body.body.strip()
+    if not message: raise HTTPException(status_code=422,detail="Message খালি রাখা যাবে না।")
+    async with pool.acquire() as c:
+        async with c.transaction():
+            if not await audio_member(c,cid,uuid.UUID(current.user_id)):
+                raise HTTPException(status_code=404,detail="Chat পাওয়া যায়নি।")
+            row=await c.fetchrow("""
+                INSERT INTO public.mnfg_messages(conversation_id,sender_id,body)
+                VALUES($1,$2,$3) RETURNING id,sender_id,body,created_at
+            """,cid,uuid.UUID(current.user_id),message)
+            await c.execute("UPDATE public.mnfg_conversations SET updated_at=now() WHERE id=$1",cid)
+    return {"message":dict(row)}
+
+
+@app.get("/audio/ice")
+async def audio_ice_servers(
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+):
+    # A public STUN server helps discover direct network paths. Production
+    # networks commonly require a TURN relay; configure AUDIO_TURN_SERVERS
+    # in Render as a JSON array of RTCIceServer objects.
+    import json
+    servers=[{"urls":["stun:stun.l.google.com:19302"]}]
+    raw=os.getenv("AUDIO_TURN_SERVERS","").strip()
+    if raw:
+        try:
+            extra=json.loads(raw)
+            if isinstance(extra,list):
+                servers.extend(x for x in extra if isinstance(x,dict) and x.get("urls"))
+        except ValueError:
+            logger.error("AUDIO_TURN_SERVERS is not valid JSON; using STUN only.")
+    return {"iceServers":servers,"turn_configured":len(servers)>1}
+
+
+@app.post("/audio/calls",status_code=201)
+async def audio_start_call(
+    body: CallCreateRequest,
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    try: callee=uuid.UUID(body.callee_id)
+    except ValueError: raise HTTPException(status_code=422,detail="Invalid contact.")
+    caller=uuid.UUID(current.user_id)
+    if callee==caller: raise HTTPException(status_code=400,detail="নিজেকে কল করা যাবে না।")
+    async with pool.acquire() as c:
+        conversation=await c.fetchval("""
+            SELECT a.conversation_id FROM public.mnfg_conversation_members a
+            JOIN public.mnfg_conversation_members b ON b.conversation_id=a.conversation_id
+            WHERE a.user_id=$1 AND b.user_id=$2 LIMIT 1
+        """,caller,callee)
+        if not conversation: raise HTTPException(status_code=403,detail="আগে Chat শুরু করুন।")
+        active=await c.fetchval("SELECT EXISTS(SELECT 1 FROM public.mnfg_calls WHERE status IN ('ringing','accepted') AND (caller_id=$1 OR callee_id=$1))",caller)
+        if active: raise HTTPException(status_code=409,detail="আপনার একটি Call ইতিমধ্যে চলছে।")
+        call=await c.fetchrow("""
+            INSERT INTO public.mnfg_calls(conversation_id,caller_id,callee_id,offer)
+            VALUES($1,$2,$3,$4::jsonb) RETURNING id,status,created_at
+        """,conversation,caller,callee,__import__("json").dumps(body.offer))
+    return {"call":dict(call)}
+
+
+@app.get("/audio/calls")
+async def audio_poll_calls(
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+    since: str | None = None,
+):
+    uid=uuid.UUID(current.user_id)
+    async with pool.acquire() as c:
+        rows=await c.fetch("""
+            SELECT id,conversation_id,caller_id,callee_id,status,offer,answer,
+                   caller_candidate,callee_candidate,created_at,updated_at
+            FROM public.mnfg_calls
+            WHERE (caller_id=$1 OR callee_id=$1)
+              AND updated_at>COALESCE($2::timestamptz,now()-interval '1 day')
+            ORDER BY created_at DESC LIMIT 30
+        """,uid,since)
+    return {"calls":[dict(x) for x in rows]}
+
+
+@app.patch("/audio/calls/{call_id}")
+async def audio_update_call(
+    call_id: str,
+    body: CallUpdateRequest,
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    try: cid=uuid.UUID(call_id)
+    except ValueError: raise HTTPException(status_code=404,detail="Call পাওয়া যায়নি।")
+    uid=uuid.UUID(current.user_id)
+    async with pool.acquire() as c:
+        async with c.transaction():
+            row=await c.fetchrow("SELECT * FROM public.mnfg_calls WHERE id=$1 FOR UPDATE",cid)
+            if not row or uid not in (row["caller_id"],row["callee_id"]):
+                raise HTTPException(status_code=404,detail="Call পাওয়া যায়নি।")
+            caller_side=uid==row["caller_id"]
+            if body.status:
+                allowed=(body.status=="accepted" and not caller_side and row["status"]=="ringing") or (body.status=="rejected" and not caller_side and row["status"]=="ringing") or (body.status=="ended" and row["status"] in ("ringing","accepted"))
+                if not allowed: raise HTTPException(status_code=409,detail="Call state পরিবর্তন করা যাচ্ছে না।")
+                await c.execute("UPDATE public.mnfg_calls SET status=$2,updated_at=now() WHERE id=$1",cid,body.status)
+            if body.answer is not None:
+                if caller_side or row["status"]!="ringing": raise HTTPException(status_code=409,detail="Call answer গ্রহণ করা যাচ্ছে না।")
+                await c.execute("UPDATE public.mnfg_calls SET answer=$2::jsonb,status='accepted',updated_at=now() WHERE id=$1",cid,__import__("json").dumps(body.answer))
+            if body.candidate is not None:
+                column="caller_candidate" if caller_side else "callee_candidate"
+                await c.execute(f"UPDATE public.mnfg_calls SET {column}={column} || $2::jsonb,updated_at=now() WHERE id=$1",cid,__import__("json").dumps([body.candidate]))
+            updated=await c.fetchrow("SELECT id,status,answer,caller_candidate,callee_candidate,updated_at FROM public.mnfg_calls WHERE id=$1",cid)
+    return {"call":dict(updated)}
