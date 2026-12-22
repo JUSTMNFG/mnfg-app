@@ -1504,6 +1504,13 @@ async def audio_upload_voice_message(
     mime_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
     if mime_type not in VOICE_ALLOWED_MIME:
         raise HTTPException(status_code=415, detail="এই Audio format সমর্থিত নয়।")
+    content_length = request.headers.get("content-length")
+    if content_length:
+        try:
+            if int(content_length) > VOICE_MAX_BYTES:
+                raise HTTPException(status_code=413, detail="Voice Message সর্বোচ্চ 10 MB হতে পারবে।")
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid content length.")
     audio_bytes = await request.body()
     if not audio_bytes or len(audio_bytes) > VOICE_MAX_BYTES:
         raise HTTPException(status_code=413, detail="Voice Message সর্বোচ্চ 10 MB হতে পারবে।")
