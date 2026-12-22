@@ -68,7 +68,7 @@ $('recordVoice').onclick=async()=>{
    finally{$('stopVoice').textContent='Stop & Send';}
   };
   recorder.start(250);$('recordVoice').disabled=true;$('stopVoice').disabled=false;
-  $('recordTimer').textContent='00:00';recordTick=setInterval(showRecordTime,250);
+  $('recordTimer').textContent='00:00';recordTick=setInterval(()=>{showRecordTime();if(Date.now()-recordStarted>=120000&&recorder?.state==='recording')recorder.stop()},250);
  }catch(e){recordStream?.getTracks().forEach(t=>t.stop());recordStream=null;notice(e.message)}
 };
 $('stopVoice').onclick=()=>{if(recorder&&recorder.state!=='inactive')recorder.stop()};
