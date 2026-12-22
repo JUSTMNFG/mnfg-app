@@ -7,7 +7,7 @@
 <section id="calls" class="panel"><h3>Audio Calls</h3><p class="muted">Start an audio call from a contact's Chat. Incoming calls appear here.</p><div id="callStatus" class="muted">Checking calls…</div><div id="incoming"></div><div id="history"></div><div class="row"><button id="hangup" class="hidden">End Call</button><button id="mute" class="hidden">Mute</button></div><audio id="remoteAudio" autoplay playsinline></audio></section>
 <section id="chats" class="panel hidden"><h3>Chats</h3><div id="chatList"></div><div id="chatArea" class="hidden"><div class="row"><button id="backChats">←</button><b id="chatTitle">Chat</b><button id="audioCall" class="primary">☎ Call</button></div><div id="messages" class="chatbox"></div><h4>Voice Messages</h4><div id="voiceList"></div><form id="sendForm" class="row"><input id="messageText" class="field" maxlength="5000" placeholder="Write a message…" required><button class="primary">Send</button></form></div></section>
 <section id="voice" class="panel hidden"><h3>Voice Message</h3><p class="muted" id="voiceTarget">প্রথমে Contacts থেকে কাউকে বেছে Chat খুলুন।</p><div class="row wrap"><button id="recordVoice" class="primary">● Record</button><button id="stopVoice" disabled>Stop & Send</button><span id="recordTimer" class="muted">00:00</span></div><p class="muted">সর্বোচ্চ ২ মিনিট; সর্বোচ্চ ১০ MB। রেকর্ডিং শেষ হলে Private Storage-এ পাঠানো হবে।</p><div id="voicePanelList"></div></section>
-<section id="contacts" class="panel hidden"><h3>Contacts</h3><p class="muted">Find an MNFG user by their registered phone number.</p><form id="contactForm" class="row"><input id="phone" class="field" placeholder="Phone number with country code" required><button class="primary">Find</button></form><div id="contactResults"></div></section>
+<section id="contacts" class="panel hidden"><h3>Contacts</h3><p class="muted">শুধু লোকাল ফোন নম্বর লিখুন। দেশ ও Country Code সিস্টেম নিজে শনাক্ত করবে।</p><form id="contactForm" class="row"><input id="phone" class="field" inputmode="tel" autocomplete="tel-national" placeholder="Phone number" required><button class="primary">Find</button></form><div id="contactResults"></div><h3>Saved Contacts</h3><div id="savedContacts"><p class="muted">Loading saved contacts…</p></div></section>
 </main><nav class="bottom"><a href="home.html">Home</a><a href="audio.html">Audio</a><a href="settings.html">Settings</a></nav>
 <script>
 const API='https://mnfg-app.onrender.com';let me=null,activeConversation=null,activeContact=null,activeCall=null,pc=null,muted=false,lastMessageTime=null,seenRemote=new Set(),pollTimer=null,localCandidateQueue=[],recorder=null,recordStream=null,recordChunks=[],recordStarted=0,recordTick=null;
@@ -74,7 +74,43 @@ $('recordVoice').onclick=async()=>{
 $('stopVoice').onclick=()=>{if(recorder&&recorder.state!=='inactive')recorder.stop()};
 async function loadMessages(reset=false){if(!activeConversation)return;const d=await api('/audio/conversations/'+activeConversation+'/messages'+(reset?'':'?after='+encodeURIComponent(lastMessageTime||'')));if(reset){$('messages').replaceChildren();lastMessageTime=null}d.messages.forEach(m=>{if(!lastMessageTime||new Date(m.created_at)>new Date(lastMessageTime))lastMessageTime=m.created_at;$('messages').append(renderMessage(m))});$('messages').scrollTop=$('messages').scrollHeight}
 $('sendForm').onsubmit=async e=>{e.preventDefault();if(!activeConversation)return;const body=$('messageText').value.trim();if(!body)return;try{await api('/audio/conversations/'+activeConversation+'/messages',{method:'POST',body:JSON.stringify({body})});$('messageText').value='';await loadMessages()}catch(e){notice(e.message)}};
-$('contactForm').onsubmit=async e=>{e.preventDefault();try{const d=await api('/contacts/match',{method:'POST',body:JSON.stringify({phone_numbers:[$('phone').value]})});$('contactResults').replaceChildren();if(!d.contacts.length){$('contactResults').textContent='No MNFG user found for this number.';return}d.contacts.forEach(p=>$('contactResults').append(personNode(p,'Chat')))}catch(e){notice(e.message)}};
+async function loadSavedContacts(){
+ try{
+  const d=await api('/contacts/saved');$('savedContacts').replaceChildren();
+  if(!d.contacts.length){$('savedContacts').textContent='No saved contacts yet.';return}
+  d.contacts.forEach(p=>{
+   const el=document.createElement('div');el.className='person';
+   const info=document.createElement('div');info.className='personinfo';
+   const name=document.createElement('b');name.textContent=p.display_name;
+   info.append(name);
+   const chat=document.createElement('button');chat.textContent='Chat';chat.onclick=()=>openChat(p.contact_user_id,p.display_name);
+   const call=document.createElement('button');call.textContent='Call';call.className='primary';call.onclick=()=>callSavedContact(p);
+   const rename=document.createElement('button');rename.textContent='Rename';rename.onclick=async()=>{const value=prompt('নতুন Contact Name লিখুন',p.display_name);if(value===null)return;try{await api('/contacts/saved/'+p.id,{method:'PATCH',body:JSON.stringify({display_name:value})});await loadSavedContacts()}catch(e){notice(e.message)}};
+   const remove=document.createElement('button');remove.textContent='Remove';remove.onclick=async()=>{if(!confirm('এই Saved Contact মুছে ফেলবেন?'))return;try{await api('/contacts/saved/'+p.id,{method:'DELETE'});await loadSavedContacts()}catch(e){notice(e.message)}};
+   el.append(info,chat,call,rename,remove);$('savedContacts').append(el);
+  });
+ }catch(e){$('savedContacts').textContent=e.message}
+}
+async function callSavedContact(p){
+ try{const d=await api('/audio/conversations',{method:'POST',body:JSON.stringify({other_user_id:p.contact_user_id})});activeConversation=d.conversation_id;activeContact={id:p.contact_user_id,name:p.display_name};await startCall()}catch(e){notice(e.message)}
+}
+$('contactForm').onsubmit=async e=>{
+ e.preventDefault();
+ try{
+  const d=await api('/contacts/match',{method:'POST',body:JSON.stringify({phone_number:$('phone').value})});
+  $('contactResults').replaceChildren();
+  if(!d.contacts.length){$('contactResults').textContent='এই নম্বরে কোনো MNFG Account পাওয়া যায়নি।';return}
+  d.contacts.forEach(p=>{
+   const el=document.createElement('div');el.className='person';
+   const info=document.createElement('div');info.className='personinfo';
+   const name=document.createElement('b');name.textContent=p.full_name||'MNFG User';
+   const saveName=document.createElement('input');saveName.className='field';saveName.maxLength=80;saveName.value=p.full_name||'';saveName.placeholder='Save contact name';
+   const save=document.createElement('button');save.className='primary';save.textContent='Save Contact';
+   save.onclick=async()=>{try{await api('/contacts/saved',{method:'POST',body:JSON.stringify({contact_user_id:p.id,display_name:saveName.value.trim()})});notice('Contact Save হয়েছে।');await loadSavedContacts()}catch(e){notice(e.message)}};
+   info.append(name,saveName);el.append(info,save);$('contactResults').append(el);
+  });
+ }catch(e){notice(e.message)}
+};
 async function setupPeer(){const cfg=await api('/audio/ice');pc=new RTCPeerConnection({iceServers:cfg.iceServers});const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});stream.getTracks().forEach(t=>pc.addTrack(t,stream));pc.ontrack=e=>{$('remoteAudio').srcObject=e.streams[0]};pc.onicecandidate=e=>{if(e.candidate){const candidate=e.candidate.toJSON();if(activeCall)api('/audio/calls/'+activeCall,{method:'PATCH',body:JSON.stringify({candidate})}).catch(()=>{});else localCandidateQueue.push(candidate)}};$('hangup').classList.remove('hidden');$('mute').classList.remove('hidden');return pc}
 async function startCall(){try{if(!activeContact||!activeConversation)throw Error('আগে Contact-এর সঙ্গে Chat খুলুন।');await setupPeer();const offer=await pc.createOffer();await pc.setLocalDescription(offer);const d=await api('/audio/calls',{method:'POST',body:JSON.stringify({callee_id:activeContact.id,offer:pc.localDescription.toJSON()})});activeCall=d.call.id;for(const candidate of localCandidateQueue.splice(0))await api('/audio/calls/'+activeCall,{method:'PATCH',body:JSON.stringify({candidate})});$('callStatus').textContent='Calling '+activeContact.name+'…';document.querySelector('[data-tab="calls"]').click();callPoll()}catch(e){notice(e.message);cleanupCall()}}
 $('audioCall').onclick=startCall;
@@ -84,5 +120,5 @@ $('hangup').onclick=async()=>{if(activeCall)try{await api('/audio/calls/'+active
 $('mute').onclick=()=>{muted=!muted;pc?.getSenders().forEach(s=>{if(s.track?.kind==='audio')s.track.enabled=!muted});$('mute').textContent=muted?'Unmute':'Mute'};
 function cleanupCall(){pc?.getSenders().forEach(s=>s.track?.stop());pc?.close();pc=null;activeCall=null;localCandidateQueue=[];seenRemote.clear();$('remoteAudio').srcObject=null;$('hangup').classList.add('hidden');$('mute').classList.add('hidden');$('callStatus').textContent='No active call'}
 async function poll(){try{if(activeConversation&&$('chatArea').classList.contains('hidden')===false)await loadMessages();await loadVoiceMessages();const d=await api('/audio/calls');const incoming=d.calls.filter(c=>c.callee_id===me&&c.status==='ringing');$('incoming').replaceChildren();incoming.forEach(c=>{const box=document.createElement('div');box.className='callrow';const t=document.createElement('span');t.textContent='Incoming audio call';const b=document.createElement('button');b.className='primary';b.textContent='Answer';b.onclick=()=>acceptCall(c);const reject=document.createElement('button');reject.textContent='Decline';reject.onclick=()=>api('/audio/calls/'+c.id,{method:'PATCH',body:JSON.stringify({status:'rejected'})}).then(poll);box.append(t,b,reject);$('incoming').append(box)});$('history').replaceChildren();d.calls.slice(0,8).forEach(c=>{const x=document.createElement('div');x.className='callrow';x.textContent=(c.caller_id===me?'Outgoing':'Incoming')+' call · '+c.status;$('history').append(x)})}catch(e){$('callStatus').textContent=e.message}}
-(async()=>{try{const d=await api('/auth/me');if(!d.profile_complete){location.replace('account-complete.html');return}me=d.user.id;await loadChats();await poll();pollTimer=setInterval(poll,2200);if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){$('callStatus').textContent='This browser does not support WebRTC audio calling.'}}catch(e){location.replace('login.html')}})();
+(async()=>{try{const d=await api('/auth/me');if(!d.profile_complete){location.replace('account-complete.html');return}me=d.user.id;await loadChats();await loadSavedContacts();await poll();pollTimer=setInterval(poll,2200);if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){$('callStatus').textContent='This browser does not support WebRTC audio calling.'}}catch(e){location.replace('login.html')}})();
 </script></body></html>
