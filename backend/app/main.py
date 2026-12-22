@@ -40,6 +40,9 @@ import os
 import re
 import secrets
 import uuid
+
+import phonenumbers
+import pycountry
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -173,7 +176,16 @@ class ProfilePhotoUpdateRequest(BaseModel):
 
 
 class ContactMatchRequest(BaseModel):
-    phone_numbers: list[str] = Field(min_length=1, max_length=500)
+    phone_number: str = Field(min_length=5, max_length=24)
+
+
+class SaveContactRequest(BaseModel):
+    contact_user_id: str = Field(min_length=36, max_length=36)
+    display_name: str = Field(min_length=1, max_length=80)
+
+
+class RenameContactRequest(BaseModel):
+    display_name: str = Field(min_length=1, max_length=80)
 
 
 class ResetPasswordRequest(BaseModel):
@@ -1056,45 +1068,188 @@ async def get_profile(
     return {"profile": public_profile}
 
 
+def _country_region(value: str) -> str | None:
+    raw = (value or "").strip()
+    if len(raw) == 2 and raw.isalpha():
+        return raw.upper()
+    try:
+        country = pycountry.countries.lookup(raw)
+        return country.alpha_2
+    except LookupError:
+        return None
+
+
+def _e164_candidates(local_number: str) -> set[str]:
+    digits = re.sub(r"\\D", "", local_number)
+    if not 5 <= len(digits) <= 15:
+        return set()
+    candidates: set[str] = set()
+    for region in phonenumbers.SUPPORTED_REGIONS:
+        try:
+            parsed = phonenumbers.parse(digits, region)
+            if phonenumbers.is_valid_number(parsed):
+                candidates.add(phonenumbers.format_number(parsed, phonenumbers.PhoneNumberFormat.E164))
+        except phonenumbers.NumberParseException:
+            continue
+    return candidates
+
+
+def _stored_phone_e164(phone: str, country: str) -> str | None:
+    raw = re.sub(r"[\\s().-]", "", (phone or "").strip())
+    try:
+        if raw.startswith("+"):
+            parsed = phonenumbers.parse(raw, None)
+        else:
+            region = _country_region(country)
+            if not region:
+                return None
+            parsed = phonenumbers.parse(raw, region)
+        if phonenumbers.is_valid_number(parsed):
+            return phonenumbers.format_number(parsed, phonenumbers.PhoneNumberFormat.E164)
+    except phonenumbers.NumberParseException:
+        return None
+    return None
+
+
 @app.post("/contacts/match")
 async def match_contacts(
     body: ContactMatchRequest,
-    request: Request,
     current: Annotated[CurrentSession, Depends(get_completed_session)],
     pool: Annotated[asyncpg.Pool, Depends(get_pool)],
 ):
-    normalized = list(dict.fromkeys(
-        re.sub(r"[\s().-]", "", value.strip())
-        for value in body.phone_numbers
-        if re.fullmatch(r"\+?[0-9][0-9\s().-]{5,22}", value.strip())
-    ))
-    if not normalized:
-        return {"contacts": []}
+    raw = re.sub(r"[\\s().-]", "", body.phone_number.strip())
+    if not re.fullmatch(r"[0-9]{5,15}", raw):
+        raise HTTPException(status_code=422, detail="শুধু বৈধ লোকাল ফোন নম্বর লিখুন।")
+    candidates = _e164_candidates(raw)
+    if not candidates:
+        return {"contacts": [], "ambiguous": False}
     async with pool.acquire() as connection:
         rows = await connection.fetch(
             """
             SELECT id, raw_user_meta_data
             FROM auth.users
-            WHERE raw_user_meta_data->>'phone_number' = ANY($1::text[])
-              AND id <> $2
+            WHERE id <> $1
             """,
-            normalized,
             uuid.UUID(current.user_id),
         )
-    contacts = []
     import json
+    matches = []
+    for row in rows:
+        data = row["raw_user_meta_data"] or {}
+        if isinstance(data, str):
+            try:
+                data = json.loads(data)
+            except ValueError:
+                data = {}
+        if not account_profile_complete(data):
+            continue
+        stored = _stored_phone_e164(data.get("phone_number", ""), data.get("country", ""))
+        if stored and stored in candidates:
+            matches.append({
+                "id": str(row["id"]),
+                "full_name": data.get("full_name", ""),
+                "profile_photo": data.get("profile_photo", ""),
+            })
+    return {"contacts": matches, "ambiguous": len(matches) > 1}
+
+
+@app.get("/contacts/saved")
+async def list_saved_contacts(
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    async with pool.acquire() as connection:
+        rows = await connection.fetch(
+            """
+            SELECT c.id, c.contact_user_id, c.display_name,
+                   u.raw_user_meta_data
+            FROM public.mnfg_saved_contacts c
+            JOIN auth.users u ON u.id = c.contact_user_id
+            WHERE c.owner_id = $1
+            ORDER BY c.created_at DESC
+            """,
+            uuid.UUID(current.user_id),
+        )
+    import json
+    contacts = []
     for row in rows:
         data = row["raw_user_meta_data"] or {}
         if isinstance(data, str):
             try: data = json.loads(data)
             except ValueError: data = {}
-        if account_profile_complete(data):
-            contacts.append({
-                "id": str(row["id"]),
-                "full_name": data.get("full_name", ""),
-                "profile_photo": data.get("profile_photo", ""),
-            })
+        contacts.append({
+            "id": str(row["id"]),
+            "contact_user_id": str(row["contact_user_id"]),
+            "display_name": row["display_name"],
+            "profile_photo": data.get("profile_photo", ""),
+        })
     return {"contacts": contacts}
+
+
+@app.post("/contacts/saved")
+async def save_contact(
+    body: SaveContactRequest,
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    if not body.display_name.strip():
+        raise HTTPException(status_code=422, detail="Contact-এর নাম লিখুন।")
+    if body.contact_user_id == current.user_id:
+        raise HTTPException(status_code=422, detail="নিজের Account Save করা যাবে না।")
+    async with pool.acquire() as connection:
+        result = await connection.execute(
+            """
+            INSERT INTO public.mnfg_saved_contacts(owner_id, contact_user_id, display_name)
+            SELECT $1, u.id, $3
+            FROM auth.users u
+            WHERE u.id = $2
+            ON CONFLICT (owner_id, contact_user_id)
+            DO UPDATE SET display_name = EXCLUDED.display_name
+            """,
+            uuid.UUID(current.user_id),
+            uuid.UUID(body.contact_user_id),
+            body.display_name.strip(),
+        )
+    if result.endswith(" 0"):
+        raise HTTPException(status_code=404, detail="MNFG Account পাওয়া যায়নি।")
+    return {"saved": True, "message": "Contact Save হয়েছে।"}
+
+
+@app.patch("/contacts/saved/{contact_id}")
+async def rename_saved_contact(
+    contact_id: str,
+    body: RenameContactRequest,
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    async with pool.acquire() as connection:
+        result = await connection.execute(
+            """
+            UPDATE public.mnfg_saved_contacts
+            SET display_name = $3
+            WHERE id = $1 AND owner_id = $2
+            """,
+            uuid.UUID(contact_id), uuid.UUID(current.user_id), body.display_name.strip(),
+        )
+    if result.endswith(" 0"):
+        raise HTTPException(status_code=404, detail="Saved Contact পাওয়া যায়নি।")
+    return {"saved": True}
+
+
+@app.delete("/contacts/saved/{contact_id}")
+async def remove_saved_contact(
+    contact_id: str,
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    async with pool.acquire() as connection:
+        result = await connection.execute(
+            "DELETE FROM public.mnfg_saved_contacts WHERE id = $1 AND owner_id = $2",
+            uuid.UUID(contact_id), uuid.UUID(current.user_id),
+        )
+    if result.endswith(" 0"):
+        raise HTTPException(status_code=404, detail="Saved Contact পাওয়া যায়নি।")
+    return {"removed": True}
 
 
 @app.post("/auth/heartbeat")
