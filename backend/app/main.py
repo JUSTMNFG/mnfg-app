@@ -1082,8 +1082,12 @@ async def match_contacts(
             uuid.UUID(current.user_id),
         )
     contacts = []
+    import json
     for row in rows:
         data = row["raw_user_meta_data"] or {}
+        if isinstance(data, str):
+            try: data = json.loads(data)
+            except ValueError: data = {}
         if account_profile_complete(data):
             contacts.append({
                 "id": str(row["id"]),
