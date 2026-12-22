@@ -3,3 +3,5 @@ uvicorn[standard]
 asyncpg
 httpx
 pydantic
+phonenumbers
+pycountry
