@@ -1399,7 +1399,16 @@ async def audio_poll_calls(
               AND updated_at>COALESCE($2::timestamptz,now()-interval '1 day')
             ORDER BY created_at DESC LIMIT 30
         """,uid,since)
-    return {"calls":[dict(x) for x in rows]}
+    import json
+    calls=[]
+    for row in rows:
+        item=dict(row)
+        for key in ("offer","answer","caller_candidate","callee_candidate"):
+            if isinstance(item.get(key),str):
+                try: item[key]=json.loads(item[key])
+                except ValueError: item[key]=[] if key.endswith("candidate") else None
+        calls.append(item)
+    return {"calls":calls}
 
 
 @app.patch("/audio/calls/{call_id}")
@@ -1429,4 +1438,10 @@ async def audio_update_call(
                 column="caller_candidate" if caller_side else "callee_candidate"
                 await c.execute(f"UPDATE public.mnfg_calls SET {column}={column} || $2::jsonb,updated_at=now() WHERE id=$1",cid,__import__("json").dumps([body.candidate]))
             updated=await c.fetchrow("SELECT id,status,answer,caller_candidate,callee_candidate,updated_at FROM public.mnfg_calls WHERE id=$1",cid)
-    return {"call":dict(updated)}
+    import json
+    result=dict(updated)
+    for key in ("answer","caller_candidate","callee_candidate"):
+        if isinstance(result.get(key),str):
+            try: result[key]=json.loads(result[key])
+            except ValueError: result[key]=[] if key.endswith("candidate") else None
+    return {"call":result}
