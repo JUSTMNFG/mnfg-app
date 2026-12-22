@@ -1449,3 +1449,153 @@ async def audio_update_call(
             try: result[key]=json.loads(result[key])
             except ValueError: result[key]=[] if key.endswith("candidate") else None
     return {"call":result}
+
+
+# ---------------------------------------------------------------------------
+# MNFG Audio: private voice-message storage and playback
+# ---------------------------------------------------------------------------
+
+class VoiceMessageRequest(BaseModel):
+    duration_ms: int = Field(ge=1, le=120000)
+
+
+VOICE_BUCKET = "mnfg-voice-messages"
+VOICE_MAX_BYTES = 10 * 1024 * 1024
+VOICE_ALLOWED_MIME = {"audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/wav", "audio/aac"}
+
+
+async def voice_signed_url(http: httpx.AsyncClient, settings: Settings, storage_path: str) -> str:
+    encoded_path = quote(storage_path, safe="/")
+    try:
+        response = await http.post(
+            f"{settings.supabase_url}/storage/v1/object/sign/{VOICE_BUCKET}/{encoded_path}",
+            headers={
+                "apikey": settings.supabase_service_role_key,
+                "Authorization": f"Bearer {settings.supabase_service_role_key}",
+                "Content-Type": "application/json",
+            },
+            json={"expiresIn": 3600},
+        )
+    except httpx.HTTPError:
+        raise HTTPException(status_code=503, detail="Voice storage is temporarily unavailable.")
+    if response.is_error:
+        logger.error("Voice signed URL request failed: %s", response.status_code)
+        raise HTTPException(status_code=502, detail="Voice playback link could not be created.")
+    data = response.json()
+    signed = data.get("signedURL") or data.get("signedUrl")
+    if not signed:
+        raise HTTPException(status_code=502, detail="Voice playback link could not be created.")
+    if signed.startswith("http://") or signed.startswith("https://"):
+        return signed
+    return f"{settings.supabase_url}/storage/v1{signed if signed.startswith('/') else '/' + signed}"
+
+
+@app.post("/audio/conversations/{conversation_id}/voice", status_code=201)
+async def audio_upload_voice_message(
+    conversation_id: str,
+    body: VoiceMessageRequest,
+    request: Request,
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+    http: Annotated[httpx.AsyncClient, Depends(get_http)],
+):
+    try:
+        cid = uuid.UUID(conversation_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Chat পাওয়া যায়নি।")
+
+    mime_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    if mime_type not in VOICE_ALLOWED_MIME:
+        raise HTTPException(status_code=415, detail="এই Audio format সমর্থিত নয়।")
+    audio_bytes = await request.body()
+    if not audio_bytes or len(audio_bytes) > VOICE_MAX_BYTES:
+        raise HTTPException(status_code=413, detail="Voice Message সর্বোচ্চ 10 MB হতে পারবে।")
+
+    uid = uuid.UUID(current.user_id)
+    async with pool.acquire() as connection:
+        if not await audio_member(connection, cid, uid):
+            raise HTTPException(status_code=404, detail="Chat পাওয়া যায়নি।")
+
+    extension = {
+        "audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a",
+        "audio/mpeg": "mp3", "audio/wav": "wav", "audio/aac": "aac",
+    }[mime_type]
+    storage_path = f"{cid}/{uid}/{uuid.uuid4()}.{extension}"
+    encoded_path = quote(storage_path, safe="/")
+    try:
+        response = await http.post(
+            f"{settings.supabase_url}/storage/v1/object/{VOICE_BUCKET}/{encoded_path}",
+            headers={
+                "apikey": settings.supabase_service_role_key,
+                "Authorization": f"Bearer {settings.supabase_service_role_key}",
+                "Content-Type": mime_type,
+                "x-upsert": "false",
+            },
+            content=audio_bytes,
+        )
+    except httpx.HTTPError:
+        raise HTTPException(status_code=503, detail="Voice storage is temporarily unavailable.")
+    if response.is_error:
+        logger.error("Voice upload failed: %s", response.status_code)
+        raise HTTPException(status_code=502, detail="Voice Message upload failed.")
+
+    try:
+        async with pool.acquire() as connection:
+            row = await connection.fetchrow("""
+                INSERT INTO public.mnfg_voice_messages
+                    (conversation_id,sender_id,storage_path,mime_type,duration_ms,file_size_bytes)
+                VALUES ($1,$2,$3,$4,$5,$6)
+                RETURNING id,conversation_id,sender_id,mime_type,duration_ms,file_size_bytes,created_at
+            """, cid, uid, storage_path, mime_type, body.duration_ms, len(audio_bytes))
+            await connection.execute(
+                "UPDATE public.mnfg_conversations SET updated_at=now() WHERE id=$1", cid
+            )
+    except Exception:
+        # Avoid leaving an unreferenced private object if metadata insertion fails.
+        try:
+            await http.delete(
+                f"{settings.supabase_url}/storage/v1/object/{VOICE_BUCKET}/{encoded_path}",
+                headers={
+                    "apikey": settings.supabase_service_role_key,
+                    "Authorization": f"Bearer {settings.supabase_service_role_key}",
+                },
+            )
+        except httpx.HTTPError:
+            logger.exception("Could not clean up orphaned voice object.")
+        raise
+
+    result = dict(row)
+    result["audio_url"] = await voice_signed_url(http, settings, storage_path)
+    return {"voice_message": result}
+
+
+@app.get("/audio/conversations/{conversation_id}/voice")
+async def audio_list_voice_messages(
+    conversation_id: str,
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+    http: Annotated[httpx.AsyncClient, Depends(get_http)],
+):
+    try:
+        cid = uuid.UUID(conversation_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Chat পাওয়া যায়নি।")
+    async with pool.acquire() as connection:
+        if not await audio_member(connection, cid, uuid.UUID(current.user_id)):
+            raise HTTPException(status_code=404, detail="Chat পাওয়া যায়নি।")
+        rows = await connection.fetch("""
+            SELECT id,conversation_id,sender_id,storage_path,mime_type,
+                   duration_ms,file_size_bytes,created_at
+            FROM public.mnfg_voice_messages
+            WHERE conversation_id=$1
+            ORDER BY created_at ASC
+            LIMIT 100
+        """, cid)
+    messages = []
+    for row in rows:
+        item = dict(row)
+        item["audio_url"] = await voice_signed_url(http, settings, item.pop("storage_path"))
+        messages.append(item)
+    return {"voice_messages": messages}
