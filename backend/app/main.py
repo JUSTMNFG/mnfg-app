@@ -1080,7 +1080,7 @@ def _country_region(value: str) -> str | None:
 
 
 def _e164_candidates(local_number: str) -> set[str]:
-    digits = re.sub(r"\\D", "", local_number)
+    digits = re.sub(r"\D", "", local_number)
     if not 5 <= len(digits) <= 15:
         return set()
     candidates: set[str] = set()
@@ -1095,7 +1095,7 @@ def _e164_candidates(local_number: str) -> set[str]:
 
 
 def _stored_phone_e164(phone: str, country: str) -> str | None:
-    raw = re.sub(r"[\\s().-]", "", (phone or "").strip())
+    raw = re.sub(r"[\s().-]", "", (phone or "").strip())
     try:
         if raw.startswith("+"):
             parsed = phonenumbers.parse(raw, None)
@@ -1117,7 +1117,7 @@ async def match_contacts(
     current: Annotated[CurrentSession, Depends(get_completed_session)],
     pool: Annotated[asyncpg.Pool, Depends(get_pool)],
 ):
-    raw = re.sub(r"[\\s().-]", "", body.phone_number.strip())
+    raw = re.sub(r"[\s().-]", "", body.phone_number.strip())
     if not re.fullmatch(r"[0-9]{5,15}", raw):
         raise HTTPException(status_code=422, detail="শুধু বৈধ লোকাল ফোন নম্বর লিখুন।")
     candidates = _e164_candidates(raw)
