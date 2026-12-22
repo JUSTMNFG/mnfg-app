@@ -5,12 +5,12 @@
 <div class="tabs"><button class="tab active" data-tab="calls">☎ Audio Call</button><button class="tab" data-tab="chats">💬 Chat</button><button class="tab" data-tab="voice">🎙 Voice Message</button><button class="tab" data-tab="contacts">👥 Contacts</button></div>
 <div id="notice" class="status hidden"></div>
 <section id="calls" class="panel"><h3>Audio Calls</h3><p class="muted">Start an audio call from a contact's Chat. Incoming calls appear here.</p><div id="callStatus" class="muted">Checking calls…</div><div id="incoming"></div><div id="history"></div><div class="row"><button id="hangup" class="hidden">End Call</button><button id="mute" class="hidden">Mute</button></div><audio id="remoteAudio" autoplay playsinline></audio></section>
-<section id="chats" class="panel hidden"><h3>Chats</h3><div id="chatList"></div><div id="chatArea" class="hidden"><div class="row"><button id="backChats">←</button><b id="chatTitle">Chat</b><button id="audioCall" class="primary">☎ Call</button></div><div id="messages" class="chatbox"></div><form id="sendForm" class="row"><input id="messageText" class="field" maxlength="5000" placeholder="Write a message…" required><button class="primary">Send</button></form></div></section>
-<section id="voice" class="panel hidden"><h3>Voice Message</h3><p class="muted">Voice message recording and sending will be enabled after secure audio-file storage is configured. It is not simulated.</p><button disabled>Recording unavailable</button></section>
+<section id="chats" class="panel hidden"><h3>Chats</h3><div id="chatList"></div><div id="chatArea" class="hidden"><div class="row"><button id="backChats">←</button><b id="chatTitle">Chat</b><button id="audioCall" class="primary">☎ Call</button></div><div id="messages" class="chatbox"></div><h4>Voice Messages</h4><div id="voiceList"></div><form id="sendForm" class="row"><input id="messageText" class="field" maxlength="5000" placeholder="Write a message…" required><button class="primary">Send</button></form></div></section>
+<section id="voice" class="panel hidden"><h3>Voice Message</h3><p class="muted" id="voiceTarget">প্রথমে Contacts থেকে কাউকে বেছে Chat খুলুন।</p><div class="row wrap"><button id="recordVoice" class="primary">● Record</button><button id="stopVoice" disabled>Stop & Send</button><span id="recordTimer" class="muted">00:00</span></div><p class="muted">সর্বোচ্চ ২ মিনিট; সর্বোচ্চ ১০ MB। রেকর্ডিং শেষ হলে Private Storage-এ পাঠানো হবে।</p><div id="voicePanelList"></div></section>
 <section id="contacts" class="panel hidden"><h3>Contacts</h3><p class="muted">Find an MNFG user by their registered phone number.</p><form id="contactForm" class="row"><input id="phone" class="field" placeholder="Phone number with country code" required><button class="primary">Find</button></form><div id="contactResults"></div></section>
 </main><nav class="bottom"><a href="home.html">Home</a><a href="audio.html">Audio</a><a href="settings.html">Settings</a></nav>
 <script>
-const API='https://mnfg-app.onrender.com';let me=null,activeConversation=null,activeContact=null,activeCall=null,pc=null,muted=false,lastMessageTime=null,seenRemote=new Set(),pollTimer=null,localCandidateQueue=[];
+const API='https://mnfg-app.onrender.com';let me=null,activeConversation=null,activeContact=null,activeCall=null,pc=null,muted=false,lastMessageTime=null,seenRemote=new Set(),pollTimer=null,localCandidateQueue=[],recorder=null,recordStream=null,recordChunks=[],recordStarted=0,recordTick=null;
 const $=id=>document.getElementById(id);
 async function api(path,options={}){const r=await fetch(API+path,{credentials:'include',headers:{'Content-Type':'application/json',...(options.headers||{})},...options});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.detail||'Request failed');return d}
 function notice(t){$('notice').textContent=t;$('notice').classList.remove('hidden')}
@@ -18,10 +18,60 @@ function clearNotice(){$('notice').classList.add('hidden')}
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));['calls','chats','voice','contacts'].forEach(k=>$(k).classList.toggle('hidden',k!==b.dataset.tab));});
 function personNode(p,action){const el=document.createElement('div');el.className='person';const a=document.createElement('div');a.className='avatar';if(p.other_photo||p.profile_photo){const im=document.createElement('img');im.src=p.other_photo||p.profile_photo;a.append(im)}else a.textContent=(p.other_name||p.full_name||'?').slice(0,1).toUpperCase();const info=document.createElement('div');info.className='personinfo';const name=document.createElement('b');name.textContent=p.other_name||p.full_name||'MNFG Contact';const small=document.createElement('span');small.className='muted';small.textContent=p.last_message||'';info.append(name,small);const btn=document.createElement('button');btn.textContent=action;btn.onclick=()=>openChat(p.other_id||p.id,name.textContent);el.append(a,info,btn);return el}
 async function loadChats(){const d=await api('/audio/conversations');$('chatList').replaceChildren();d.conversations.forEach(c=>{const n=personNode(c,'Open');n.dataset.cid=c.id;n.querySelector('button').onclick=()=>openExisting(c);$('chatList').append(n)});if(!d.conversations.length)$('chatList').textContent='No chats yet. Find someone from Contacts.'}
-async function openExisting(c){activeConversation=c.id;activeContact={id:c.other_id,name:c.other_name};$('chatTitle').textContent=c.other_name||'Chat';$('chatList').classList.add('hidden');$('chatArea').classList.remove('hidden');await loadMessages(true)}
-async function openChat(id,name){try{const d=await api('/audio/conversations',{method:'POST',body:JSON.stringify({other_user_id:id})});activeConversation=d.conversation_id;activeContact={id,name};$('chatTitle').textContent=name;$('chatList').classList.add('hidden');$('chatArea').classList.remove('hidden');await loadMessages(true);document.querySelector('[data-tab="chats"]').click()}catch(e){notice(e.message)}}
+async function openExisting(c){activeConversation=c.id;activeContact={id:c.other_id,name:c.other_name};$('chatTitle').textContent=c.other_name||'Chat';$('chatList').classList.add('hidden');$('chatArea').classList.remove('hidden');$('voiceTarget').textContent='Selected Chat: '+(c.other_name||'Contact');await loadMessages(true);await loadVoiceMessages()}
+async function openChat(id,name){try{const d=await api('/audio/conversations',{method:'POST',body:JSON.stringify({other_user_id:id})});activeConversation=d.conversation_id;activeContact={id,name};$('chatTitle').textContent=name;$('voiceTarget').textContent='Selected Chat: '+name;$('chatList').classList.add('hidden');$('chatArea').classList.remove('hidden');await loadMessages(true);await loadVoiceMessages();document.querySelector('[data-tab="chats"]').click()}catch(e){notice(e.message)}}
 $('backChats').onclick=()=>{$('chatArea').classList.add('hidden');$('chatList').classList.remove('hidden');loadChats()};
 function renderMessage(m){const el=document.createElement('div');el.className='bubble'+(m.sender_id===me?' mine':'');el.textContent=m.body;return el}
+
+function voiceCard(v){
+ const box=document.createElement('div');box.className='person';
+ const info=document.createElement('div');info.className='personinfo';
+ const who=document.createElement('b');who.textContent=v.sender_id===me?'You':'Voice Message';
+ const meta=document.createElement('span');meta.className='muted';meta.textContent=Math.round(v.duration_ms/1000)+' sec · '+new Date(v.created_at).toLocaleString();
+ const player=document.createElement('audio');player.controls=true;player.preload='none';player.src=v.audio_url;player.style.width='100%';player.style.marginTop='8px';
+ info.append(who,meta,player);box.append(info);return box;
+}
+async function loadVoiceMessages(){
+ if(!activeConversation)return;
+ try{const d=await api('/audio/conversations/'+activeConversation+'/voice');
+ $('voiceList').replaceChildren();$('voicePanelList').replaceChildren();
+ if(!d.voice_messages.length){const t=document.createElement('p');t.className='muted';t.textContent='এখনো কোনো Voice Message নেই।';$('voiceList').append(t);$('voicePanelList').append(t.cloneNode(true));return}
+ d.voice_messages.forEach(v=>{$('voiceList').append(voiceCard(v));$('voicePanelList').append(voiceCard(v))});
+ }catch(e){notice(e.message)}
+}
+function stopRecordTimer(){if(recordTick)clearInterval(recordTick);recordTick=null}
+function showRecordTime(){const sec=Math.floor((Date.now()-recordStarted)/1000);$('recordTimer').textContent=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0')}
+$('recordVoice').onclick=async()=>{
+ try{
+  if(!activeConversation)throw Error('আগে Contacts থেকে কাউকে বেছে Chat খুলুন।');
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw Error('এই Browser-এ Audio Recording সমর্থিত নয়।');
+  recordStream=await navigator.mediaDevices.getUserMedia({audio:true});
+  const types=['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus','audio/mp4'];
+  const mime=types.find(t=>MediaRecorder.isTypeSupported(t));
+  recorder=mime?new MediaRecorder(recordStream,{mimeType:mime}):new MediaRecorder(recordStream);
+  recordChunks=[];recordStarted=Date.now();
+  recorder.ondataavailable=e=>{if(e.data&&e.data.size)recordChunks.push(e.data)};
+  recorder.onstop=async()=>{
+   stopRecordTimer();recordStream?.getTracks().forEach(t=>t.stop());recordStream=null;
+   const duration=Math.min(120000,Date.now()-recordStarted);
+   const blob=new Blob(recordChunks,{type:recorder.mimeType||'audio/webm'});
+   $('recordVoice').disabled=false;$('stopVoice').disabled=true;
+   if(duration<700||!blob.size){notice('Voice Message খুব ছোট হয়েছে। আবার রেকর্ড করুন।');return}
+   if(blob.size>10*1024*1024){notice('Voice Message 10 MB-এর বেশি। ছোট করে আবার রেকর্ড করুন।');return}
+   try{
+    $('stopVoice').textContent='Sending…';
+    const response=await fetch(API+'/audio/conversations/'+activeConversation+'/voice?duration_ms='+Math.max(1,duration),{method:'POST',credentials:'include',headers:{'Content-Type':blob.type.split(';')[0]||'audio/webm'},body:blob});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw Error(data.detail||'Voice Message পাঠানো যায়নি।');
+    notice('Voice Message পাঠানো হয়েছে।');await loadVoiceMessages();
+   }catch(e){notice(e.message)}
+   finally{$('stopVoice').textContent='Stop & Send';}
+  };
+  recorder.start(250);$('recordVoice').disabled=true;$('stopVoice').disabled=false;
+  $('recordTimer').textContent='00:00';recordTick=setInterval(showRecordTime,250);
+ }catch(e){recordStream?.getTracks().forEach(t=>t.stop());recordStream=null;notice(e.message)}
+};
+$('stopVoice').onclick=()=>{if(recorder&&recorder.state!=='inactive')recorder.stop()};
 async function loadMessages(reset=false){if(!activeConversation)return;const d=await api('/audio/conversations/'+activeConversation+'/messages'+(reset?'':'?after='+encodeURIComponent(lastMessageTime||'')));if(reset){$('messages').replaceChildren();lastMessageTime=null}d.messages.forEach(m=>{if(!lastMessageTime||new Date(m.created_at)>new Date(lastMessageTime))lastMessageTime=m.created_at;$('messages').append(renderMessage(m))});$('messages').scrollTop=$('messages').scrollHeight}
 $('sendForm').onsubmit=async e=>{e.preventDefault();if(!activeConversation)return;const body=$('messageText').value.trim();if(!body)return;try{await api('/audio/conversations/'+activeConversation+'/messages',{method:'POST',body:JSON.stringify({body})});$('messageText').value='';await loadMessages()}catch(e){notice(e.message)}};
 $('contactForm').onsubmit=async e=>{e.preventDefault();try{const d=await api('/contacts/match',{method:'POST',body:JSON.stringify({phone_numbers:[$('phone').value]})});$('contactResults').replaceChildren();if(!d.contacts.length){$('contactResults').textContent='No MNFG user found for this number.';return}d.contacts.forEach(p=>$('contactResults').append(personNode(p,'Chat')))}catch(e){notice(e.message)}};
@@ -33,6 +83,6 @@ async function acceptCall(c){try{activeCall=c.id;await setupPeer();await pc.setR
 $('hangup').onclick=async()=>{if(activeCall)try{await api('/audio/calls/'+activeCall,{method:'PATCH',body:JSON.stringify({status:'ended'})})}catch{}cleanupCall()};
 $('mute').onclick=()=>{muted=!muted;pc?.getSenders().forEach(s=>{if(s.track?.kind==='audio')s.track.enabled=!muted});$('mute').textContent=muted?'Unmute':'Mute'};
 function cleanupCall(){pc?.getSenders().forEach(s=>s.track?.stop());pc?.close();pc=null;activeCall=null;localCandidateQueue=[];seenRemote.clear();$('remoteAudio').srcObject=null;$('hangup').classList.add('hidden');$('mute').classList.add('hidden');$('callStatus').textContent='No active call'}
-async function poll(){try{if(activeConversation&&$('chatArea').classList.contains('hidden')===false)await loadMessages();const d=await api('/audio/calls');const incoming=d.calls.filter(c=>c.callee_id===me&&c.status==='ringing');$('incoming').replaceChildren();incoming.forEach(c=>{const box=document.createElement('div');box.className='callrow';const t=document.createElement('span');t.textContent='Incoming audio call';const b=document.createElement('button');b.className='primary';b.textContent='Answer';b.onclick=()=>acceptCall(c);const reject=document.createElement('button');reject.textContent='Decline';reject.onclick=()=>api('/audio/calls/'+c.id,{method:'PATCH',body:JSON.stringify({status:'rejected'})}).then(poll);box.append(t,b,reject);$('incoming').append(box)});$('history').replaceChildren();d.calls.slice(0,8).forEach(c=>{const x=document.createElement('div');x.className='callrow';x.textContent=(c.caller_id===me?'Outgoing':'Incoming')+' call · '+c.status;$('history').append(x)})}catch(e){$('callStatus').textContent=e.message}}
+async function poll(){try{if(activeConversation&&$('chatArea').classList.contains('hidden')===false)await loadMessages();await loadVoiceMessages();const d=await api('/audio/calls');const incoming=d.calls.filter(c=>c.callee_id===me&&c.status==='ringing');$('incoming').replaceChildren();incoming.forEach(c=>{const box=document.createElement('div');box.className='callrow';const t=document.createElement('span');t.textContent='Incoming audio call';const b=document.createElement('button');b.className='primary';b.textContent='Answer';b.onclick=()=>acceptCall(c);const reject=document.createElement('button');reject.textContent='Decline';reject.onclick=()=>api('/audio/calls/'+c.id,{method:'PATCH',body:JSON.stringify({status:'rejected'})}).then(poll);box.append(t,b,reject);$('incoming').append(box)});$('history').replaceChildren();d.calls.slice(0,8).forEach(c=>{const x=document.createElement('div');x.className='callrow';x.textContent=(c.caller_id===me?'Outgoing':'Incoming')+' call · '+c.status;$('history').append(x)})}catch(e){$('callStatus').textContent=e.message}}
 (async()=>{try{const d=await api('/auth/me');if(!d.profile_complete){location.replace('account-complete.html');return}me=d.user.id;await loadChats();await poll();pollTimer=setInterval(poll,2200);if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){$('callStatus').textContent='This browser does not support WebRTC audio calling.'}}catch(e){location.replace('login.html')}})();
 </script></body></html>
