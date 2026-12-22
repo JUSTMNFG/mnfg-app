@@ -28,7 +28,11 @@
       padding: 32px 20px;
       background: radial-gradient(ellipse at center, rgba(255,255,255,.98) 0%, rgba(255,255,255,.9) 38%, rgba(255,255,255,.12) 100%);
     }
-    svg { width: min(42vw, 190px); height: auto; display: block; }
+    .topbar { position: absolute; top: 16px; left: 20px; right: 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .brand svg { width: 48px; height: auto; display: block; flex: none; }
+    .settings-icon { width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 50%; background: rgba(255,255,255,.9); color: #08783d; font-size: 18px; line-height: 1; text-decoration: none; box-shadow: 0 3px 10px rgba(0,65,25,.12); }
+    .settings-icon:focus-visible { outline: 2px solid #0d6b38; outline-offset: 3px; }
     .customer-profile{display:flex;align-items:center;gap:12px;padding:11px 16px;border-radius:16px;background:#fff;box-shadow:0 8px 22px rgba(0,65,25,.12);min-width:min(100%,280px)}
     .customer-avatar{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;overflow:hidden;background:#dff5e4;color:#08783d;font-weight:800;font-size:20px;flex:none}
     .customer-avatar img{width:100%;height:100%;object-fit:cover}
@@ -36,43 +40,30 @@
     h1 {
       margin: 0;
       color: #0d6b38;
-      font-size: clamp(27px, 6vw, 42px);
+      font-size: clamp(17px, 4vw, 23px);
       line-height: 1.15;
       font-weight: 800;
-      text-align: center;
-      letter-spacing: -.8px;
+      text-align: left;
+      letter-spacing: -.5px;
+      white-space: nowrap;
     }
     h1 span { color: #28c745; }
-    .settings-link {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 150px;
-      margin-top: 8px;
-      padding: 12px 24px;
-      border: 0;
-      border-radius: 14px;
-      background: linear-gradient(90deg, #088c43 0%, #2fd453 100%);
-      box-shadow: 0 8px 20px -4px rgba(16,158,78,.35);
-      color: #fff;
-      font-size: 15px;
-      font-weight: 700;
-      text-decoration: none;
-    }
-    .settings-link:focus-visible { outline: 3px solid #0d6b38; outline-offset: 3px; }
   </style>
 </head>
 <body style="visibility:hidden">
   <main aria-label="MNFG One Line">
-    <svg viewBox="0 0 120 80" fill="none" role="img" aria-label="MNFG M logo">
-      <path d="M27 62V19C27 16.5 29.5 15 31.8 16.2L60 36L49 44.5L39 36.5V62H27Z" fill="#0a783d"/>
-      <path d="M93 62V19C93 16.5 90.5 15 88.2 16.2L60 36L71 44.5L81 36.5V62H93Z" fill="#17b54a"/>
-      <path d="M23 36C12 44 10 58 24 66C42 76 78 66 102 35C82 58 46 65 29 57C20 53 19 45 23 36Z" fill="#22c751"/>
-    </svg>
-    <h1>MNFG <span>One Line</span></h1>
+    <header class="topbar">
+      <div class="brand">
+        <svg viewBox="0 0 120 80" fill="none" role="img" aria-label="MNFG M logo">
+          <path d="M27 62V19C27 16.5 29.5 15 31.8 16.2L60 36L49 44.5L39 36.5V62H27Z" fill="#0a783d"/>
+          <path d="M93 62V19C93 16.5 90.5 15 88.2 16.2L60 36L71 44.5L81 36.5V62H93Z" fill="#17b54a"/>
+          <path d="M23 36C12 44 10 58 24 66C42 76 78 66 102 35C82 58 46 65 29 57C20 53 19 45 23 36Z" fill="#22c751"/>
+        </svg>
+        <h1>MNFG <span>One Line</span></h1>
+      </div>
+      <a class="settings-icon" href="settings.html" aria-label="Settings" title="Settings">⚙️</a>
+    </header>
     <section class="customer-profile" aria-label="Customer profile"><div class="customer-avatar" id="customerAvatar">C</div><div class="customer-copy"><p class="customer-name" id="customerName">Customer</p><p class="customer-label" data-i18n="account">Customer Account</p></div></section>
-    <a class="settings-link" href="settings.html" aria-label="Open Settings" data-i18n="settings">Settings</a>
-    <a class="settings-link" href="profile.html" data-i18n="profile">Profile</a>
   </main>
   <script>(async()=>{try{const r=await fetch('https://mnfg-app.onrender.com/auth/me',{credentials:'include',headers:{Accept:'application/json'}});if(!r.ok){location.replace('login.html');return;}const d=await r.json();if(!d.profile_complete){location.replace('account-complete.html');return;}const profileResponse=await fetch('https://mnfg-app.onrender.com/account/me',{credentials:'include',headers:{Accept:'application/json'}});if(!profileResponse.ok)throw Error('Profile load failed');const profileData=await profileResponse.json(),profile=profileData.profile||{};document.getElementById('customerName').textContent=profile.full_name||'Customer';if(profile.profile_photo){const image=document.createElement('img');image.src=profile.profile_photo;image.alt='Profile photo';document.getElementById('customerAvatar').replaceChildren(image)}else document.getElementById('customerAvatar').textContent=(profile.full_name||'C').charAt(0).toUpperCase();document.body.style.visibility='visible';window.MNFGI18N?.apply();}catch(_){location.replace('login.html');}})();</script>
 </body>
