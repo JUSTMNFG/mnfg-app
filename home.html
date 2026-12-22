@@ -31,13 +31,17 @@
     .topbar { position: absolute; top: 16px; left: 20px; right: 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .brand svg { width: 58px; height: auto; display: block; flex: none; filter: drop-shadow(0 2px 3px rgba(0,65,25,.2)); }
-    .bottom-nav { position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; display: flex; align-items: stretch; gap: 0; padding: 8px 0 calc(8px + env(safe-area-inset-bottom)); background: rgba(255,255,255,.97); border-top: 1px solid rgba(7,105,52,.14); box-shadow: 0 -5px 18px rgba(0,65,25,.12); }
-    .nav-home { flex: 0 0 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #08783d; text-decoration: none; font-size: 11px; font-weight: 800; border-right: 1px solid rgba(7,105,52,.12); }
-    .nav-scroll { display: flex; flex: 1 1 auto; min-width: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+    .bottom-nav { position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; display: flex; align-items: stretch; min-height: 82px; padding: 7px 0 calc(7px + env(safe-area-inset-bottom)); background: rgba(255,255,255,.98); border: 1px solid rgba(7,105,52,.13); border-radius: 18px 18px 0 0; box-shadow: 0 -5px 20px rgba(0,65,25,.12); }
+    .nav-fixed { flex: 0 0 clamp(66px, 17vw, 82px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #08783d; text-decoration: none; font-size: 11px; line-height: 1.15; font-weight: 800; white-space: nowrap; }
+    .nav-home { border-right: 1px solid rgba(7,105,52,.16); }
+    .nav-notifications { border-left: 1px solid rgba(7,105,52,.16); }
+    .nav-scroll { display: flex; flex: 1 1 auto; min-width: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; scroll-snap-type: x proximity; }
     .nav-scroll::-webkit-scrollbar { display: none; }
-    .nav-item { flex: 0 0 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #496957; text-decoration: none; font-size: 11px; font-weight: 700; white-space: nowrap; }
-    .nav-icon { font-size: 21px; line-height: 1.2; }
-    .nav-home:focus-visible, .nav-item:focus-visible { outline: 2px solid #0d6b38; outline-offset: -3px; border-radius: 8px; }
+    .nav-item { flex: 0 0 76px; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 0 3px; color: #385b4b; text-decoration: none; font-size: 11px; line-height: 1.15; font-weight: 700; text-align: center; white-space: normal; scroll-snap-align: center; }
+    .nav-icon { font-size: 23px; line-height: 1.15; }
+    .nav-lock { display: inline-flex; align-items: center; gap: 3px; margin-top: 2px; padding: 3px 7px; border-radius: 999px; color: #fff; background: #07864b; font-size: 9px; font-weight: 800; }
+    .nav-fixed:focus-visible, .nav-item:focus-visible { outline: 2px solid #0d6b38; outline-offset: -3px; border-radius: 8px; }
+    @media (min-width: 700px) { .bottom-nav { left: 50%; right: auto; width: min(100%, 900px); transform: translateX(-50%); border-radius: 18px 18px 0 0; } }
     .customer-profile{display:flex;align-items:center;gap:12px;padding:11px 16px;border-radius:16px;background:#fff;box-shadow:0 8px 22px rgba(0,65,25,.12);width:min(100%,420px);min-width:min(100%,280px);align-self:flex-start}
     .customer-avatar{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;overflow:hidden;background:#dff5e4;color:#08783d;font-weight:800;font-size:20px;flex:none}
     .customer-avatar img{width:100%;height:100%;object-fit:cover}
@@ -71,13 +75,37 @@
     <section class="customer-profile" aria-label="Customer profile"><div class="customer-avatar" id="customerAvatar">C</div><div class="customer-copy"><p class="customer-name" id="customerName">Customer</p><p class="customer-label" data-i18n="account">Customer Account</p></div></section>
   </main>
   <nav class="bottom-nav" aria-label="Main navigation">
-    <a class="nav-home" href="home.html" aria-current="page"><span class="nav-icon">⌂</span><span>Home</span></a>
-    <div class="nav-scroll">
-      <a class="nav-item" href="notifications.html"><span class="nav-icon">🔔</span><span>Notifications</span></a>
-      <a class="nav-item" href="help.html"><span class="nav-icon">❔</span><span>Help</span></a>
-      <a class="nav-item" href="settings.html"><span class="nav-icon">⚙️</span><span>Settings</span></a>
-    </div>
+    <a class="nav-fixed nav-home" href="home.html" aria-current="page">
+      <span class="nav-icon">⌂</span><span>Home</span><span class="nav-lock">🔒 Locked</span>
+    </a>
+    <div class="nav-scroll" id="middleNavigation" aria-label="More navigation"></div>
+    <a class="nav-fixed nav-notifications" href="notifications.html">
+      <span class="nav-icon">🔔</span><span>Notifications</span><span class="nav-lock">🔒 Locked</span>
+    </a>
   </nav>
+  <script>
+    // Add future Home navigation buttons to this list; Help is intentionally reserved for later.
+    const MNFG_HOME_NAV_ITEMS = [
+      { label: "Chat", icon: "💬", href: "chat.html" },
+      { label: "Local Gallery", icon: "▧", href: "gallery.html" },
+      { label: "Online Gallery", icon: "☁️", href: "online-gallery.html" },
+      { label: "পর্যটক", icon: "📍", href: "tourist.html" },
+      { label: "Settings", icon: "⚙️", href: "settings.html" }
+    ];
+    const middleNavigation = document.getElementById("middleNavigation");
+    MNFG_HOME_NAV_ITEMS.forEach(item => {
+      const link = document.createElement("a");
+      link.className = "nav-item";
+      link.href = item.href;
+      const icon = document.createElement("span");
+      icon.className = "nav-icon";
+      icon.textContent = item.icon;
+      const label = document.createElement("span");
+      label.textContent = item.label;
+      link.append(icon, label);
+      middleNavigation.appendChild(link);
+    });
+  </script>
   <script>(async()=>{try{const r=await fetch('https://mnfg-app.onrender.com/auth/me',{credentials:'include',headers:{Accept:'application/json'}});if(!r.ok){location.replace('login.html');return;}const d=await r.json();if(!d.profile_complete){location.replace('account-complete.html');return;}const profileResponse=await fetch('https://mnfg-app.onrender.com/account/me',{credentials:'include',headers:{Accept:'application/json'}});if(!profileResponse.ok)throw Error('Profile load failed');const profileData=await profileResponse.json(),profile=profileData.profile||{};document.getElementById('customerName').textContent=profile.full_name||'Customer';if(profile.profile_photo){const image=document.createElement('img');image.src=profile.profile_photo;image.alt='Profile photo';document.getElementById('customerAvatar').replaceChildren(image)}else document.getElementById('customerAvatar').textContent=(profile.full_name||'C').charAt(0).toUpperCase();document.body.style.visibility='visible';window.MNFGI18N?.apply();}catch(_){location.replace('login.html');}})();</script>
 </body>
 </html>
