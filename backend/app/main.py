@@ -49,7 +49,7 @@ from urllib.parse import quote
 
 import asyncpg
 import httpx
-from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -1455,10 +1455,6 @@ async def audio_update_call(
 # MNFG Audio: private voice-message storage and playback
 # ---------------------------------------------------------------------------
 
-class VoiceMessageRequest(BaseModel):
-    duration_ms: int = Field(ge=1, le=120000)
-
-
 VOICE_BUCKET = "mnfg-voice-messages"
 VOICE_MAX_BYTES = 10 * 1024 * 1024
 VOICE_ALLOWED_MIME = {"audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/wav", "audio/aac"}
@@ -1493,8 +1489,8 @@ async def voice_signed_url(http: httpx.AsyncClient, settings: Settings, storage_
 @app.post("/audio/conversations/{conversation_id}/voice", status_code=201)
 async def audio_upload_voice_message(
     conversation_id: str,
-    body: VoiceMessageRequest,
     request: Request,
+    duration_ms: int = Query(..., ge=1, le=120000),
     current: Annotated[CurrentSession, Depends(get_completed_session)],
     pool: Annotated[asyncpg.Pool, Depends(get_pool)],
     settings: Annotated[Settings, Depends(get_app_settings)],
@@ -1547,7 +1543,7 @@ async def audio_upload_voice_message(
                     (conversation_id,sender_id,storage_path,mime_type,duration_ms,file_size_bytes)
                 VALUES ($1,$2,$3,$4,$5,$6)
                 RETURNING id,conversation_id,sender_id,mime_type,duration_ms,file_size_bytes,created_at
-            """, cid, uid, storage_path, mime_type, body.duration_ms, len(audio_bytes))
+            """, cid, uid, storage_path, mime_type, duration_ms, len(audio_bytes))
             await connection.execute(
                 "UPDATE public.mnfg_conversations SET updated_at=now() WHERE id=$1", cid
             )
