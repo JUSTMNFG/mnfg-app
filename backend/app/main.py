@@ -40,8 +40,10 @@ import os
 import re
 import secrets
 import uuid
+import json
 
 import phonenumbers
+from pywebpush import WebPushException, webpush
 import pycountry
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -75,6 +77,9 @@ class Settings:
     app_env: str
     session_cookie_name: str
     cors_origins: tuple[str, ...]
+    vapid_public_key: str
+    vapid_private_key: str
+    vapid_subject: str
 
     @property
     def cookie_secure(self) -> bool:
@@ -120,6 +125,9 @@ def get_settings() -> Settings:
         app_env=os.getenv("APP_ENV", "development").strip(),
         session_cookie_name=os.getenv("SESSION_COOKIE_NAME", "mnfg_session").strip(),
         cors_origins=origins,
+        vapid_public_key=os.getenv("VAPID_PUBLIC_KEY", "").strip(),
+        vapid_private_key=os.getenv("VAPID_PRIVATE_KEY", "").strip(),
+        vapid_subject=os.getenv("VAPID_SUBJECT", "mailto:admin@mnfg.app").strip(),
     )
 
 
@@ -607,7 +615,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization"],
 )
 
@@ -1363,6 +1371,105 @@ async def reset_password(
 # uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
 # ---------------------------------------------------------------------------
 
+class PushKeys(BaseModel):
+    p256dh: str = Field(min_length=20, max_length=512)
+    auth: str = Field(min_length=8, max_length=256)
+
+
+class PushSubscriptionRequest(BaseModel):
+    endpoint: str = Field(min_length=20, max_length=4096)
+    keys: PushKeys
+
+
+async def send_web_push(
+    pool: asyncpg.Pool,
+    settings: Settings,
+    user_id: uuid.UUID,
+    payload: dict,
+) -> None:
+    if not (settings.vapid_public_key and settings.vapid_private_key):
+        return
+    async with pool.acquire() as connection:
+        rows = await connection.fetch(
+            "SELECT id, endpoint, p256dh, auth FROM public.mnfg_push_subscriptions WHERE user_id=$1",
+            user_id,
+        )
+    for row in rows:
+        subscription = {
+            "endpoint": row["endpoint"],
+            "keys": {"p256dh": row["p256dh"], "auth": row["auth"]},
+        }
+        try:
+            await asyncio.to_thread(
+                webpush,
+                subscription_info=subscription,
+                data=json.dumps(payload, ensure_ascii=False),
+                vapid_private_key=settings.vapid_private_key,
+                vapid_claims={"sub": settings.vapid_subject},
+                ttl=60 * 60,
+            )
+        except WebPushException as exc:
+            response = getattr(exc, "response", None)
+            if response is not None and response.status_code in (404, 410):
+                async with pool.acquire() as connection:
+                    await connection.execute(
+                        "DELETE FROM public.mnfg_push_subscriptions WHERE id=$1",
+                        row["id"],
+                    )
+            else:
+                logger.warning("Web Push delivery failed for subscription %s", row["id"])
+        except Exception:
+            logger.exception("Unexpected Web Push delivery error")
+
+
+@app.get("/notifications/push/config")
+async def push_config(
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+):
+    configured = bool(settings.vapid_public_key and settings.vapid_private_key)
+    return {"configured": configured, "public_key": settings.vapid_public_key if configured else None}
+
+
+@app.post("/notifications/push/subscriptions", status_code=201)
+async def save_push_subscription(
+    body: PushSubscriptionRequest,
+    request: Request,
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+):
+    if not (settings.vapid_public_key and settings.vapid_private_key):
+        raise HTTPException(status_code=503, detail="Push service এখনো সার্ভারে কনফিগার করা হয়নি।")
+    async with pool.acquire() as connection:
+        await connection.execute(
+            """
+            INSERT INTO public.mnfg_push_subscriptions(user_id, endpoint, p256dh, auth, user_agent)
+            VALUES($1,$2,$3,$4,$5)
+            ON CONFLICT(endpoint) DO UPDATE SET
+              user_id=EXCLUDED.user_id, p256dh=EXCLUDED.p256dh,
+              auth=EXCLUDED.auth, user_agent=EXCLUDED.user_agent, updated_at=now()
+            """,
+            uuid.UUID(current.user_id), body.endpoint, body.keys.p256dh,
+            body.keys.auth, request.headers.get("user-agent", "")[:500],
+        )
+    return {"saved": True}
+
+
+@app.delete("/notifications/push/subscriptions")
+async def remove_push_subscription(
+    body: PushSubscriptionRequest,
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    async with pool.acquire() as connection:
+        await connection.execute(
+            "DELETE FROM public.mnfg_push_subscriptions WHERE user_id=$1 AND endpoint=$2",
+            uuid.UUID(current.user_id), body.endpoint,
+        )
+    return {"removed": True}
+
+
 # ---------------------------------------------------------------------------
 # MNFG Audio: private 1:1 chat and WebRTC call signalling
 # ---------------------------------------------------------------------------
@@ -1493,6 +1600,16 @@ async def audio_send_message(
                 VALUES($1,$2,$3) RETURNING id,sender_id,body,created_at
             """,cid,uuid.UUID(current.user_id),message)
             await c.execute("UPDATE public.mnfg_conversations SET updated_at=now() WHERE id=$1",cid)
+            recipient=await c.fetchval(
+                "SELECT user_id FROM public.mnfg_conversation_members WHERE conversation_id=$1 AND user_id<>$2 LIMIT 1",
+                cid, uuid.UUID(current.user_id)
+            )
+    if recipient:
+        settings=get_settings()
+        await send_web_push(
+            pool, settings, recipient,
+            {"title":"নতুন MNFG Message","body":message[:160],"url":"audio.html","tag":"mnfg-chat-"+str(cid)}
+        )
     return {"message":dict(row)}
 
 
@@ -1538,7 +1655,11 @@ async def audio_start_call(
         call=await c.fetchrow("""
             INSERT INTO public.mnfg_calls(conversation_id,caller_id,callee_id,offer)
             VALUES($1,$2,$3,$4::jsonb) RETURNING id,status,created_at
-        """,conversation,caller,callee,__import__("json").dumps(body.offer))
+        """,conversation,caller,callee,json.dumps(body.offer))
+    await send_web_push(
+        pool, get_settings(), callee,
+        {"title":"Incoming MNFG Audio Call","body":"আপনার কাছে একটি Audio Call এসেছে।","url":"audio.html","tag":"mnfg-call-"+str(call["id"])}
+    )
     return {"call":dict(call)}
 
 
@@ -1550,6 +1671,13 @@ async def audio_poll_calls(
 ):
     uid=uuid.UUID(current.user_id)
     async with pool.acquire() as c:
+        # Expire unanswered incoming calls so they become durable missed-call records.
+        await c.execute("""
+            UPDATE public.mnfg_calls
+            SET status='missed', ended_at=COALESCE(ended_at,now()), updated_at=now()
+            WHERE callee_id=$1 AND status='ringing'
+              AND created_at < now()-interval '45 seconds'
+        """,uid)
         rows=await c.fetch("""
             SELECT id,conversation_id,caller_id,callee_id,status,offer,answer,
                    caller_candidate,callee_candidate,created_at,updated_at
@@ -1558,7 +1686,6 @@ async def audio_poll_calls(
               AND updated_at>COALESCE($2::timestamptz,now()-interval '1 day')
             ORDER BY created_at DESC LIMIT 30
         """,uid,since)
-    import json
     calls=[]
     for row in rows:
         item=dict(row)
@@ -1568,6 +1695,32 @@ async def audio_poll_calls(
                 except ValueError: item[key]=[] if key.endswith("candidate") else None
         calls.append(item)
     return {"calls":calls}
+
+
+@app.get("/audio/call-history")
+async def audio_call_history(
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    uid=uuid.UUID(current.user_id)
+    async with pool.acquire() as c:
+        await c.execute("""
+            UPDATE public.mnfg_calls
+            SET status='missed', ended_at=COALESCE(ended_at,now()), updated_at=now()
+            WHERE callee_id=$1 AND status='ringing'
+              AND created_at < now()-interval '45 seconds'
+        """,uid)
+        rows=await c.fetch("""
+            SELECT call.id, call.caller_id, call.callee_id, call.status,
+                   call.created_at, call.answered_at, call.ended_at,
+                   call.duration_seconds,
+                   COALESCE(u.raw_user_meta_data->>'full_name','MNFG User') AS other_name
+            FROM public.mnfg_calls call
+            JOIN auth.users u ON u.id=CASE WHEN call.caller_id=$1 THEN call.callee_id ELSE call.caller_id END
+            WHERE call.caller_id=$1 OR call.callee_id=$1
+            ORDER BY call.created_at DESC
+        """,uid)
+    return {"calls":[dict(row) for row in rows]}
 
 
 @app.patch("/audio/calls/{call_id}")
@@ -1589,13 +1742,27 @@ async def audio_update_call(
             if body.status:
                 allowed=(body.status=="accepted" and not caller_side and row["status"]=="ringing") or (body.status=="rejected" and not caller_side and row["status"]=="ringing") or (body.status=="ended" and row["status"] in ("ringing","accepted"))
                 if not allowed: raise HTTPException(status_code=409,detail="Call state পরিবর্তন করা যাচ্ছে না।")
-                await c.execute("UPDATE public.mnfg_calls SET status=$2,updated_at=now() WHERE id=$1",cid,body.status)
+                await c.execute("""
+                    UPDATE public.mnfg_calls
+                    SET status=$2,
+                        ended_at=CASE WHEN $2 IN ('ended','rejected') THEN COALESCE(ended_at,now()) ELSE ended_at END,
+                        duration_seconds=CASE WHEN $2='ended' AND answered_at IS NOT NULL
+                          THEN GREATEST(0,FLOOR(EXTRACT(EPOCH FROM (now()-answered_at)))::integer)
+                          ELSE duration_seconds END,
+                        updated_at=now()
+                    WHERE id=$1
+                """,cid,body.status)
             if body.answer is not None:
                 if caller_side or row["status"]!="ringing": raise HTTPException(status_code=409,detail="Call answer গ্রহণ করা যাচ্ছে না।")
-                await c.execute("UPDATE public.mnfg_calls SET answer=$2::jsonb,status='accepted',updated_at=now() WHERE id=$1",cid,__import__("json").dumps(body.answer))
+                await c.execute("""
+                    UPDATE public.mnfg_calls
+                    SET answer=$2::jsonb,status='accepted',
+                        answered_at=COALESCE(answered_at,now()),updated_at=now()
+                    WHERE id=$1
+                """,cid,json.dumps(body.answer))
             if body.candidate is not None:
                 column="caller_candidate" if caller_side else "callee_candidate"
-                await c.execute(f"UPDATE public.mnfg_calls SET {column}={column} || $2::jsonb,updated_at=now() WHERE id=$1",cid,__import__("json").dumps([body.candidate]))
+                await c.execute(f"UPDATE public.mnfg_calls SET {column}={column} || $2::jsonb,updated_at=now() WHERE id=$1",cid,json.dumps([body.candidate]))
             updated=await c.fetchrow("SELECT id,status,answer,caller_candidate,callee_candidate,updated_at FROM public.mnfg_calls WHERE id=$1",cid)
     import json
     result=dict(updated)
