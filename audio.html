@@ -45,7 +45,7 @@ async function openChat(id,name){try{const d=await api('/audio/conversations',{m
 $('backChats').onclick=()=>{$('chatArea').classList.add('hidden');$('chatList').classList.remove('hidden');loadChats()};
 async function primeMessageNotifications(){try{const d=await api('/audio/conversations');d.conversations.forEach(c=>{if(c.last_message_id)knownMessageIds.set(c.id,String(c.last_message_id))})}catch{}}
 async function checkNewChatMessages(){try{const d=await api('/audio/conversations');for(const c of d.conversations){const id=c.last_message_id?String(c.last_message_id):null;if(!id)continue;const old=knownMessageIds.get(c.id);if(old&&old!==id&&c.last_message_sender_id!==me)playMessageTone();knownMessageIds.set(c.id,id)}}catch{}}
-if('serviceWorker'in navigator)navigator.serviceWorker.addEventListener('message',event=>{if(event.data?.type==='mnfg-push'){const p=event.data.payload||{};if(String(p.tag||'').startsWith('mnfg-chat-'))playMessageTone();if(String(p.tag||'').startsWith('mnfg-call-'))startRingTone()}});
+if('serviceWorker'in navigator)navigator.serviceWorker.addEventListener('message',event=>{if(event.data?.type==='mnfg-push'){const p=event.data.payload||{};if(String(p.tag||'').startsWith('mnfg-call-'))startRingTone()}});
 function renderMessage(m){const el=document.createElement('div');el.className='bubble'+(m.sender_id===me?' mine':'');el.textContent=m.body;return el}
 
 function voiceCard(v){
