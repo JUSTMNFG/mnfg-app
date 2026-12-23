@@ -1709,14 +1709,14 @@ async def audio_call_history(
             WHERE status='ringing' AND created_at < now()-interval '45 seconds'
         """)
         rows=await c.fetch("""
-            SELECT call.id, call.caller_id, call.callee_id, call.status,
-                   call.created_at, call.answered_at, call.ended_at,
-                   call.duration_seconds,
+            SELECT mc.id, mc.caller_id, mc.callee_id, mc.status,
+                   mc.created_at, mc.answered_at, mc.ended_at,
+                   mc.duration_seconds,
                    COALESCE(u.raw_user_meta_data->>'full_name','MNFG User') AS other_name
-            FROM public.mnfg_calls call
-            JOIN auth.users u ON u.id=CASE WHEN call.caller_id=$1 THEN call.callee_id ELSE call.caller_id END
-            WHERE call.caller_id=$1 OR call.callee_id=$1
-            ORDER BY call.created_at DESC
+            FROM public.mnfg_calls mc
+            JOIN auth.users u ON u.id=CASE WHEN mc.caller_id=$1 THEN mc.callee_id ELSE mc.caller_id END
+            WHERE mc.caller_id=$1 OR mc.callee_id=$1
+            ORDER BY mc.created_at DESC
         """,uid)
     return {"calls":[dict(row) for row in rows]}
 
