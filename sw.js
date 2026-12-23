@@ -8,7 +8,15 @@ self.addEventListener('push', event => {
     data: { url: payload.url || 'audio.html' },
     renotify: true
   };
-  event.waitUntil(self.registration.showNotification(title, options));
+  event.waitUntil((async () => {
+    const openClients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const focused = openClients.find(client => client.focused);
+    if (focused) {
+      focused.postMessage({ type: 'mnfg-push', payload });
+      return;
+    }
+    await self.registration.showNotification(title, options);
+  })());
 });
 
 self.addEventListener('notificationclick', event => {
