@@ -1,17 +1,18 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#08783d"><title>Audio | MNFG One Line</title><style>
 *{box-sizing:border-box}
-:root{--ink:#082d36;--navy:#032a34;--cyan:#20f4f2;--cyan-soft:#8efaf2;--paper:#f4eee1;--green:#08783d}
-body{margin:0;background:var(--paper);color:#102a31;font-family:Inter,"Noto Sans Bengali",Arial,sans-serif}
-.app{max-width:900px;margin:auto;min-height:100vh;padding:14px 16px 100px}
-.top{display:flex;align-items:center;justify-content:space-between;background:linear-gradient(120deg,#02232e,#064a55);color:#f5ffff;margin:-14px -16px 0;padding:17px 18px;border-bottom:1px solid #38e9ed;box-shadow:0 4px 18px #00dfe744}
-.brand{font-weight:900;color:#eaffff;font-size:23px;text-shadow:0 0 12px #45ffff}
-.top a{color:#caffff;text-decoration:none;font-weight:750}
-.sub{color:#587078;font-size:13px;margin:10px 0 16px}
-.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:16px 0}
-.tab,button{border:1px solid #5ee8e7;border-radius:13px;padding:12px;background:#063541;color:#dfffff;font-weight:800;cursor:pointer;box-shadow:0 0 9px #00dadd55;text-shadow:0 0 6px #55ffff22}
-.tab{font-size:13px;min-height:46px}.tab.active,button.primary{background:linear-gradient(135deg,#087d83,#034451);color:white;border-color:#56ffff;box-shadow:0 0 13px #00e7ed88}
-.panel{background:#fffdf8;border:1px solid #d9e8e1;border-radius:18px;padding:18px;box-shadow:0 5px 20px #1232;margin-bottom:14px}
+:root{--ink:#082d36;--navy:#032a34;--cyan:#20f4f2;--paper:#f4eee1}
+body{margin:0;background-color:var(--paper);background-image:radial-gradient(circle at 12px 12px,#c9c0ad38 1px,transparent 1.5px),radial-gradient(circle at 28px 30px,#c9c0ad30 1px,transparent 1.5px),linear-gradient(135deg,#f8f2e8,#eee5d6);background-size:38px 38px,46px 46px,100% 100%;color:#102a31;font-family:Inter,"Noto Sans Bengali",Arial,sans-serif}
+.app{max-width:900px;margin:auto;min-height:100vh;padding:0 16px 100px}
+.top{display:flex;align-items:center;justify-content:space-between;background:linear-gradient(115deg,#021e2a,#064c57);color:#f5ffff;margin:0 -16px;padding:15px 18px;border-bottom:1px solid #38e9ed;box-shadow:0 4px 18px #00dfe744;min-height:82px}
+.audio-identity{display:flex;align-items:center;gap:12px;min-width:0}.audio-mark{width:48px;height:48px;flex:none;border:1.5px solid #8ffff8;border-radius:50%;display:grid;place-items:center;color:#dfffff;font:26px Georgia,serif;box-shadow:0 0 12px #00eff277,inset 0 0 8px #00eff233}
+.audio-heading{min-width:0}.brand{font-weight:850;color:#eaffff;font-size:20px;letter-spacing:1.2px;text-shadow:0 0 12px #45ffff}.audio-online{display:flex;align-items:center;gap:6px;color:#b5efeb;font-size:12px;margin-top:4px}.audio-online i{width:7px;height:7px;background:#39f3b4;border-radius:50%;box-shadow:0 0 7px #39f3b4}
+.home-link{width:43px;height:43px;display:grid;place-items:center;border:1px solid #55ffff;border-radius:13px;color:#eaffff;text-decoration:none;font-size:24px;box-shadow:0 0 10px #00e7ed88}
+.sub{color:#587078;font-size:13px;margin:13px 2px 16px}
+.tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:16px 0}
+.tab,button{border:1px solid #5ee8e7;border-radius:14px;padding:12px;background:linear-gradient(135deg,#063541,#07505a);color:#dfffff;font-weight:800;cursor:pointer;box-shadow:0 0 9px #00dadd55;text-shadow:0 0 6px #55ffff22}
+.tab{font-size:14px;min-height:49px}.tab.active,button.primary{background:linear-gradient(135deg,#087d83,#034451);color:white;border-color:#56ffff;box-shadow:0 0 13px #00e7ed88}
+.panel{background:#fffdf0eF;border:1px solid #b8dedb;border-radius:18px;padding:18px;box-shadow:0 5px 20px #1232;margin-bottom:14px;backdrop-filter:blur(3px)}
 .panel h3{margin:2px 0 10px;font-size:21px;color:#123b40}.panel h4{font-size:17px;margin:20px 0 8px}
 .row{display:flex;gap:9px;align-items:center}.row input{min-width:0;flex:1}
 .field{width:100%;padding:13px;border:1px solid #b8dedb;border-radius:12px;font-size:15px;margin:7px 0 10px;background:#fffefa;color:#122e35}
@@ -21,7 +22,7 @@ body{margin:0;background:var(--paper);color:#102a31;font-family:Inter,"Noto Sans
 .person:last-child,.message:last-child{border:0}
 .avatar{width:42px;height:42px;border-radius:50%;background:#e0f1e5;display:grid;place-items:center;color:#08783d;font-weight:900;overflow:hidden;flex:none}.avatar img{width:100%;height:100%;object-fit:cover}
 .personinfo{flex:1;min-width:0}.personinfo b{display:block}
-.chatbox{height:calc(100dvh - 270px);min-height:300px;max-height:680px;overflow:auto;background-color:#f4eee1;background-image:radial-gradient(ellipse at 20% 20%,#ffffff70 0 1px,transparent 2px),radial-gradient(ellipse at 80% 65%,#d9cdbb55 0 1px,transparent 2px),linear-gradient(135deg,#f8f2e7,#eee6d7);background-size:34px 34px,42px 42px,100% 100%;border-radius:0;padding:18px 12px 26px;scroll-behavior:smooth}
+.chatbox{height:calc(100dvh - 270px);min-height:300px;max-height:680px;overflow:auto;background-color:#f4eee1;background-image:radial-gradient(circle at 12px 12px,#c9c0ad38 1px,transparent 1.5px),radial-gradient(circle at 28px 30px,#c9c0ad30 1px,transparent 1.5px),linear-gradient(135deg,#f8f2e8,#eee5d6);background-size:38px 38px,46px 46px,100% 100%;border-radius:0;padding:18px 12px 26px;scroll-behavior:smooth}
 .chatbox:after{content:"MNFG";display:block;text-align:center;color:#9aa8a2;font-family:Georgia,serif;font-size:42px;letter-spacing:8px;opacity:.35;padding:20px 0 30px;pointer-events:none}
 .bubble{position:relative;max-width:84%;width:max-content;padding:10px 13px;border:1px solid #83dedb;border-left:4px solid #23e8e7;border-radius:16px 16px 16px 5px;background:#fffdf0d9;color:#102a3d;margin:8px 0 13px;overflow-wrap:anywhere;white-space:pre-wrap;box-shadow:0 2px 8px #00bfc51c;font-size:17px;line-height:1.55}
 .bubble.mine{margin-left:auto;margin-right:0;border-left:1px solid #83dedb;border-right:4px solid #23e8e7;border-radius:16px 16px 5px 16px;background:#e6f8f2;color:#102a3d;box-shadow:0 0 9px #00dadd25}
@@ -36,9 +37,7 @@ body{margin:0;background:var(--paper);color:#102a31;font-family:Inter,"Noto Sans
 .chat-composer button{flex:none;width:42px;height:42px;padding:0;border-radius:50%;font-size:17px}
 .chat-composer .send-btn{background:#087caa;color:#fff;border:1px solid #69ffff;box-shadow:0 0 12px #00dfe9}
 .chat-composer .voice-btn{background:#06404a}
-.chat-shell{margin:0 -18px -18px}
-.chat-shell .chatbox{border-radius:0}
-.chat-shell .chat-composer{margin:10px 12px 13px}
+.chat-shell{margin:0 -18px -18px}.chat-shell .chatbox{border-radius:0}.chat-shell .chat-composer{margin:10px 12px 13px}
 .hidden{display:none!important}
 .status{padding:10px;border-radius:10px;background:#fff4d8;color:#795400;font-size:13px;margin:10px 0}
 .settings-card{margin-top:22px;border:1px solid #d6e7e3;border-radius:16px;background:#f7fbf8;overflow:hidden}
@@ -49,10 +48,10 @@ body{margin:0;background:var(--paper);color:#102a31;font-family:Inter,"Noto Sans
 .settings-content{padding:0 16px 14px}.setting-group{padding:14px 0;border-top:1px solid #e2ebe4}
 .setting-label{display:flex;align-items:center;gap:9px;font-size:15px;font-weight:650}.setting-label input{width:19px;height:19px;accent-color:#08783d}
 .setting-group button{min-height:42px}.push-setting .muted{margin:9px 0 0}
-.bottom{position:fixed;bottom:0;left:0;right:0;background:#032b36;padding:12px max(14px,calc((100% - 870px)/2));box-shadow:0 -3px 16px #00dfe955;display:flex;justify-content:space-around;z-index:10;border-top:1px solid #28eded}
+.bottom{position:fixed;bottom:0;left:0;right:0;background:linear-gradient(110deg,#022a34,#064651);padding:12px max(14px,calc((100% - 870px)/2));box-shadow:0 -3px 16px #00dfe955;display:flex;justify-content:space-around;z-index:10;border-top:1px solid #28eded}
 .bottom a{color:#cfffff;text-decoration:none;font-weight:800;font-size:13px}
-@media(max-width:520px){.app{padding:0 12px 84px}.top{margin:0 -12px;padding:15px 14px}.sub{margin:10px 2px 12px}.tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0}.tab{font-size:12px;padding:10px 7px}.panel{padding:15px;border-radius:16px}.row.wrap{flex-wrap:wrap}.settings-card{margin-top:18px}.chat-head{margin:0 -15px;padding:11px 10px}.chat-shell{margin:0 -15px -15px}.chatbox{height:calc(100dvh - 265px);min-height:280px;padding:14px 10px}.bubble{font-size:16px;max-width:88%}.chat-shell .chat-composer{margin:9px 9px 11px}.chat-composer{gap:5px}.chat-composer input{font-size:14px}.chat-composer button{width:38px;height:38px}.bottom{padding:11px 8px}}
-</style></head><body><main class="app"><div class="top"><div class="brand">MNFG Audio</div><a href="home.html">⌂ Home</a></div><p class="sub">Call, Chat, Voice Messages and Contacts — in one place.</p>
+@media(max-width:520px){.app{padding:0 12px 84px}.top{margin:0 -12px;padding:14px 13px;min-height:76px}.brand{font-size:18px}.audio-mark{width:44px;height:44px}.sub{margin:11px 2px 13px}.tabs{gap:8px;margin:12px 0}.tab{font-size:13px;padding:10px 7px;min-height:47px}.panel{padding:15px;border-radius:16px}.row.wrap{flex-wrap:wrap}.settings-card{margin-top:18px}.chat-head{margin:0 -15px;padding:11px 10px}.chat-shell{margin:0 -15px -15px}.chatbox{height:calc(100dvh - 265px);min-height:280px;padding:14px 10px}.bubble{font-size:16px;max-width:88%}.chat-shell .chat-composer{margin:9px 9px 11px}.chat-composer{gap:5px}.chat-composer input{font-size:14px}.chat-composer button{width:38px;height:38px}.bottom{padding:11px 8px}}
+</style></head><body><main class="app"><header class="top"><div class="audio-identity"><div class="audio-mark">M</div><div class="audio-heading"><div class="brand">MNFG AUDIO</div><div class="audio-online"><i></i> Calls · Chat · Voice Messages</div></div></div><a class="home-link" href="home.html" aria-label="Home">⌂</a></header><p class="sub">Stay connected with your MNFG contacts.</p>
 <div class="tabs"><button class="tab active" data-tab="calls">☎ Audio Call</button><button class="tab" data-tab="chats">💬 Chat</button><button class="tab" data-tab="voice">🎙 Voice Message</button><button class="tab" data-tab="contacts">👥 Contacts</button></div>
 <div id="notice" class="status hidden"></div>
 <section id="calls" class="panel"><h3>Audio Calls</h3><p class="muted">Start an audio call from a contact's Chat. Incoming calls appear here.</p><div id="callStatus" class="muted">Checking calls…</div><div id="incoming"></div><h4>Call History</h4><div id="history"><p class="muted">Loading call history…</p></div><div class="row"><button id="hangup" class="hidden">End Call</button><button id="mute" class="hidden">Mute</button></div><audio id="remoteAudio" autoplay playsinline></audio><details class="settings-card">
