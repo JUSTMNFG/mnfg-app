@@ -1608,7 +1608,7 @@ async def audio_send_message(
         settings=get_settings()
         await send_web_push(
             pool, settings, recipient,
-            {"title":"নতুন MNFG Message","body":message[:160],"url":"audio.html","tag":"mnfg-chat-"+str(cid)}
+            {"title":"নতুন MNFG Message","body":"আপনার নতুন মেসেজ এসেছে।","url":"audio.html","tag":"mnfg-chat-"+str(cid)}
         )
     return {"message":dict(row)}
 
