@@ -1675,9 +1675,8 @@ async def audio_poll_calls(
         await c.execute("""
             UPDATE public.mnfg_calls
             SET status='missed', ended_at=COALESCE(ended_at,now()), updated_at=now()
-            WHERE callee_id=$1 AND status='ringing'
-              AND created_at < now()-interval '45 seconds'
-        """,uid)
+            WHERE status='ringing' AND created_at < now()-interval '45 seconds'
+        """)
         rows=await c.fetch("""
             SELECT id,conversation_id,caller_id,callee_id,status,offer,answer,
                    caller_candidate,callee_candidate,created_at,updated_at
