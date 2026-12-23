@@ -4,8 +4,6 @@ self.addEventListener('push', event => {
   const title = payload.title || 'MNFG One Line';
   const options = {
     body: payload.body || 'আপনার নতুন আপডেট এসেছে।',
-    icon: './assets/mnfg-logo.png',
-    badge: './assets/mnfg-logo.png',
     tag: payload.tag || 'mnfg-notification',
     data: { url: payload.url || 'audio.html' },
     renotify: true
