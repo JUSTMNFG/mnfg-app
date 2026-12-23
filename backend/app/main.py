@@ -1510,7 +1510,10 @@ async def audio_conversations(
                    u.raw_user_meta_data->>'full_name' AS other_name,
                    u.raw_user_meta_data->>'profile_photo' AS other_photo,
                    (SELECT body FROM public.mnfg_messages m WHERE m.conversation_id=v.id ORDER BY m.created_at DESC LIMIT 1) AS last_message,
-                   (SELECT created_at FROM public.mnfg_messages m WHERE m.conversation_id=v.id ORDER BY m.created_at DESC LIMIT 1) AS last_message_at
+                   (SELECT created_at FROM public.mnfg_messages m WHERE m.conversation_id=v.id ORDER BY m.created_at DESC LIMIT 1) AS last_message_at,
+                   (SELECT id FROM public.mnfg_messages m WHERE m.conversation_id=v.id ORDER BY m.created_at DESC LIMIT 1) AS last_message_id,
+                   (SELECT sender_id FROM public.mnfg_messages m WHERE m.conversation_id=v.id ORDER BY m.created_at DESC LIMIT 1) AS last_message_sender_id,
+                   mine.last_read_at
             FROM public.mnfg_conversations v
             JOIN public.mnfg_conversation_members mine ON mine.conversation_id=v.id AND mine.user_id=$1
             JOIN public.mnfg_conversation_members theirs ON theirs.conversation_id=v.id AND theirs.user_id<>$1
