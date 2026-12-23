@@ -1707,9 +1707,8 @@ async def audio_call_history(
         await c.execute("""
             UPDATE public.mnfg_calls
             SET status='missed', ended_at=COALESCE(ended_at,now()), updated_at=now()
-            WHERE callee_id=$1 AND status='ringing'
-              AND created_at < now()-interval '45 seconds'
-        """,uid)
+            WHERE status='ringing' AND created_at < now()-interval '45 seconds'
+        """)
         rows=await c.fetch("""
             SELECT call.id, call.caller_id, call.callee_id, call.status,
                    call.created_at, call.answered_at, call.ended_at,
