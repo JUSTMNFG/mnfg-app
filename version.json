@@ -1,6 +1,6 @@
 {
   "app": "MNFG Online",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "minVersion": "1.0.0",
   "forceUpdate": false,
   "message": "নতুন আপডেট এসেছে। অনুগ্রহ করে আপডেট করুন। / A new update is available.",
@@ -8,7 +8,8 @@
   "releaseNotes": [
     "Original green-gradient login design retained.",
     "Gmail OTP registration and verification flow.",
-    "Login, logout and version checking."
+    "Login, logout and version checking.",
+    "Phase 1 text-only posts: publish, feed and owner-only delete."
   ],
-  "updatedAt": "2026-12-18"
+  "updatedAt": "2026-12-24"
 }

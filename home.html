@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#06733b">
   <title>MNFG One Line</title>
-  <script src="i18n.js"></script>
+  <script src="i18n.js?v=1.0.1"></script>
   <style>
     * { box-sizing: border-box; }
     html, body { min-height: 100%; margin: 0; }
@@ -26,6 +26,7 @@
       justify-content: flex-start;
       gap: 14px;
       padding: 72px 20px 104px;
+      overflow-y: auto;
       background: radial-gradient(ellipse at center, rgba(255,255,255,.98) 0%, rgba(255,255,255,.9) 38%, rgba(255,255,255,.12) 100%);
     }
     .topbar { position: absolute; top: 16px; left: 20px; right: 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -58,6 +59,30 @@
       white-space: nowrap;
     }
     h1 span { color: #28c745; }
+
+    main{overflow-y:auto}
+    .posts-area{width:min(100%,680px);align-self:center;display:flex;flex-direction:column;gap:14px;min-width:0;padding-bottom:8px}
+    .post-composer,.post-card{background:#fff;border:1px solid rgba(7,105,52,.12);border-radius:16px;box-shadow:0 5px 16px rgba(0,65,25,.09)}
+    .post-composer{padding:14px;display:flex;flex-direction:column;gap:10px}
+    .post-composer textarea{width:100%;min-height:96px;resize:vertical;border:1px solid #d8e7dc;border-radius:12px;padding:12px;font:inherit;font-size:14px;line-height:1.5;color:#173d29;outline:none}
+    .post-composer textarea:focus{border-color:#15934a;box-shadow:0 0 0 3px rgba(21,147,74,.12)}
+    .post-composer-footer{display:flex;justify-content:flex-end;align-items:center;gap:10px}
+    .post-count{margin-right:auto;color:#718477;font-size:11px}
+    .post-publish{border:0;border-radius:10px;background:#08783d;color:#fff;font-weight:800;padding:10px 20px;cursor:pointer}
+    .post-publish:disabled{opacity:.55;cursor:not-allowed}
+    .feed-heading{margin:0;color:#0d6b38;font-size:17px;font-weight:900}
+    .feed-list{display:flex;flex-direction:column;gap:12px}
+    .post-card{padding:14px;text-align:left}
+    .post-meta{display:flex;align-items:center;gap:10px;min-width:0}
+    .post-avatar{width:40px;height:40px;border-radius:50%;overflow:hidden;display:grid;place-items:center;flex:none;background:#dff5e4;color:#08783d;font-size:17px;font-weight:800}
+    .post-avatar img{width:100%;height:100%;object-fit:cover}
+    .post-author{margin:0;color:#17452c;font-size:14px;font-weight:800;overflow-wrap:anywhere}
+    .post-time{margin:3px 0 0;color:#758579;font-size:11px}
+    .post-delete{margin-left:auto;border:0;background:transparent;color:#b42318;font-size:12px;font-weight:800;padding:7px;cursor:pointer}
+    .post-content{margin:13px 0 0;color:#243b2d;font-size:14px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+    .feed-state{padding:18px 12px;text-align:center;color:#718477;background:rgba(255,255,255,.8);border-radius:12px;font-size:13px}
+    .feed-state.error{color:#b42318}
+    @media(max-width:480px){main{padding-left:14px;padding-right:14px}.posts-area{gap:11px}.post-composer{padding:12px}}
   </style>
 </head>
 <body style="visibility:hidden">
@@ -73,6 +98,14 @@
       </div>
     </header>
     <section class="customer-profile" aria-label="Customer profile"><div class="customer-avatar" id="customerAvatar">C</div><div class="customer-copy"><p class="customer-name" id="customerName">Customer</p><p class="customer-label" data-i18n="account">Customer Account</p></div></section>
+    <section class="posts-area" aria-label="Posts">
+      <form class="post-composer" id="postForm">
+        <textarea id="postContent" maxlength="5000" data-i18n-placeholder="postWrite" placeholder="Write a post..." required></textarea>
+        <div class="post-composer-footer"><span class="post-count" id="postCount">0 / 5000</span><button class="post-publish" id="publishPost" type="submit" data-i18n="postPublish">Publish</button></div>
+      </form>
+      <h2 class="feed-heading" data-i18n="postFeed">Feed</h2>
+      <div class="feed-list" id="postFeed" aria-live="polite"><div class="feed-state" data-i18n="postLoading">Loading posts...</div></div>
+    </section>
   </main>
   <nav class="bottom-nav" aria-label="Main navigation">
     <a class="nav-fixed nav-home" href="home.html" aria-current="page">
@@ -107,5 +140,34 @@
     });
   </script>
   <script>(async()=>{try{const r=await fetch('https://mnfg-app.onrender.com/auth/me',{credentials:'include',headers:{Accept:'application/json'}});if(!r.ok){location.replace('login.html');return;}const d=await r.json();if(!d.profile_complete){location.replace('account-complete.html');return;}const profileResponse=await fetch('https://mnfg-app.onrender.com/account/me',{credentials:'include',headers:{Accept:'application/json'}});if(!profileResponse.ok)throw Error('Profile load failed');const profileData=await profileResponse.json(),profile=profileData.profile||{};document.getElementById('customerName').textContent=profile.full_name||'Customer';if(profile.profile_photo){const image=document.createElement('img');image.src=profile.profile_photo;image.alt='Profile photo';document.getElementById('customerAvatar').replaceChildren(image)}else document.getElementById('customerAvatar').textContent=(profile.full_name||'C').charAt(0).toUpperCase();document.body.style.visibility='visible';window.MNFGI18N?.apply();}catch(_){location.replace('login.html');}})();</script>
+  <script>
+  (() => {
+    const api='https://mnfg-app.onrender.com', form=document.getElementById('postForm');
+    const input=document.getElementById('postContent'), publish=document.getElementById('publishPost');
+    const feed=document.getElementById('postFeed'), count=document.getElementById('postCount');
+    let posts=[], state='loading';
+    const t=k=>window.MNFGI18N?.t(k)||k;
+    const showState=(s,k)=>{state=s;feed.replaceChildren();const el=document.createElement('div');el.className='feed-state'+(s==='error'?' error':'');el.dataset.i18n=k;el.textContent=t(k);feed.append(el);};
+    const time=v=>{const d=new Date(v);if(Number.isNaN(d.getTime()))return '';try{return new Intl.DateTimeFormat(window.MNFGI18N?.getLanguage()||undefined,{dateStyle:'medium',timeStyle:'short'}).format(d);}catch(_){return d.toLocaleString();}};
+    const render=()=>{if(!posts.length){showState('empty','postEmpty');return;}state='ready';feed.replaceChildren();posts.forEach(p=>{
+      const card=document.createElement('article');card.className='post-card';
+      const meta=document.createElement('div');meta.className='post-meta';
+      const avatar=document.createElement('div');avatar.className='post-avatar';
+      const fallback=(p.author_name||'?').trim().charAt(0).toUpperCase()||'•';
+      if(p.profile_photo){const img=document.createElement('img');img.src=p.profile_photo;img.alt='';img.loading='lazy';img.onerror=()=>{avatar.replaceChildren();avatar.textContent=fallback;};avatar.append(img);}else avatar.textContent=fallback;
+      const block=document.createElement('div');block.style.minWidth='0';
+      const name=document.createElement('p');name.className='post-author';name.textContent=p.author_name||'Customer';
+      const stamp=document.createElement('p');stamp.className='post-time';stamp.textContent=time(p.created_at);block.append(name,stamp);meta.append(avatar,block);
+      if(p.is_own){const del=document.createElement('button');del.type='button';del.className='post-delete';del.dataset.i18n='postDelete';del.textContent=t('postDelete');del.addEventListener('click',()=>remove(p.id));meta.append(del);}
+      const body=document.createElement('p');body.className='post-content';body.textContent=p.content||'';card.append(meta,body);feed.append(card);
+    });};
+    const load=async()=>{showState('loading','postLoading');try{const r=await fetch(api+'/posts/feed?limit=50&offset=0',{credentials:'include',headers:{Accept:'application/json'}});if(r.status===401){location.replace('login.html');return;}if(!r.ok)throw Error();const d=await r.json();posts=Array.isArray(d.posts)?d.posts:[];render();}catch(_){showState('error','postLoadError');}};
+    const remove=async id=>{if(!confirm(t('postConfirmDelete')))return;try{const r=await fetch(api+'/posts/'+encodeURIComponent(id),{method:'DELETE',credentials:'include',headers:{Accept:'application/json'}});if(r.status===401){location.replace('login.html');return;}if(!r.ok)throw Error();posts=posts.filter(p=>p.id!==id);render();}catch(_){alert(t('postDeleteError'));}};
+    input.addEventListener('input',()=>{count.textContent=input.value.length+' / 5000';publish.disabled=!input.value.trim();});
+    form.addEventListener('submit',async e=>{e.preventDefault();const content=input.value.trim();if(!content){input.focus();return;}publish.disabled=true;try{const r=await fetch(api+'/posts',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({content})});if(r.status===401){location.replace('login.html');return;}if(!r.ok)throw Error();input.value='';count.textContent='0 / 5000';await load();}catch(_){alert(t('postPublishError'));}finally{publish.disabled=!input.value.trim();}});
+    window.addEventListener('mnfg:languagechange',()=>{window.MNFGI18N?.apply();count.textContent=input.value.length+' / 5000';if(state==='ready')render();else if(state==='loading')showState('loading','postLoading');else if(state==='empty')showState('empty','postEmpty');else if(state==='error')showState('error','postLoadError');});
+    publish.disabled=true;load();
+  })();
+  </script>
 </body>
 </html>
