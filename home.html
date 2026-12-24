@@ -47,10 +47,6 @@
     .nav-lock { display: inline-flex; align-items: center; gap: 3px; margin-top: 2px; padding: 3px 7px; border-radius: 999px; color: #fff; background: #07864b; font-size: 9px; font-weight: 800; }
     .nav-fixed:focus-visible, .nav-item:focus-visible { outline: 2px solid #0d6b38; outline-offset: -3px; border-radius: 8px; }
     @media (min-width: 700px) { .bottom-nav { left: 50%; right: auto; width: min(100%, 900px); transform: translateX(-50%); border-radius: 18px 18px 0 0; } }
-    .customer-profile{display:flex;align-items:center;gap:12px;padding:11px 16px;border-radius:16px;background:#fff;box-shadow:0 8px 22px rgba(0,65,25,.12);width:min(100%,420px);min-width:min(100%,280px);align-self:flex-start}
-    .customer-avatar{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;overflow:hidden;background:#dff5e4;color:#08783d;font-weight:800;font-size:20px;flex:none}
-    .customer-avatar img{width:100%;height:100%;object-fit:cover}
-    .customer-copy{min-width:0;text-align:left}.customer-name{margin:0;color:#0d6b38;font-weight:800;font-size:15px;overflow-wrap:anywhere}.customer-label{margin:3px 0 0;color:#718477;font-size:11px}
     h1 {
       margin: 0;
       color: #0d6b38;
@@ -67,13 +63,15 @@
     main{overflow-y:auto}
     .posts-area{width:min(100%,680px);align-self:center;display:flex;flex-direction:column;gap:14px;min-width:0;padding-bottom:8px}
     .post-composer,.post-card{background:#fff;border:1px solid rgba(7,105,52,.12);border-radius:16px;box-shadow:0 5px 16px rgba(0,65,25,.09)}
-    .post-composer{padding:12px;display:flex;flex-direction:column;gap:12px}
+    .post-composer{padding:12px;display:flex;flex-direction:column;gap:12px;position:sticky;top:0;z-index:8;transition:transform .18s ease}
+    .post-composer.composer-hidden{transform:translateY(calc(-100% - 12px))}
     .post-composer-collapsed{display:flex;align-items:center;gap:10px;min-width:0}
     .post-composer-avatar{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;overflow:hidden;flex:none;background:#dff5e4;color:#08783d;font-size:18px;font-weight:800}
     .post-composer-avatar img{width:100%;height:100%;object-fit:cover}
     .post-composer-pill{flex:1;min-width:0;height:44px;padding:0 16px;border:1px solid #dce8df;border-radius:999px;background:#f7faf8;color:#718477;text-align:left;font:inherit;font-size:14px;cursor:text}
     .post-composer-pill:focus-visible,.post-composer-photo:focus-visible{outline:2px solid #15934a;outline-offset:2px}
-    .post-composer-photo{width:42px;height:42px;display:grid;place-items:center;flex:none;border:0;border-radius:50%;background:#edf7ef;color:#08783d;font-size:21px;cursor:pointer}
+    .post-composer-photo{width:34px;height:34px;display:grid;place-items:center;flex:none;border:0;border-radius:50%;background:transparent;color:#08783d;cursor:pointer}
+    .post-composer-photo svg,.post-photo-picker svg{width:19px;height:19px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
     .post-composer-expanded{display:flex;flex-direction:column;gap:10px}
     .post-composer.is-collapsed .post-composer-expanded{display:none}
     .post-composer:not(.is-collapsed) .post-composer-collapsed{display:none}
@@ -133,18 +131,17 @@
         <h1>MNFG <span>One Line</span></h1>
       </div>
     </header>
-    <section class="customer-profile" aria-label="Customer profile"><div class="customer-avatar" id="customerAvatar">C</div><div class="customer-copy"><p class="customer-name" id="customerName">Customer</p><p class="customer-label" data-i18n="account">Customer Account</p></div></section>
     <section class="posts-area" aria-label="Posts">
       <form class="post-composer is-collapsed" id="postForm" accept-charset="UTF-8">
         <div class="post-composer-collapsed" id="postComposerCollapsed">
           <div class="post-composer-avatar" id="postComposerAvatar" aria-hidden="true">C</div>
           <button class="post-composer-pill" id="expandPostComposer" type="button">What's on your mind?</button>
-          <button class="post-composer-photo" id="quickAddPostPhoto" type="button" aria-label="Add photo">📷</button>
+          <button class="post-composer-photo" id="quickAddPostPhoto" type="button" aria-label="Add photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h3l1.5-2h7l1.5 2h3A1.5 1.5 0 0 1 21.5 9v9a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 18V9A1.5 1.5 0 0 1 4 7.5Z"/><circle cx="12" cy="13.5" r="3.5"/></svg></button>
         </div>
         <div class="post-composer-expanded" id="postComposerExpanded">
           <textarea id="postContent" maxlength="5000" dir="auto" data-i18n-placeholder="postWrite" placeholder="Write a post..."></textarea>
           <div class="post-photo-tools">
-            <label class="post-photo-picker" for="postImageInput"><span aria-hidden="true">📷</span><span data-i18n="postAddPhoto">Add photo</span></label>
+            <label class="post-photo-picker" for="postImageInput"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h3l1.5-2h7l1.5 2h3A1.5 1.5 0 0 1 21.5 9v9a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 18V9A1.5 1.5 0 0 1 4 7.5Z"/><circle cx="12" cy="13.5" r="3.5"/></svg><span data-i18n="postAddPhoto">Add photo</span></label>
             <input id="postImageInput" type="file" accept="image/jpeg,image/png,image/webp">
           </div>
           <div class="post-image-preview" id="postImagePreview" hidden>
@@ -191,15 +188,15 @@
       middleNavigation.appendChild(link);
     });
   </script>
-  <script>(async()=>{try{const r=await fetch('https://mnfg-app.onrender.com/auth/me',{credentials:'include',headers:{Accept:'application/json'}});if(!r.ok){location.replace('login.html');return;}const d=await r.json();if(!d.profile_complete){location.replace('account-complete.html');return;}const profileResponse=await fetch('https://mnfg-app.onrender.com/account/me',{credentials:'include',headers:{Accept:'application/json'}});if(!profileResponse.ok)throw Error('Profile load failed');const profileData=await profileResponse.json(),profile=profileData.profile||{};document.getElementById('customerName').textContent=profile.full_name||'Customer';if(profile.profile_photo){const image=document.createElement('img');image.src=profile.profile_photo;image.alt='Profile photo';document.getElementById('customerAvatar').replaceChildren(image)}else document.getElementById('customerAvatar').textContent=(profile.full_name||'C').charAt(0).toUpperCase();const composerAvatar=document.getElementById('postComposerAvatar');if(composerAvatar){if(profile.profile_photo){const composerImage=document.createElement('img');composerImage.src=profile.profile_photo;composerImage.alt='';composerAvatar.replaceChildren(composerImage)}else composerAvatar.textContent=(profile.full_name||'C').trim().charAt(0).toUpperCase()||'C';}document.body.style.visibility='visible';window.MNFGI18N?.apply();}catch(_){location.replace('login.html');}})();</script>
+  <script>(async()=>{try{const r=await fetch('https://mnfg-app.onrender.com/auth/me',{credentials:'include',headers:{Accept:'application/json'}});if(!r.ok){location.replace('login.html');return;}const d=await r.json();if(!d.profile_complete){location.replace('account-complete.html');return;}const profileResponse=await fetch('https://mnfg-app.onrender.com/account/me',{credentials:'include',headers:{Accept:'application/json'}});if(!profileResponse.ok)throw Error('Profile load failed');const profileData=await profileResponse.json(),profile=profileData.profile||{};const composerAvatar=document.getElementById('postComposerAvatar');if(composerAvatar){if(profile.profile_photo){const composerImage=document.createElement('img');composerImage.src=profile.profile_photo;composerImage.alt='';composerAvatar.replaceChildren(composerImage)}else composerAvatar.textContent=(profile.full_name||'C').trim().charAt(0).toUpperCase()||'C';}document.body.style.visibility='visible';window.MNFGI18N?.apply();}catch(_){location.replace('login.html');}})();</script>
   <script>
   (() => {
     const api='https://mnfg-app.onrender.com', form=document.getElementById('postForm');
     const input=document.getElementById('postContent'), publish=document.getElementById('publishPost');
     const imageInput=document.getElementById('postImageInput'), preview=document.getElementById('postImagePreview');
     const expandButton=document.getElementById('expandPostComposer'), quickPhotoButton=document.getElementById('quickAddPostPhoto');
-    const expandComposer=()=>{form.classList.remove('is-collapsed');input.focus();};
-    const collapseComposer=()=>{form.classList.add('is-collapsed');expandButton?.blur();};
+    const expandComposer=()=>{form.classList.remove('is-collapsed');form.classList.remove('composer-hidden');input.focus();};
+    const collapseComposer=()=>{form.classList.add('is-collapsed');form.classList.remove('composer-hidden');expandButton?.blur();};
     const previewImage=document.getElementById('postImagePreviewImg'), removeImage=document.getElementById('removePostImage');
     const feed=document.getElementById('postFeed'), count=document.getElementById('postCount');
     let posts=[], state='loading', selectedImage=null, previewUrl=null, submitting=false;
@@ -269,7 +266,7 @@
       catch(_){closeDeleteDialog();alert('পোস্ট মুছতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');}
       finally{approveDelete.disabled=false;cancelDelete.disabled=false;}
     });
-    const clearImage=()=>{selectedImage=null;imageInput.value='';preview.hidden=true;previewImage.removeAttribute('src');if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null;}updatePublishState();};
+    const clearImage=()=>{selectedImage=null;imageInput.value='';preview.hidden=true;previewImage.removeAttribute('src');if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null;}updatePublishState();if(!input.value.trim())collapseComposer();};
     expandButton.addEventListener('click',expandComposer);
     quickPhotoButton.addEventListener('click',()=>imageInput.click());
     imageInput.addEventListener('change',()=>{
@@ -319,6 +316,15 @@
       count.textContent=input.value.length+' / 5000';previewImage.alt=t('postImagePreview');publish.textContent=submitting&&selectedImage?t('postUploading'):t('postPublish');updateDeleteDialogText();
       if(state==='ready')render();else if(state==='loading')showState('loading','postLoading');else if(state==='empty')showState('empty','postEmpty');else if(state==='error')showState('error','postLoadError');
     });
+    const scrollContainer=document.querySelector('main');
+    let lastScrollTop=scrollContainer.scrollTop;
+    scrollContainer.addEventListener('scroll',()=>{
+      const current=scrollContainer.scrollTop;
+      const delta=current-lastScrollTop;
+      if(current<=4||delta<0){form.classList.remove('composer-hidden');}
+      else if(delta>0&&form.classList.contains('is-collapsed')){form.classList.add('composer-hidden');}
+      lastScrollTop=current;
+    },{passive:true});
     publish.disabled=true;load();
   })();
   </script>
