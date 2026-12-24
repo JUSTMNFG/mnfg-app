@@ -182,6 +182,9 @@ class AccountCompletionRequest(BaseModel):
 class ProfilePhotoUpdateRequest(BaseModel):
     profile_photo: str = Field(min_length=30, max_length=2800000)
 
+class ProfileNameUpdateRequest(BaseModel):
+    full_name: str = Field(min_length=1, max_length=120)
+
 
 class ContactMatchRequest(BaseModel):
     phone_number: str = Field(min_length=5, max_length=24)
@@ -1145,6 +1148,28 @@ async def account_complete(
         admin=True, json_body={"user_metadata": metadata},
     )
     return {"profile_complete": True, "redirectUrl": "home.html", "message": "Account Complete সফল হয়েছে।"}
+
+
+@app.post("/account/profile-name")
+async def update_profile_name(
+    body: ProfileNameUpdateRequest,
+    request: Request,
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+):
+    # Only the authenticated user's display name is editable here.
+    name = body.full_name.strip()
+    if not name or len(name) > 120:
+        raise HTTPException(status_code=422, detail="নাম ১ থেকে ১২০ অক্ষরের মধ্যে হতে হবে।")
+    existing = await fetch_auth_user(request, settings, current.user_id)
+    metadata = existing.get("user_metadata") or {}
+    metadata["full_name"] = name
+    await supabase_request(
+        get_http(request), settings, "PUT",
+        f"/auth/v1/admin/users/{quote(current.user_id, safe='')}",
+        admin=True, json_body={"user_metadata": metadata},
+    )
+    return {"updated": True, "full_name": name}
 
 
 @app.post("/account/profile-photo")
