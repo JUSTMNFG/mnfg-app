@@ -637,14 +637,16 @@ Object.entries(postImageText).forEach(([code,values])=>Object.assign(L[code],val
 function ensureGlobalLanguagePicker(){
   if(document.getElementById('languageSelect')||document.getElementById('homeLanguageSelect')||document.querySelector('.language-picker')||!document.body||document.getElementById('mnfgGlobalLanguage'))return;
   const style=document.createElement('style');
-  style.textContent='#mnfgGlobalLanguage{position:fixed;z-index:1000;top:10px;right:10px;max-width:calc(100vw - 20px)}#mnfgGlobalLanguage select{max-width:100%;border:1px solid #d5e4d9;border-radius:10px;background:#fff;color:#17452c;padding:8px 10px;font:600 12px Arial,sans-serif;box-shadow:0 3px 12px rgba(0,45,20,.15)}html[dir=rtl] #mnfgGlobalLanguage{right:auto;left:10px}';
+  style.textContent='#mnfgGlobalLanguage{position:fixed;z-index:1000;top:10px;right:10px;max-width:calc(100vw - 20px)}#mnfgGlobalLanguage.mnfg-language-inline{position:static;z-index:auto;max-width:145px;flex:none}#mnfgGlobalLanguage select{max-width:100%;min-width:0;border:1px solid #d5e4d9;border-radius:10px;background:#fff;color:#17452c;padding:8px 10px;font:600 12px Arial,sans-serif;box-shadow:0 3px 12px rgba(0,45,20,.15)}html[dir=rtl] #mnfgGlobalLanguage{right:auto;left:10px}';
   document.head.append(style);
   const wrap=document.createElement('div');wrap.id='mnfgGlobalLanguage';
+  const header=document.querySelector('header.top,header.topbar');
+  if(header){wrap.classList.add('mnfg-language-inline');const back=header.querySelector('.back,a.back');if(back)header.insertBefore(wrap,back);else header.append(wrap);}
   const select=document.createElement('select');select.setAttribute('aria-label',t('language')||'Language');
   Object.entries(names).forEach(([code,name])=>{const option=document.createElement('option');option.value=code;option.textContent=name;select.append(option);});
   select.value=lang();select.addEventListener('change',()=>setLanguage(select.value));
   window.addEventListener('mnfg:languagechange',()=>{select.value=lang();select.setAttribute('aria-label',t('language')||'Language');});
-  wrap.append(select);document.body.append(wrap);
+  wrap.append(select);if(!wrap.isConnected)document.body.append(wrap);
 }
 
 window.MNFGI18N={t,apply,setLanguage,getLanguage:lang,languages:names};
