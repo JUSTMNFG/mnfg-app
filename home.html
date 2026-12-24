@@ -78,7 +78,22 @@
     .post-avatar img{width:100%;height:100%;object-fit:cover}
     .post-author{margin:0;color:#17452c;font-size:14px;font-weight:800;overflow-wrap:anywhere}
     .post-time{margin:3px 0 0;color:#758579;font-size:11px}
-    .post-delete{margin-left:auto;border:0;background:transparent;color:#b42318;font-size:12px;font-weight:800;padding:7px;cursor:pointer}
+    .post-menu-wrap{position:relative;margin-left:auto;flex:none}
+    .post-menu-trigger{width:38px;height:38px;border:0;border-radius:50%;background:transparent;color:#53665a;font-size:23px;line-height:1;font-weight:800;cursor:pointer;display:grid;place-items:center}
+    .post-menu-trigger:hover,.post-menu-trigger:focus-visible{background:#edf5ef;outline:none}
+    .post-menu{position:absolute;z-index:5;top:calc(100% + 4px);right:0;min-width:148px;padding:6px;background:#fff;border:1px solid #e1eae3;border-radius:12px;box-shadow:0 8px 24px rgba(0,40,18,.18)}
+    .post-menu[hidden]{display:none}
+    .post-menu-delete{display:block;width:100%;border:0;border-radius:8px;background:transparent;color:#b42318;text-align:left;font:inherit;font-size:14px;font-weight:700;padding:11px 12px;cursor:pointer}
+    .post-menu-delete:hover,.post-menu-delete:focus-visible{background:#fff1f0;outline:none}
+    .post-confirm-backdrop{position:fixed;z-index:30;inset:0;display:grid;place-items:center;padding:18px;background:rgba(12,28,18,.48)}
+    .post-confirm-backdrop[hidden]{display:none}
+    .post-confirm-dialog{width:min(100%,360px);padding:22px;background:#fff;border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.24);text-align:left}
+    .post-confirm-title{margin:0;color:#173d29;font-size:18px;font-weight:800}
+    .post-confirm-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
+    .post-confirm-actions button{min-width:82px;border:0;border-radius:9px;padding:10px 15px;font:inherit;font-size:14px;font-weight:800;cursor:pointer}
+    .post-confirm-cancel{background:#edf2ee;color:#294535}
+    .post-confirm-delete{background:#b42318;color:#fff}
+    .post-confirm-actions button:focus-visible{outline:2px solid #08783d;outline-offset:2px}
     .post-content{margin:13px 0 0;color:#243b2d;font-size:14px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
     .feed-state{padding:18px 12px;text-align:center;color:#718477;background:rgba(255,255,255,.8);border-radius:12px;font-size:13px}
     .feed-state.error{color:#b42318}
@@ -158,11 +173,43 @@
       const block=document.createElement('div');block.style.minWidth='0';
       const name=document.createElement('p');name.className='post-author';name.textContent=p.author_name||'Customer';
       const stamp=document.createElement('p');stamp.className='post-time';stamp.textContent=time(p.created_at);block.append(name,stamp);meta.append(avatar,block);
-      if(p.is_own){const del=document.createElement('button');del.type='button';del.className='post-delete';del.dataset.i18n='postDelete';del.textContent=t('postDelete');del.addEventListener('click',()=>remove(p.id));meta.append(del);}
+      if(p.is_own){
+        const menuWrap=document.createElement('div');menuWrap.className='post-menu-wrap';
+        const trigger=document.createElement('button');trigger.type='button';trigger.className='post-menu-trigger';trigger.textContent='⋯';trigger.setAttribute('aria-label','Post options');trigger.setAttribute('aria-haspopup','menu');trigger.setAttribute('aria-expanded','false');
+        const menu=document.createElement('div');menu.className='post-menu';menu.setAttribute('role','menu');menu.hidden=true;
+        const del=document.createElement('button');del.type='button';del.className='post-menu-delete';del.setAttribute('role','menuitem');del.textContent='Delete';
+        trigger.addEventListener('click',e=>{
+          e.stopPropagation();
+          const opening=menu.hidden;
+          closePostMenus();
+          if(opening){menu.hidden=false;trigger.setAttribute('aria-expanded','true');}
+        });
+        del.addEventListener('click',()=>{closePostMenus();confirmDelete(p.id);});
+        menu.append(del);menuWrap.append(trigger,menu);meta.append(menuWrap);
+      }
       const body=document.createElement('p');body.className='post-content';body.textContent=p.content||'';card.append(meta,body);feed.append(card);
     });};
     const load=async()=>{showState('loading','postLoading');try{const r=await fetch(api+'/posts/feed?limit=50&offset=0',{credentials:'include',headers:{Accept:'application/json'}});if(r.status===401){location.replace('login.html');return;}if(!r.ok)throw Error();const d=await r.json();posts=Array.isArray(d.posts)?d.posts:[];render();}catch(_){showState('error','postLoadError');}};
-    const remove=async id=>{if(!confirm(t('postConfirmDelete')))return;try{const r=await fetch(api+'/posts/'+encodeURIComponent(id),{method:'DELETE',credentials:'include',headers:{Accept:'application/json'}});if(r.status===401){location.replace('login.html');return;}if(!r.ok)throw Error();posts=posts.filter(p=>p.id!==id);render();}catch(_){alert(t('postDeleteError'));}};
+    const confirmBackdrop=document.createElement('div');confirmBackdrop.className='post-confirm-backdrop';confirmBackdrop.hidden=true;
+    confirmBackdrop.innerHTML='<section class="post-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="postConfirmTitle"><h2 class="post-confirm-title" id="postConfirmTitle">Delete this post?</h2><div class="post-confirm-actions"><button type="button" class="post-confirm-cancel">Cancel</button><button type="button" class="post-confirm-delete">Delete</button></div></section>';
+    document.body.append(confirmBackdrop);
+    const cancelDelete=confirmBackdrop.querySelector('.post-confirm-cancel');
+    const approveDelete=confirmBackdrop.querySelector('.post-confirm-delete');
+    let pendingDeleteId=null,previousFocus=null;
+    const closePostMenus=()=>{feed.querySelectorAll('.post-menu:not([hidden])').forEach(menu=>{menu.hidden=true;menu.parentElement.querySelector('.post-menu-trigger')?.setAttribute('aria-expanded','false');});};
+    const closeDeleteDialog=()=>{confirmBackdrop.hidden=true;pendingDeleteId=null;if(previousFocus?.isConnected)previousFocus.focus();};
+    const confirmDelete=id=>{pendingDeleteId=id;previousFocus=document.activeElement;confirmBackdrop.hidden=false;cancelDelete.focus();};
+    document.addEventListener('click',e=>{if(!e.target.closest('.post-menu-wrap'))closePostMenus();});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'){closePostMenus();if(!confirmBackdrop.hidden)closeDeleteDialog();}});
+    confirmBackdrop.addEventListener('click',e=>{if(e.target===confirmBackdrop)closeDeleteDialog();});
+    cancelDelete.addEventListener('click',closeDeleteDialog);
+    approveDelete.addEventListener('click',async()=>{
+      const id=pendingDeleteId;if(!id)return;
+      approveDelete.disabled=true;cancelDelete.disabled=true;
+      try{const r=await fetch(api+'/posts/'+encodeURIComponent(id),{method:'DELETE',credentials:'include',headers:{Accept:'application/json'}});if(r.status===401){location.replace('login.html');return;}if(!r.ok)throw Error();posts=posts.filter(p=>p.id!==id);closeDeleteDialog();render();}
+      catch(_){closeDeleteDialog();alert(t('postDeleteError'));}
+      finally{approveDelete.disabled=false;cancelDelete.disabled=false;}
+    });
     input.addEventListener('input',()=>{count.textContent=input.value.length+' / 5000';publish.disabled=!input.value.trim();});
     form.addEventListener('submit',async e=>{e.preventDefault();const content=input.value.trim();if(!content){input.focus();return;}publish.disabled=true;try{const r=await fetch(api+'/posts',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({content})});if(r.status===401){location.replace('login.html');return;}if(!r.ok)throw Error();input.value='';count.textContent='0 / 5000';await load();}catch(_){alert(t('postPublishError'));}finally{publish.disabled=!input.value.trim();}});
     window.addEventListener('mnfg:languagechange',()=>{window.MNFGI18N?.apply();count.textContent=input.value.length+' / 5000';if(state==='ready')render();else if(state==='loading')showState('loading','postLoading');else if(state==='empty')showState('empty','postEmpty');else if(state==='error')showState('error','postLoadError');});
