@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#06733b">
   <title>MNFG One Line</title>
-  <script src="i18n.js?v=1.1.0-image-language"></script>
+  <script src="i18n.js?v=1.1.1-unicode-posts"></script>
   <style>
     * { box-sizing: border-box; }
     html, body { min-height: 100%; margin: 0; }
@@ -14,7 +14,7 @@
       display: grid;
       place-items: center;
       overflow: hidden;
-      font-family: Inter, Arial, sans-serif;
+      font-family: Inter, "Noto Sans", "Noto Sans Bengali", "Noto Sans Arabic", "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Telugu", "Noto Sans Thai", "Noto Sans CJK SC", "Noto Sans CJK TC", "Noto Sans CJK JP", "Noto Sans CJK KR", "Noto Color Emoji", "Segoe UI", Arial, sans-serif;
       background: linear-gradient(155deg, #06733b 0%, #10944b 38%, #3fd158 78%, #6fe65c 100%);
     }
     main {
@@ -74,7 +74,6 @@
     .post-image-preview img{display:block;max-width:100%;max-height:320px;margin:auto;border-radius:8px;object-fit:contain}
     .post-image-remove{margin-top:8px;border:0;border-radius:8px;background:#fff0ef;color:#b42318;padding:7px 10px;font-size:12px;font-weight:800;cursor:pointer}
     .post-feed-image{display:block;width:100%;max-height:560px;margin-top:12px;border-radius:12px;object-fit:contain;background:#f4f7f4}
-    #homeLanguageSelect{max-width:145px;min-width:90px;border:1px solid #d5e4d9;border-radius:10px;background:#fff;color:#17452c;padding:8px 9px;font-size:12px;font-weight:700}
     .post-composer-footer{display:flex;justify-content:flex-end;align-items:center;gap:10px}
     .post-count{margin-right:auto;color:#718477;font-size:11px}
     .post-publish{border:0;border-radius:10px;background:#08783d;color:#fff;font-weight:800;padding:10px 20px;cursor:pointer}
@@ -103,7 +102,7 @@
     .post-confirm-cancel{background:#edf2ee;color:#294535}
     .post-confirm-delete{background:#b42318;color:#fff}
     .post-confirm-actions button:focus-visible{outline:2px solid #08783d;outline-offset:2px}
-    .post-content{margin:13px 0 0;color:#243b2d;font-size:14px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+    .post-content{margin:13px 0 0;color:#243b2d;font-family:Inter, "Noto Sans", "Noto Sans Bengali", "Noto Sans Arabic", "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Telugu", "Noto Sans Thai", "Noto Sans CJK SC", "Noto Sans CJK TC", "Noto Sans CJK JP", "Noto Sans CJK KR", "Noto Color Emoji", "Segoe UI", Arial, sans-serif;font-size:14px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext}
     .feed-state{padding:18px 12px;text-align:center;color:#718477;background:rgba(255,255,255,.8);border-radius:12px;font-size:13px}
     .feed-state.error{color:#b42318}
     @media(max-width:480px){main{padding-left:14px;padding-right:14px}.posts-area{gap:11px}.post-composer{padding:12px}}
@@ -120,12 +119,11 @@
         </svg>
         <h1>MNFG <span>One Line</span></h1>
       </div>
-      <select id="homeLanguageSelect" aria-label="Language" data-i18n-aria="language"></select>
     </header>
     <section class="customer-profile" aria-label="Customer profile"><div class="customer-avatar" id="customerAvatar">C</div><div class="customer-copy"><p class="customer-name" id="customerName">Customer</p><p class="customer-label" data-i18n="account">Customer Account</p></div></section>
     <section class="posts-area" aria-label="Posts">
-      <form class="post-composer" id="postForm">
-        <textarea id="postContent" maxlength="5000" data-i18n-placeholder="postWrite" placeholder="Write a post..."></textarea>
+      <form class="post-composer" id="postForm" accept-charset="UTF-8">
+        <textarea id="postContent" maxlength="5000" dir="auto" data-i18n-placeholder="postWrite" placeholder="Write a post..."></textarea>
         <div class="post-photo-tools">
           <label class="post-photo-picker" for="postImageInput"><span aria-hidden="true">📷</span><span data-i18n="postAddPhoto">Add photo</span></label>
           <input id="postImageInput" type="file" accept="image/jpeg,image/png,image/webp">
@@ -181,14 +179,8 @@
     const imageInput=document.getElementById('postImageInput'), preview=document.getElementById('postImagePreview');
     const previewImage=document.getElementById('postImagePreviewImg'), removeImage=document.getElementById('removePostImage');
     const feed=document.getElementById('postFeed'), count=document.getElementById('postCount');
-    const languageSelect=document.getElementById('homeLanguageSelect');
     let posts=[], state='loading', selectedImage=null, previewUrl=null, submitting=false;
     const t=k=>window.MNFGI18N?.t(k)||k;
-    Object.entries(window.MNFGI18N?.languages||{en:'English',bn:'বাংলা'}).forEach(([code,name])=>{
-      const option=document.createElement('option');option.value=code;option.textContent=name;languageSelect.append(option);
-    });
-    languageSelect.value=window.MNFGI18N?.getLanguage()||'en';
-    languageSelect.addEventListener('change',()=>window.MNFGI18N?.setLanguage(languageSelect.value));
     const updatePublishState=()=>{publish.disabled=submitting||(!input.value.trim()&&!selectedImage);};
     const showState=(s,k)=>{state=s;feed.replaceChildren();const el=document.createElement('div');el.className='feed-state'+(s==='error'?' error':'');el.dataset.i18n=k;el.textContent=s==='error'?'পোস্ট লোড করা যায়নি। আবার চেষ্টা করুন।':t(k);feed.append(el);};
     const relativeTime=v=>{
@@ -227,7 +219,7 @@
           menu.append(del);menuWrap.append(trigger,menu);meta.append(menuWrap);
         }
         card.append(meta);
-        if(p.content){const body=document.createElement('p');body.className='post-content';body.textContent=p.content;card.append(body);}
+        if(p.content){const body=document.createElement('p');body.className='post-content';body.dir='auto';body.textContent=p.content;card.append(body);}
         if(p.image_url){const image=document.createElement('img');image.className='post-feed-image';image.src=p.image_url;image.alt=t('postImagePreview');image.loading='lazy';image.onerror=()=>image.remove();card.append(image);}
         feed.append(card);
       });
@@ -298,7 +290,7 @@
       finally{submitting=false;publish.textContent=t('postPublish');updatePublishState();}
     });
     window.addEventListener('mnfg:languagechange',()=>{
-      window.MNFGI18N?.apply();languageSelect.value=window.MNFGI18N?.getLanguage()||'en';
+      window.MNFGI18N?.apply();
       count.textContent=input.value.length+' / 5000';previewImage.alt=t('postImagePreview');publish.textContent=submitting&&selectedImage?t('postUploading'):t('postPublish');updateDeleteDialogText();
       if(state==='ready')render();else if(state==='loading')showState('loading','postLoading');else if(state==='empty')showState('empty','postEmpty');else if(state==='error')showState('error','postLoadError');
     });
