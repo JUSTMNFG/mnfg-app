@@ -202,6 +202,11 @@ class ResetPasswordRequest(BaseModel):
     new_password: str = Field(min_length=6, max_length=128)
 
 
+
+class PostCreateRequest(BaseModel):
+    content: str = Field(max_length=5000)
+
+
 # ---------------------------------------------------------------------------
 # General helpers
 # ---------------------------------------------------------------------------
@@ -1925,3 +1930,134 @@ async def audio_list_voice_messages(
         item["audio_url"] = await voice_signed_url(http, settings, item.pop("storage_path"))
         messages.append(item)
     return {"voice_messages": messages}
+
+
+
+# ---------------------------------------------------------------------------
+# MNFG text-only posts API
+# ---------------------------------------------------------------------------
+
+@app.post("/posts", status_code=201)
+async def create_post(
+    body: PostCreateRequest,
+    current: Annotated[CurrentSession, Depends(get_current_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    content = body.content.strip()
+    if not content:
+        raise HTTPException(status_code=422, detail="পোস্টের লেখা খালি রাখা যাবে না।")
+    if len(content) > 5000:
+        raise HTTPException(status_code=422, detail="পোস্ট সর্বোচ্চ ৫০০০ অক্ষরের হতে পারবে।")
+
+    async with pool.acquire() as connection:
+        row = await connection.fetchrow(
+            """
+            INSERT INTO public.mnfg_posts (user_id, content)
+            VALUES ($1, $2)
+            RETURNING id, user_id, content, created_at
+            """,
+            uuid.UUID(current.user_id),
+            content,
+        )
+        author = await connection.fetchrow(
+            """
+            SELECT
+                COALESCE(NULLIF(raw_user_meta_data->>'full_name', ''), 'MNFG User') AS author_name,
+                NULLIF(raw_user_meta_data->>'profile_photo', '') AS profile_photo
+            FROM auth.users
+            WHERE id = $1
+            """,
+            uuid.UUID(current.user_id),
+        )
+
+    return {
+        "post": {
+            "id": str(row["id"]),
+            "user_id": str(row["user_id"]),
+            "content": row["content"],
+            "created_at": row["created_at"],
+            "author_name": author["author_name"] if author else "MNFG User",
+            "profile_photo": author["profile_photo"] if author else None,
+            "is_own": True,
+        }
+    }
+
+
+@app.get("/posts/feed")
+async def get_posts_feed(
+    current: Annotated[CurrentSession, Depends(get_current_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+    limit: int = Query(default=20, ge=1, le=50),
+    offset: int = Query(default=0, ge=0),
+):
+    async with pool.acquire() as connection:
+        rows = await connection.fetch(
+            """
+            SELECT
+                p.id,
+                p.user_id,
+                p.content,
+                p.created_at,
+                COALESCE(NULLIF(u.raw_user_meta_data->>'full_name', ''), 'MNFG User') AS author_name,
+                NULLIF(u.raw_user_meta_data->>'profile_photo', '') AS profile_photo
+            FROM public.mnfg_posts AS p
+            JOIN auth.users AS u ON u.id = p.user_id
+            ORDER BY p.created_at DESC, p.id DESC
+            LIMIT $1 OFFSET $2
+            """,
+            limit + 1,
+            offset,
+        )
+
+    has_more = len(rows) > limit
+    posts = [
+        {
+            "id": str(row["id"]),
+            "user_id": str(row["user_id"]),
+            "content": row["content"],
+            "created_at": row["created_at"],
+            "author_name": row["author_name"],
+            "profile_photo": row["profile_photo"],
+            "is_own": str(row["user_id"]) == current.user_id,
+        }
+        for row in rows[:limit]
+    ]
+
+    return {
+        "posts": posts,
+        "pagination": {
+            "limit": limit,
+            "offset": offset,
+            "has_more": has_more,
+            "next_offset": offset + limit if has_more else None,
+        },
+    }
+
+
+@app.delete("/posts/{post_id}")
+async def delete_post(
+    post_id: str,
+    current: Annotated[CurrentSession, Depends(get_current_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    try:
+        post_uuid = uuid.UUID(post_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="পোস্ট পাওয়া যায়নি।")
+
+    async with pool.acquire() as connection:
+        deleted_id = await connection.fetchval(
+            """
+            DELETE FROM public.mnfg_posts
+            WHERE id = $1 AND user_id = $2
+            RETURNING id
+            """,
+            post_uuid,
+            uuid.UUID(current.user_id),
+        )
+
+    if not deleted_id:
+        # Same response for missing posts and posts owned by another user.
+        raise HTTPException(status_code=404, detail="পোস্ট পাওয়া যায়নি।")
+
+    return {"deleted": True, "post_id": str(deleted_id)}
