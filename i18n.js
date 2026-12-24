@@ -635,7 +635,8 @@ dz:{postAddPhoto:"པར་ཁ་སྐོང་འབད",postRemovePhoto:"པ�
 Object.entries(postImageText).forEach(([code,values])=>Object.assign(L[code],values));
 
 function ensureGlobalLanguagePicker(){
-  if(document.getElementById('languageSelect')||document.getElementById('homeLanguageSelect')||document.querySelector('.language-picker')||!document.body||document.getElementById('mnfgGlobalLanguage'))return;
+  // Home's post composer must not require or display a language selector.
+  if(document.querySelector('.posts-area')||document.getElementById('languageSelect')||document.getElementById('homeLanguageSelect')||document.querySelector('.language-picker')||!document.body||document.getElementById('mnfgGlobalLanguage'))return;
   const style=document.createElement('style');
   style.textContent='#mnfgGlobalLanguage{position:fixed;z-index:1000;top:10px;right:10px;max-width:calc(100vw - 20px)}#mnfgGlobalLanguage.mnfg-language-inline{position:static;z-index:auto;max-width:145px;flex:none}#mnfgGlobalLanguage select{max-width:100%;min-width:0;border:1px solid #d5e4d9;border-radius:10px;background:#fff;color:#17452c;padding:8px 10px;font:600 12px Arial,sans-serif;box-shadow:0 3px 12px rgba(0,45,20,.15)}html[dir=rtl] #mnfgGlobalLanguage{right:auto;left:10px}';
   document.head.append(style);
