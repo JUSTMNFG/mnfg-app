@@ -40,9 +40,10 @@
     .nav-fixed { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #08783d; text-decoration: none; font-size: 9px; line-height: 1.1; font-weight: 800; text-align: center; white-space: normal; overflow-wrap: anywhere; }
     .nav-home { border-right: 1px solid rgba(7,105,52,.16); }
     .nav-notifications { border-left: 1px solid rgba(7,105,52,.16); }
-    .nav-scroll { display: flex; flex: 3 1 0; min-width: 0; overflow: hidden; }
-    .nav-item { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0 2px; color: #385b4b; text-decoration: none; font-size: 9px; line-height: 1.1; font-weight: 700; text-align: center; white-space: normal; overflow-wrap: anywhere; }
-    .nav-icon { font-size: 18px; line-height: 1; }
+    .nav-scroll { display: flex; flex: 1 1 auto; min-width: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    .nav-scroll::-webkit-scrollbar { display: none; }
+    .nav-item { flex: 0 0 68px; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0 3px; color: #385b4b; text-decoration: none; font-size: 9px; line-height: 1.1; font-weight: 700; text-align: center; white-space: normal; }
+    .nav-icon { font-size: 20px; line-height: 1; }
     @media (min-width: 700px) { .bottom-nav { left: 50%; right: auto; width: min(100%, 900px); transform: translateX(-50%); border-radius: 16px 16px 0 0; } }
     .nav-fixed:focus-visible, .nav-item:focus-visible { outline: 2px solid #0d6b38; outline-offset: -3px; border-radius: 8px; }
     @media (min-width: 700px) { .bottom-nav { left: 50%; right: auto; width: min(100%, 900px); transform: translateX(-50%); border-radius: 18px 18px 0 0; } }
@@ -158,21 +159,32 @@
     <a class="nav-fixed nav-home" href="home.html" aria-current="page">
       <span class="nav-icon">⌂</span><span data-i18n="home">Home</span>
     </a>
-    <div class="nav-scroll" id="middleNavigation" aria-label="More navigation">
-      <a class="nav-item" href="online-gallery.html"><span class="nav-icon">☁️</span><span>Online Gallery</span></a>
-      <a class="nav-item" href="#postForm" id="navCreatePost"><span class="nav-icon">＋</span><span>Create</span></a>
-      <a class="nav-item" href="profile.html"><span class="nav-icon">👤</span><span data-i18n="profile">Profile</span></a>
-    </div>
+    <div class="nav-scroll" id="middleNavigation" aria-label="More navigation"></div>
     <a class="nav-fixed nav-notifications" href="notifications.html">
       <span class="nav-icon">🔔</span><span>Notification</span>
     </a>
   </nav>
   <script>
-    document.getElementById("navCreatePost").addEventListener("click", event => {
-      event.preventDefault();
-      const composer = document.getElementById("postForm");
-      composer?.classList.remove("is-collapsed", "composer-hidden");
-      document.getElementById("postContent")?.focus();
+    const MNFG_HOME_NAV_ITEMS = [
+      { label: "Audio", icon: "🎧", href: "audio.html" },
+      { label: "Local Gallery", icon: "▧", href: "gallery.html" },
+      { label: "Online Gallery", icon: "☁️", href: "online-gallery.html" },
+      { label: "পর্যটক", icon: "📍", href: "tourist.html" },
+      { label: "Settings", labelKey: "settings", icon: "⚙️", href: "settings.html" }
+    ];
+    const middleNavigation = document.getElementById("middleNavigation");
+    MNFG_HOME_NAV_ITEMS.forEach(item => {
+      const link = document.createElement("a");
+      link.className = "nav-item";
+      link.href = item.href;
+      const icon = document.createElement("span");
+      icon.className = "nav-icon";
+      icon.textContent = item.icon;
+      const label = document.createElement("span");
+      label.textContent = item.labelKey ? (window.MNFGI18N?.t(item.labelKey) || item.label) : item.label;
+      if (item.labelKey) label.dataset.i18n = item.labelKey;
+      link.append(icon, label);
+      middleNavigation.appendChild(link);
     });
   </script>
   <script>(async()=>{try{const r=await fetch('https://mnfg-app.onrender.com/auth/me',{credentials:'include',headers:{Accept:'application/json'}});if(!r.ok){location.replace('login.html');return;}const d=await r.json();if(!d.profile_complete){location.replace('account-complete.html');return;}const profileResponse=await fetch('https://mnfg-app.onrender.com/account/me',{credentials:'include',headers:{Accept:'application/json'}});if(!profileResponse.ok)throw Error('Profile load failed');const profileData=await profileResponse.json(),profile=profileData.profile||{};const composerAvatar=document.getElementById('postComposerAvatar');if(composerAvatar){if(profile.profile_photo){const composerImage=document.createElement('img');composerImage.src=profile.profile_photo;composerImage.alt='';composerAvatar.replaceChildren(composerImage)}else composerAvatar.textContent=(profile.full_name||'C').trim().charAt(0).toUpperCase()||'C';}document.body.style.visibility='visible';window.MNFGI18N?.apply();}catch(_){location.replace('login.html');}})();</script>
