@@ -25,8 +25,12 @@
       align-items: center;
       justify-content: flex-start;
       gap: 14px;
-      padding: 72px 20px 104px;
+      padding: 72px 20px calc(120px + env(safe-area-inset-bottom));
+      height: 100vh;
+      height: 100dvh;
+      min-height: 0;
       overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
       background: radial-gradient(ellipse at center, rgba(255,255,255,.98) 0%, rgba(255,255,255,.9) 38%, rgba(255,255,255,.12) 100%);
     }
     .topbar { position: absolute; top: 16px; left: 20px; right: 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -71,7 +75,7 @@
     #postImageInput{display:none}
     .post-image-preview{position:relative;max-width:100%;padding:8px;border:1px solid #dce9df;border-radius:12px;background:#f7fbf7}
     .post-image-preview[hidden]{display:none}
-    .post-image-preview img{display:block;max-width:100%;max-height:320px;margin:auto;border-radius:8px;object-fit:contain}
+    .post-image-preview img{display:block;width:100%;height:clamp(140px,32vh,220px);max-width:100%;margin:auto;border-radius:8px;object-fit:cover}
     .post-image-remove{margin-top:8px;border:0;border-radius:8px;background:#fff0ef;color:#b42318;padding:7px 10px;font-size:12px;font-weight:800;cursor:pointer}
     .post-feed-image{display:block;width:100%;max-height:560px;margin-top:12px;border-radius:12px;object-fit:contain;background:#f4f7f4}
     .post-composer-footer{display:flex;justify-content:flex-end;align-items:center;gap:10px}
@@ -128,11 +132,11 @@
           <label class="post-photo-picker" for="postImageInput"><span aria-hidden="true">📷</span><span data-i18n="postAddPhoto">Add photo</span></label>
           <input id="postImageInput" type="file" accept="image/jpeg,image/png,image/webp">
         </div>
+        <div class="post-composer-footer"><span class="post-count" id="postCount">0 / 5000</span><button class="post-publish" id="publishPost" type="submit" data-i18n="postPublish">Publish</button></div>
         <div class="post-image-preview" id="postImagePreview" hidden>
           <img id="postImagePreviewImg" alt="Image preview">
           <button class="post-image-remove" id="removePostImage" type="button" data-i18n="postRemovePhoto">Remove photo</button>
         </div>
-        <div class="post-composer-footer"><span class="post-count" id="postCount">0 / 5000</span><button class="post-publish" id="publishPost" type="submit" data-i18n="postPublish">Publish</button></div>
       </form>
       <h2 class="feed-heading" data-i18n="postFeed">Feed</h2>
       <div class="feed-list" id="postFeed" aria-live="polite"><div class="feed-state" data-i18n="postLoading">Loading posts...</div></div>
