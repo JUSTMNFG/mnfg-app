@@ -2085,6 +2085,11 @@ async def create_post(
     ):
         raise HTTPException(status_code=422, detail="ছবির তথ্য সঠিক নয়।")
 
+    image_url = (
+        await post_image_signed_url(http, settings, image_path)
+        if image_path else None
+    )
+
     async with pool.acquire() as connection:
         row = await connection.fetchrow(
             """
@@ -2107,10 +2112,6 @@ async def create_post(
             uuid.UUID(current.user_id),
         )
 
-    image_url = (
-        await post_image_signed_url(http, settings, row["image_path"])
-        if row["image_path"] else None
-    )
     return {
         "post": {
             "id": str(row["id"]),
