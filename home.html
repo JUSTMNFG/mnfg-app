@@ -120,7 +120,7 @@
         </svg>
         <h1>MNFG <span>One Line</span></h1>
       </div>
-      <select id="homeLanguageSelect" aria-label="Language"></select>
+      <select id="homeLanguageSelect" aria-label="Language" data-i18n-aria="language"></select>
     </header>
     <section class="customer-profile" aria-label="Customer profile"><div class="customer-avatar" id="customerAvatar">C</div><div class="customer-copy"><p class="customer-name" id="customerName">Customer</p><p class="customer-label" data-i18n="account">Customer Account</p></div></section>
     <section class="posts-area" aria-label="Posts">
@@ -189,7 +189,7 @@
     languageSelect.value=window.MNFGI18N?.getLanguage()||'en';
     languageSelect.addEventListener('change',()=>window.MNFGI18N?.setLanguage(languageSelect.value));
     const updatePublishState=()=>{publish.disabled=submitting||(!input.value.trim()&&!selectedImage);};
-    const showState=(s,k)=>{state=s;feed.replaceChildren();const el=document.createElement('div');el.className='feed-state'+(s==='error'?' error':'');el.dataset.i18n=k;el.textContent=t(k);feed.append(el);};
+    const showState=(s,k)=>{state=s;feed.replaceChildren();const el=document.createElement('div');el.className='feed-state'+(s==='error'?' error':'');el.dataset.i18n=k;el.textContent=s==='error'?'পোস্ট লোড করা যায়নি। আবার চেষ্টা করুন।':t(k);feed.append(el);};
     const relativeTime=v=>{
       const date=new Date(v);if(Number.isNaN(date.getTime()))return '';
       const seconds=(date.getTime()-Date.now())/1000,abs=Math.abs(seconds);
@@ -298,7 +298,7 @@
     });
     window.addEventListener('mnfg:languagechange',()=>{
       window.MNFGI18N?.apply();languageSelect.value=window.MNFGI18N?.getLanguage()||'en';
-      count.textContent=input.value.length+' / 5000';updateDeleteDialogText();
+      count.textContent=input.value.length+' / 5000';previewImage.alt=t('postImagePreview');publish.textContent=submitting&&selectedImage?t('postUploading'):t('postPublish');updateDeleteDialogText();
       if(state==='ready')render();else if(state==='loading')showState('loading','postLoading');else if(state==='empty')showState('empty','postEmpty');else if(state==='error')showState('error','postLoadError');
     });
     publish.disabled=true;load();
