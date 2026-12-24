@@ -156,7 +156,7 @@
       { label: "Local Gallery", icon: "▧", href: "gallery.html" },
       { label: "Online Gallery", icon: "☁️", href: "online-gallery.html" },
       { label: "পর্যটক", icon: "📍", href: "tourist.html" },
-      { label: "Settings", icon: "⚙️", href: "settings.html" }
+      { label: "Settings", labelKey: "settings", icon: "⚙️", href: "settings.html" }
     ];
     const middleNavigation = document.getElementById("middleNavigation");
     MNFG_HOME_NAV_ITEMS.forEach(item => {
@@ -167,7 +167,7 @@
       icon.className = "nav-icon";
       icon.textContent = item.icon;
       const label = document.createElement("span");
-      label.textContent = item.label;
+      label.textContent = item.labelKey ? (window.MNFGI18N?.t(item.labelKey) || item.label) : item.label;\n      if (item.labelKey) label.dataset.i18n = item.labelKey;
       link.append(icon, label);
       middleNavigation.appendChild(link);
     });
