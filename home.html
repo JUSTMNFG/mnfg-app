@@ -167,7 +167,8 @@
       icon.className = "nav-icon";
       icon.textContent = item.icon;
       const label = document.createElement("span");
-      label.textContent = item.labelKey ? (window.MNFGI18N?.t(item.labelKey) || item.label) : item.label;\n      if (item.labelKey) label.dataset.i18n = item.labelKey;
+      label.textContent = item.labelKey ? (window.MNFGI18N?.t(item.labelKey) || item.label) : item.label;
+      if (item.labelKey) label.dataset.i18n = item.labelKey;
       link.append(icon, label);
       middleNavigation.appendChild(link);
     });
