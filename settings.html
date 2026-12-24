@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <script src="i18n.js?v=20261224-saved-items-1"></script>
+  <script src="i18n.js?v=1.0.2-settings-nav"></script>
   <style>
     :root{--green:#06733b;--green2:#10944b;--lime:#3fd158;--text:#173c27;--muted:#718477;--line:#e5eee7;--soft:#eaf6ec}
     *{box-sizing:border-box}
@@ -19,7 +19,7 @@
     .brand svg{width:43px;height:31px;flex:none}
     .back{width:40px;height:40px;border:0;border-radius:13px;background:var(--soft);color:var(--green);font-size:22px;display:grid;place-items:center}
     main{padding:22px}
-    .profile{display:flex;align-items:center;gap:14px;padding:16px;background:#fff;border:1px solid var(--line);border-radius:19px;margin-bottom:22px}
+    .profile{display:flex;align-items:center;gap:14px;padding:16px;background:#fff;border:1px solid var(--line);border-radius:19px;margin-bottom:22px}.profile-link{color:inherit;text-decoration:none;cursor:pointer}.profile-link:focus-visible{outline:2px solid #15934a;outline-offset:3px}
     .avatar{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#dff5e4,#bcebc7);color:#08783d;font-size:24px;font-weight:800}
     .profile-name{font-size:16px;font-weight:800;margin:0 0 4px}
     .profile-caption{font-size:12px;color:var(--muted);margin:0}
@@ -136,17 +136,17 @@
         <svg viewBox="0 0 120 80" fill="none" role="img" aria-label="MNFG logo"><path d="M27 62V19C27 16.5 29.5 15 31.8 16.2L60 36L49 44.5L39 36.5V62H27Z" fill="#0a783d"/><path d="M93 62V19C93 16.5 90.5 15 88.2 16.2L60 36L71 44.5L81 36.5V62H93Z" fill="#17b54a"/><path d="M23 36C12 44 10 58 24 66C42 76 78 66 102 35C82 58 46 65 29 57C20 53 19 45 23 36Z" fill="#22c751"/></svg>
         <span>MNFG One Line</span>
       </div>
-      <div class="back" aria-label="Back" title="Back">‹</div>
+      <button class="back" id="settingsBackButton" type="button" aria-label="Back" title="Back">‹</button>
     </header>
     <main>
-      <section class="profile" aria-label="Customer profile">
+      <a class="profile profile-link" href="profile.html" aria-label="Open profile">
         <div class="avatar" id="settingsAvatar" aria-hidden="true">C</div>
         <div>
           <p class="profile-name" id="settingsProfileName" data-i18n="name">Customer Name</p>
           <p class="profile-caption" data-i18n="profile">Account Profile</p>
         </div>
         <span class="profile-arrow" aria-hidden="true">›</span>
-      </section>
+      </a>
 
       <h1 data-i18n="settings">Settings</h1>
       <p class="subtitle" data-i18n="manage">Manage your app preferences</p>
@@ -275,6 +275,20 @@
         {n:49,name:"Svenska",flag:"se",code:"sv"},
         {n:50,name:"Polski",flag:"pl",code:"pl"}
       ];
+
+      const backButton = document.getElementById("settingsBackButton");
+      backButton.addEventListener("click", () => {
+        const previousUrl = document.referrer;
+        if (previousUrl) {
+          try {
+            if (new URL(previousUrl).origin === window.location.origin) {
+              window.history.back();
+              return;
+            }
+          } catch (_) {}
+        }
+        window.location.assign("home.html");
+      });
 
       const API_BASE_URL = "https://mnfg-app.onrender.com";
       const accountLogoutButton = document.getElementById("accountLogoutButton");
