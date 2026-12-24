@@ -204,7 +204,8 @@ class ResetPasswordRequest(BaseModel):
 
 
 class PostCreateRequest(BaseModel):
-    content: str = Field(max_length=5000)
+    content: str | None = Field(default=None, max_length=5000)
+    image_path: str | None = Field(default=None, max_length=180)
 
 
 # ---------------------------------------------------------------------------
@@ -574,9 +575,51 @@ async def create_application_session(
     return str(session_id)
 
 
+POST_IMAGES_BUCKET = "mnfg-post-images"
+POST_IMAGE_MAX_BYTES = 5 * 1024 * 1024
+
+
+async def ensure_post_images_bucket(http: httpx.AsyncClient, settings: Settings) -> None:
+    url = f"{settings.supabase_url}/storage/v1/bucket"
+    headers = supabase_headers(settings, admin=True)
+    options = {
+        "id": POST_IMAGES_BUCKET,
+        "name": POST_IMAGES_BUCKET,
+        "public": True,
+        "file_size_limit": POST_IMAGE_MAX_BYTES,
+        "allowed_mime_types": ["image/webp"],
+    }
+    response = await http.post(url, headers=headers, json=options)
+    if response.status_code == 409:
+        current = await http.get(f"{url}/{POST_IMAGES_BUCKET}", headers=headers)
+        if current.is_error:
+            raise RuntimeError("Could not verify the MNFG post image bucket.")
+        bucket = current.json()
+        if (
+            bucket.get("public") is not True
+            or bucket.get("file_size_limit") != POST_IMAGE_MAX_BYTES
+            or bucket.get("allowed_mime_types") != ["image/webp"]
+        ):
+            updated = await http.put(
+                f"{url}/{POST_IMAGES_BUCKET}",
+                headers=headers,
+                json={
+                    "public": True,
+                    "file_size_limit": POST_IMAGE_MAX_BYTES,
+                    "allowed_mime_types": ["image/webp"],
+                },
+            )
+            if updated.is_error:
+                raise RuntimeError("Could not configure the MNFG post image bucket.")
+    elif response.is_error:
+        raise RuntimeError(
+            f"Could not create the MNFG post image bucket (HTTP {response.status_code})."
+        )
+
+
 # ---------------------------------------------------------------------------
 # FastAPI lifecycle and app
-# ---------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -594,6 +637,7 @@ async def lifespan(app: FastAPI):
 
     try:
         await create_otp_table(pool)
+        await ensure_post_images_bucket(http, settings)
         yield
     finally:
         await http.aclose()
@@ -1937,27 +1981,89 @@ async def audio_list_voice_messages(
 # MNFG text-only posts API
 # ---------------------------------------------------------------------------
 
+@app.post("/posts/image-upload", status_code=201)
+async def upload_post_image(
+    request: Request,
+    current: Annotated[CurrentSession, Depends(get_current_session)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+    http: Annotated[httpx.AsyncClient, Depends(get_http)],
+):
+    content_type = request.headers.get("content-type", "").split(";", 1)[0].lower()
+    if content_type != "image/webp":
+        raise HTTPException(status_code=415, detail="ছবিটি WebP ফরম্যাটে পাঠাতে হবে।")
+
+    content_length = request.headers.get("content-length")
+    if content_length:
+        try:
+            if int(content_length) > POST_IMAGE_MAX_BYTES:
+                raise HTTPException(status_code=413, detail="ছবির আকার ৫ MB-এর বেশি।")
+        except ValueError:
+            raise HTTPException(status_code=400, detail="ছবির তথ্য সঠিক নয়।")
+
+    chunks = bytearray()
+    async for chunk in request.stream():
+        chunks.extend(chunk)
+        if len(chunks) > POST_IMAGE_MAX_BYTES:
+            raise HTTPException(status_code=413, detail="ছবির আকার ৫ MB-এর বেশি।")
+
+    image_bytes = bytes(chunks)
+    if len(image_bytes) < 16 or image_bytes[:4] != b"RIFF" or image_bytes[8:12] != b"WEBP":
+        raise HTTPException(status_code=415, detail="সঠিক WebP ছবি নির্বাচন করুন।")
+
+    image_path = f"{current.user_id}/{uuid.uuid4().hex}.webp"
+    storage_url = (
+        f"{settings.supabase_url}/storage/v1/object/"
+        f"{POST_IMAGES_BUCKET}/{quote(image_path, safe='/')}"
+    )
+    try:
+        response = await http.post(
+            storage_url,
+            headers={
+                **supabase_headers(settings, admin=True),
+                "Content-Type": "image/webp",
+                "x-upsert": "false",
+            },
+            content=image_bytes,
+        )
+    except httpx.HTTPError:
+        raise HTTPException(status_code=503, detail="ছবি আপলোড করা যায়নি। আবার চেষ্টা করুন。")
+
+    if response.is_error:
+        logger.error("Post image upload failed with Storage HTTP %s", response.status_code)
+        raise HTTPException(status_code=502, detail="ছবি আপলোড করা যায়নি। আবার চেষ্টা করুন।")
+
+    return {"image_path": image_path}
+
+
 @app.post("/posts", status_code=201)
 async def create_post(
     body: PostCreateRequest,
     current: Annotated[CurrentSession, Depends(get_current_session)],
     pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
 ):
-    content = body.content.strip()
-    if not content:
-        raise HTTPException(status_code=422, detail="পোস্টের লেখা খালি রাখা যাবে না।")
+    content = (body.content or "").strip()
+    image_path = (body.image_path or "").strip() or None
+    if not content and not image_path:
+        raise HTTPException(status_code=422, detail="লেখা অথবা একটি ছবি যোগ করুন।")
     if len(content) > 5000:
         raise HTTPException(status_code=422, detail="পোস্ট সর্বোচ্চ ৫০০০ অক্ষরের হতে পারবে।")
+    if image_path and not re.fullmatch(
+        rf"{re.escape(current.user_id)}/[0-9a-f]{{32}}\.webp",
+        image_path,
+    ):
+        raise HTTPException(status_code=422, detail="ছবির তথ্য সঠিক নয়।")
 
     async with pool.acquire() as connection:
         row = await connection.fetchrow(
             """
-            INSERT INTO public.mnfg_posts (user_id, content)
-            VALUES ($1, $2)
-            RETURNING id, user_id, content, created_at
+            INSERT INTO public.mnfg_posts (user_id, content, image_path)
+            VALUES ($1, $2, $3)
+            RETURNING id, user_id, content, image_path, created_at
             """,
             uuid.UUID(current.user_id),
-            content,
+            content or None,
+            image_path,
         )
         author = await connection.fetchrow(
             """
@@ -1970,11 +2076,18 @@ async def create_post(
             uuid.UUID(current.user_id),
         )
 
+    image_url = (
+        f"{settings.supabase_url}/storage/v1/object/public/"
+        f"{POST_IMAGES_BUCKET}/{quote(row['image_path'], safe='/')}"
+        if row["image_path"] else None
+    )
     return {
         "post": {
             "id": str(row["id"]),
             "user_id": str(row["user_id"]),
             "content": row["content"],
+            "image_path": row["image_path"],
+            "image_url": image_url,
             "created_at": row["created_at"],
             "author_name": author["author_name"] if author else "MNFG User",
             "profile_photo": author["profile_photo"] if author else None,
@@ -1987,6 +2100,7 @@ async def create_post(
 async def get_posts_feed(
     current: Annotated[CurrentSession, Depends(get_current_session)],
     pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
     limit: int = Query(default=20, ge=1, le=50),
     offset: int = Query(default=0, ge=0),
 ):
@@ -1997,6 +2111,7 @@ async def get_posts_feed(
                 p.id,
                 p.user_id,
                 p.content,
+                p.image_path,
                 p.created_at,
                 COALESCE(NULLIF(u.raw_user_meta_data->>'full_name', ''), 'MNFG User') AS author_name,
                 NULLIF(u.raw_user_meta_data->>'profile_photo', '') AS profile_photo
@@ -2010,18 +2125,24 @@ async def get_posts_feed(
         )
 
     has_more = len(rows) > limit
-    posts = [
-        {
+    posts = []
+    for row in rows[:limit]:
+        image_url = (
+            f"{settings.supabase_url}/storage/v1/object/public/"
+            f"{POST_IMAGES_BUCKET}/{quote(row['image_path'], safe='/')}"
+            if row["image_path"] else None
+        )
+        posts.append({
             "id": str(row["id"]),
             "user_id": str(row["user_id"]),
             "content": row["content"],
+            "image_path": row["image_path"],
+            "image_url": image_url,
             "created_at": row["created_at"],
             "author_name": row["author_name"],
             "profile_photo": row["profile_photo"],
             "is_own": str(row["user_id"]) == current.user_id,
-        }
-        for row in rows[:limit]
-    ]
+        })
 
     return {
         "posts": posts,
@@ -2039,6 +2160,8 @@ async def delete_post(
     post_id: str,
     current: Annotated[CurrentSession, Depends(get_current_session)],
     pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+    http: Annotated[httpx.AsyncClient, Depends(get_http)],
 ):
     try:
         post_uuid = uuid.UUID(post_id)
@@ -2046,18 +2169,32 @@ async def delete_post(
         raise HTTPException(status_code=404, detail="পোস্ট পাওয়া যায়নি।")
 
     async with pool.acquire() as connection:
-        deleted_id = await connection.fetchval(
+        deleted = await connection.fetchrow(
             """
             DELETE FROM public.mnfg_posts
             WHERE id = $1 AND user_id = $2
-            RETURNING id
+            RETURNING id, image_path
             """,
             post_uuid,
             uuid.UUID(current.user_id),
         )
 
-    if not deleted_id:
-        # Same response for missing posts and posts owned by another user.
+    if not deleted:
         raise HTTPException(status_code=404, detail="পোস্ট পাওয়া যায়নি।")
 
-    return {"deleted": True, "post_id": str(deleted_id)}
+    if deleted["image_path"]:
+        storage_url = (
+            f"{settings.supabase_url}/storage/v1/object/"
+            f"{POST_IMAGES_BUCKET}/{quote(deleted['image_path'], safe='/')}"
+        )
+        try:
+            storage_response = await http.delete(
+                storage_url,
+                headers=supabase_headers(settings, admin=True),
+            )
+            if storage_response.is_error:
+                logger.warning("Deleted post image cleanup failed with Storage HTTP %s", storage_response.status_code)
+        except httpx.HTTPError:
+            logger.warning("Deleted post image cleanup request failed")
+
+    return {"deleted": True, "post_id": str(deleted["id"])}
