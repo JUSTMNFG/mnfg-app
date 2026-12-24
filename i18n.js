@@ -579,6 +579,74 @@ Object.assign(L.sat,{"postWrite":"ᱯᱚᱥᱴ ᱚᱞ ᱢᱮ...","postPublish":"
 Object.assign(L.mai,{"postWrite":"पोस्ट लिखू...","postPublish":"प्रकाशित करू","postFeed":"फीड","postDelete":"हटाउ","postConfirmDelete":"ई पोस्ट हटाबी?","postLoading":"पोस्ट लोड भ' रहल अछि...","postEmpty":"अखन पोस्ट नहि","postLoadError":"लोड नहि भेल। फेर प्रयास करू।","postPublishError":"प्रकाशित नहि भेल। फेर प्रयास करू।","postDeleteError":"हटाओल नहि गेल। फेर प्रयास करू।"});
 Object.assign(L.yue,{"postWrite":"寫一則帖文...","postPublish":"發布","postFeed":"動態","postDelete":"刪除","postConfirmDelete":"要刪除這則帖文嗎？","postLoading":"正在載入帖文...","postEmpty":"暫時未有帖文","postLoadError":"載入失敗，請重試。","postPublishError":"發布失敗，請重試。","postDeleteError":"刪除失敗，請重試。"});
 Object.assign(L.dz,{"postWrite":"གནས་ཚུལ་བྲིས...","postPublish":"དཔེ་སྐྲུན","postFeed":"བཞུར་རྒྱུན","postDelete":"བཏོན་གཏང","postConfirmDelete":"གནས་ཚུལ་འདི་བཏོན་གཏང་ནི་ཨིན་ན?","postLoading":"གནས་ཚུལ་ཚུ་ལེན་དོ...","postEmpty":"ད་ལྟོ་གནས་ཚུལ་མེད","postLoadError":"ལེན་མ་ཚུགས། ལོག་འབད།","postPublishError":"དཔེ་སྐྲུན་མ་ཚུགས། ལོག་འབད།","postDeleteError":"བཏོན་མ་ཚུགས། ལོག་འབད།"});
+
+const postImageText={
+en:{postAddPhoto:"Add photo",postRemovePhoto:"Remove photo",postUploading:"Uploading...",postImagePreview:"Image preview"},
+ar:{postAddPhoto:"إضافة صورة",postRemovePhoto:"إزالة الصورة",postUploading:"جارٍ الرفع...",postImagePreview:"معاينة الصورة"},
+bn:{postAddPhoto:"ছবি যোগ করুন",postRemovePhoto:"ছবি সরান",postUploading:"আপলোড হচ্ছে...",postImagePreview:"ছবির প্রিভিউ"},
+hi:{postAddPhoto:"फ़ोटो जोड़ें",postRemovePhoto:"फ़ोटो हटाएँ",postUploading:"अपलोड हो रहा है...",postImagePreview:"छवि पूर्वावलोकन"},
+es:{postAddPhoto:"Añadir foto",postRemovePhoto:"Quitar foto",postUploading:"Subiendo...",postImagePreview:"Vista previa de imagen"},
+fr:{postAddPhoto:"Ajouter une photo",postRemovePhoto:"Supprimer la photo",postUploading:"Téléversement...",postImagePreview:"Aperçu de l’image"},
+de:{postAddPhoto:"Foto hinzufügen",postRemovePhoto:"Foto entfernen",postUploading:"Wird hochgeladen...",postImagePreview:"Bildvorschau"},
+it:{postAddPhoto:"Aggiungi foto",postRemovePhoto:"Rimuovi foto",postUploading:"Caricamento...",postImagePreview:"Anteprima immagine"},
+pt:{postAddPhoto:"Adicionar foto",postRemovePhoto:"Remover foto",postUploading:"Enviando...",postImagePreview:"Prévia da imagem"},
+ru:{postAddPhoto:"Добавить фото",postRemovePhoto:"Удалить фото",postUploading:"Загрузка...",postImagePreview:"Предпросмотр изображения"},
+tr:{postAddPhoto:"Fotoğraf ekle",postRemovePhoto:"Fotoğrafı kaldır",postUploading:"Yükleniyor...",postImagePreview:"Görsel önizlemesi"},
+th:{postAddPhoto:"เพิ่มรูปภาพ",postRemovePhoto:"ลบรูปภาพ",postUploading:"กำลังอัปโหลด...",postImagePreview:"ตัวอย่างรูปภาพ"},
+ja:{postAddPhoto:"写真を追加",postRemovePhoto:"写真を削除",postUploading:"アップロード中...",postImagePreview:"画像プレビュー"},
+zh:{postAddPhoto:"添加图片",postRemovePhoto:"移除图片",postUploading:"正在上传...",postImagePreview:"图片预览"},
+id:{postAddPhoto:"Tambahkan foto",postRemovePhoto:"Hapus foto",postUploading:"Mengunggah...",postImagePreview:"Pratinjau gambar"},
+ko:{postAddPhoto:"사진 추가",postRemovePhoto:"사진 삭제",postUploading:"업로드 중...",postImagePreview:"이미지 미리보기"},
+ur:{postAddPhoto:"تصویر شامل کریں",postRemovePhoto:"تصویر ہٹائیں",postUploading:"اپ لوڈ ہو رہا ہے...",postImagePreview:"تصویر کا پیش منظر"},
+ta:{postAddPhoto:"படத்தைச் சேர்",postRemovePhoto:"படத்தை நீக்கு",postUploading:"பதிவேற்றுகிறது...",postImagePreview:"பட முன்னோட்டம்"},
+te:{postAddPhoto:"ఫోటో జోడించండి",postRemovePhoto:"ఫోటో తొలగించండి",postUploading:"అప్‌లోడ్ అవుతోంది...",postImagePreview:"చిత్ర ప్రివ్యూ"},
+vi:{postAddPhoto:"Thêm ảnh",postRemovePhoto:"Xóa ảnh",postUploading:"Đang tải lên...",postImagePreview:"Xem trước ảnh"},
+ms:{postAddPhoto:"Tambah foto",postRemovePhoto:"Buang foto",postUploading:"Sedang memuat naik...",postImagePreview:"Pratonton imej"},
+fil:{postAddPhoto:"Magdagdag ng larawan",postRemovePhoto:"Alisin ang larawan",postUploading:"Ina-upload...",postImagePreview:"Preview ng larawan"},
+nl:{postAddPhoto:"Foto toevoegen",postRemovePhoto:"Foto verwijderen",postUploading:"Uploaden...",postImagePreview:"Afbeeldingsvoorbeeld"},
+sv:{postAddPhoto:"Lägg till foto",postRemovePhoto:"Ta bort foto",postUploading:"Laddar upp...",postImagePreview:"Bildförhandsvisning"},
+pl:{postAddPhoto:"Dodaj zdjęcie",postRemovePhoto:"Usuń zdjęcie",postUploading:"Przesyłanie...",postImagePreview:"Podgląd obrazu"},
+ml:{postAddPhoto:"ഫോട്ടോ ചേർക്കുക",postRemovePhoto:"ഫോട്ടോ നീക്കുക",postUploading:"അപ്‌ലോഡ് ചെയ്യുന്നു...",postImagePreview:"ചിത്രത്തിന്റെ പ്രിവ്യൂ"},
+kn:{postAddPhoto:"ಫೋಟೋ ಸೇರಿಸಿ",postRemovePhoto:"ಫೋಟೋ ತೆಗೆದುಹಾಕಿ",postUploading:"ಅಪ್‌ಲೋಡ್ ಆಗುತ್ತಿದೆ...",postImagePreview:"ಚಿತ್ರದ ಪೂರ್ವವೀಕ್ಷಣೆ"},
+mr:{postAddPhoto:"फोटो जोडा",postRemovePhoto:"फोटो काढा",postUploading:"अपलोड होत आहे...",postImagePreview:"प्रतिमा पूर्वावलोकन"},
+gu:{postAddPhoto:"ફોટો ઉમેરો",postRemovePhoto:"ફોટો દૂર કરો",postUploading:"અપલોડ થઈ રહ્યું છે...",postImagePreview:"છબી પૂર્વાવલોકન"},
+pa:{postAddPhoto:"ਫੋਟੋ ਸ਼ਾਮਲ ਕਰੋ",postRemovePhoto:"ਫੋਟੋ ਹਟਾਓ",postUploading:"ਅੱਪਲੋਡ ਹੋ ਰਿਹਾ ਹੈ...",postImagePreview:"ਚਿੱਤਰ ਝਲਕ"},
+as:{postAddPhoto:"ফটো যোগ কৰক",postRemovePhoto:"ফটো আঁতৰাওক",postUploading:"আপলোড হৈ আছে...",postImagePreview:"ছবিৰ পূৰ্বদৰ্শন"},
+or:{postAddPhoto:"ଫଟୋ ଯୋଡନ୍ତୁ",postRemovePhoto:"ଫଟୋ ହଟାନ୍ତୁ",postUploading:"ଅପଲୋଡ୍ ହେଉଛି...",postImagePreview:"ଛବି ପୂର୍ବଦର୍ଶନ"},
+ne:{postAddPhoto:"तस्बिर थप्नुहोस्",postRemovePhoto:"तस्बिर हटाउनुहोस्",postUploading:"अपलोड हुँदैछ...",postImagePreview:"तस्बिर पूर्वावलोकन"},
+si:{postAddPhoto:"ඡායාරූපයක් එක් කරන්න",postRemovePhoto:"ඡායාරූපය ඉවත් කරන්න",postUploading:"උඩුගත වෙමින්...",postImagePreview:"රූප පෙරදසුන"},
+dv:{postAddPhoto:"ފޮޓޯ އިތުރުކުރޭ",postRemovePhoto:"ފޮޓޯ ފޮހެލާ",postUploading:"އަޕްލޯޑްވަނީ...",postImagePreview:"ފޮޓޯ ޕްރިވިއު"},
+fa:{postAddPhoto:"افزودن عکس",postRemovePhoto:"حذف عکس",postUploading:"در حال بارگذاری...",postImagePreview:"پیش‌نمایش تصویر"},
+ps:{postAddPhoto:"انځور زیات کړئ",postRemovePhoto:"انځور لرې کړئ",postUploading:"پورته کېږي...",postImagePreview:"د انځور مخکتنه"},
+ku:{postAddPhoto:"Wêne lê zêde bike",postRemovePhoto:"Wêne rake",postUploading:"Tê barkirin...",postImagePreview:"Pêşdîtina wêne"},
+he:{postAddPhoto:"הוסף תמונה",postRemovePhoto:"הסר תמונה",postUploading:"מעלה...",postImagePreview:"תצוגה מקדימה של תמונה"},
+hy:{postAddPhoto:"Ավելացնել լուսանկար",postRemovePhoto:"Հեռացնել լուսանկարը",postUploading:"Վերբեռնվում է...",postImagePreview:"Պատկերի նախադիտում"},
+az:{postAddPhoto:"Şəkil əlavə et",postRemovePhoto:"Şəkli sil",postUploading:"Yüklənir...",postImagePreview:"Şəklin önizləməsi"},
+ka:{postAddPhoto:"ფოტოს დამატება",postRemovePhoto:"ფოტოს წაშლა",postUploading:"იტვირთება...",postImagePreview:"სურათის წინასწარი ნახვა"},
+km:{postAddPhoto:"បន្ថែមរូបភាព",postRemovePhoto:"លុបរូបភាព",postUploading:"កំពុងផ្ទុកឡើង...",postImagePreview:"មើលរូបភាពជាមុន"},
+lo:{postAddPhoto:"ເພີ່ມຮູບ",postRemovePhoto:"ເອົາຮູບອອກ",postUploading:"ກຳລັງອັບໂຫຼດ...",postImagePreview:"ຕົວຢ່າງຮູບ"},
+my:{postAddPhoto:"ဓာတ်ပုံထည့်ရန်",postRemovePhoto:"ဓာတ်ပုံဖယ်ရှားရန်",postUploading:"တင်နေသည်...",postImagePreview:"ပုံအစမ်းကြည့်ရန်"},
+brx:{postAddPhoto:"फोटो खालाम",postRemovePhoto:"फोटो लांफिन",postUploading:"अपलोड जाबाय...",postImagePreview:"बिमुं नायबिजिरनाय"},
+sat:{postAddPhoto:"ᱯᱷᱚᱴᱚ ᱥᱮᱞᱮᱫ ᱢᱮ",postRemovePhoto:"ᱯᱷᱚᱴᱚ ᱚᱰᱚᱜ ᱢᱮ",postUploading:"ᱟᱯᱞᱚᱰ ᱦᱚᱪᱚᱜ...",postImagePreview:"ᱯᱷᱚᱴᱚ ᱧᱮᱞ"},
+mai:{postAddPhoto:"फोटो जोड़ू",postRemovePhoto:"फोटो हटाउ",postUploading:"अपलोड भ' रहल अछि...",postImagePreview:"चित्र पूर्वावलोकन"},
+yue:{postAddPhoto:"加入相片",postRemovePhoto:"移除相片",postUploading:"正在上載...",postImagePreview:"相片預覽"},
+dz:{postAddPhoto:"པར་ཁ་སྐོང་འབད",postRemovePhoto:"པར་བསུབ",postUploading:"ཡར་བསྐྱེད་འབད་དོ...",postImagePreview:"པར་སྔོན་ལྟ"}
+};
+Object.entries(postImageText).forEach(([code,values])=>Object.assign(L[code],values));
+
+function ensureGlobalLanguagePicker(){
+  if(document.getElementById('languageSelect')||document.querySelector('.language-picker')||!document.body||document.getElementById('mnfgGlobalLanguage'))return;
+  const style=document.createElement('style');
+  style.textContent='#mnfgGlobalLanguage{position:fixed;z-index:1000;top:10px;right:10px;max-width:calc(100vw - 20px)}#mnfgGlobalLanguage select{max-width:100%;border:1px solid #d5e4d9;border-radius:10px;background:#fff;color:#17452c;padding:8px 10px;font:600 12px Arial,sans-serif;box-shadow:0 3px 12px rgba(0,45,20,.15)}html[dir=rtl] #mnfgGlobalLanguage{right:auto;left:10px}';
+  document.head.append(style);
+  const wrap=document.createElement('div');wrap.id='mnfgGlobalLanguage';
+  const select=document.createElement('select');select.setAttribute('aria-label',t('language')||'Language');
+  Object.entries(names).forEach(([code,name])=>{const option=document.createElement('option');option.value=code;option.textContent=name;select.append(option);});
+  select.value=lang();select.addEventListener('change',()=>setLanguage(select.value));
+  window.addEventListener('mnfg:languagechange',()=>{select.value=lang();select.setAttribute('aria-label',t('language')||'Language');});
+  wrap.append(select);document.body.append(wrap);
+}
+
 window.MNFGI18N={t,apply,setLanguage,getLanguage:lang,languages:names};
-document.addEventListener('DOMContentLoaded',()=>apply());
+document.addEventListener('DOMContentLoaded',()=>{apply();ensureGlobalLanguagePicker();});
 })();
