@@ -610,7 +610,9 @@ async def post_image_signed_url(
 
 
 async def ensure_post_images_bucket(http: httpx.AsyncClient, settings: Settings) -> None:
+    """Best-effort Storage setup; an unavailable image bucket must not block API startup."""
     url = f"{settings.supabase_url}/storage/v1/bucket"
+    bucket_url = f"{url}/{POST_IMAGES_BUCKET}"
     headers = supabase_headers(settings, admin=True)
     options = {
         "id": POST_IMAGES_BUCKET,
@@ -619,11 +621,40 @@ async def ensure_post_images_bucket(http: httpx.AsyncClient, settings: Settings)
         "file_size_limit": POST_IMAGE_MAX_BYTES,
         "allowed_mime_types": ["image/webp"],
     }
-    response = await http.post(url, headers=headers, json=options)
-    if response.status_code == 409:
-        current = await http.get(f"{url}/{POST_IMAGES_BUCKET}", headers=headers)
-        if current.is_error:
-            raise RuntimeError("Could not verify the MNFG post image bucket.")
+
+    try:
+        # Check first: this bucket may already have been created manually or by
+        # an earlier deployment. Re-creating an existing bucket can return 400.
+        current = await http.get(bucket_url, headers=headers)
+
+        if current.status_code == 404:
+            created = await http.post(url, headers=headers, json=options)
+            if not created.is_error:
+                logger.info("MNFG post image bucket is ready.")
+                return
+
+            # Another instance may have created it between GET and POST.
+            current = await http.get(bucket_url, headers=headers)
+            if current.is_error:
+                logger.warning(
+                    "MNFG post image bucket could not be created or verified "
+                    "(create HTTP %s: %s; verify HTTP %s: %s). Image uploads "
+                    "will remain unavailable, but the API will continue starting.",
+                    created.status_code,
+                    created.text[:500],
+                    current.status_code,
+                    current.text[:500],
+                )
+                return
+        elif current.is_error:
+            logger.warning(
+                "Could not check MNFG post image bucket (HTTP %s: %s). "
+                "Skipping Storage setup; the API will continue starting.",
+                current.status_code,
+                current.text[:500],
+            )
+            return
+
         bucket = current.json()
         if (
             bucket.get("public") is not False
@@ -631,7 +662,7 @@ async def ensure_post_images_bucket(http: httpx.AsyncClient, settings: Settings)
             or bucket.get("allowed_mime_types") != ["image/webp"]
         ):
             updated = await http.put(
-                f"{url}/{POST_IMAGES_BUCKET}",
+                bucket_url,
                 headers=headers,
                 json={
                     "public": False,
@@ -640,10 +671,22 @@ async def ensure_post_images_bucket(http: httpx.AsyncClient, settings: Settings)
                 },
             )
             if updated.is_error:
-                raise RuntimeError("Could not configure the MNFG post image bucket.")
-    elif response.is_error:
-        raise RuntimeError(
-            f"Could not create the MNFG post image bucket (HTTP {response.status_code})."
+                logger.warning(
+                    "MNFG post image bucket exists but could not be configured "
+                    "(HTTP %s: %s). Image uploads may not work as expected; "
+                    "the API will continue starting.",
+                    updated.status_code,
+                    updated.text[:500],
+                )
+                return
+
+        logger.info("MNFG post image bucket is ready.")
+    except Exception:
+        # Storage is an optional feature dependency. Keep login, text posts,
+        # and the rest of the API available if Storage is temporarily unavailable.
+        logger.exception(
+            "Unexpected error while checking/configuring MNFG post image bucket. "
+            "Skipping Storage setup; the API will continue starting."
         )
 
 
