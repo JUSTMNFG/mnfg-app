@@ -579,13 +579,43 @@ POST_IMAGES_BUCKET = "mnfg-post-images"
 POST_IMAGE_MAX_BYTES = 5 * 1024 * 1024
 
 
+async def post_image_signed_url(
+    http: httpx.AsyncClient,
+    settings: Settings,
+    image_path: str,
+) -> str:
+    encoded_path = quote(image_path, safe="/")
+    try:
+        response = await http.post(
+            f"{settings.supabase_url}/storage/v1/object/sign/{POST_IMAGES_BUCKET}/{encoded_path}",
+            headers={
+                "apikey": settings.supabase_service_role_key,
+                "Authorization": f"Bearer {settings.supabase_service_role_key}",
+                "Content-Type": "application/json",
+            },
+            json={"expiresIn": 86400},
+        )
+    except httpx.HTTPError:
+        raise HTTPException(status_code=503, detail="ছবির লিংক তৈরি করা যায়নি। আবার চেষ্টা করুন।")
+    if response.is_error:
+        logger.error("Post image signed URL request failed with Storage HTTP %s", response.status_code)
+        raise HTTPException(status_code=502, detail="ছবির লিংক তৈরি করা যায়নি। আবার চেষ্টা করুন।")
+    data = response.json()
+    signed = data.get("signedURL") or data.get("signedUrl")
+    if not signed:
+        raise HTTPException(status_code=502, detail="ছবির লিংক তৈরি করা যায়নি। আবার চেষ্টা করুন।")
+    if signed.startswith("http://") or signed.startswith("https://"):
+        return signed
+    return f"{settings.supabase_url}/storage/v1{signed if signed.startswith('/') else '/' + signed}"
+
+
 async def ensure_post_images_bucket(http: httpx.AsyncClient, settings: Settings) -> None:
     url = f"{settings.supabase_url}/storage/v1/bucket"
     headers = supabase_headers(settings, admin=True)
     options = {
         "id": POST_IMAGES_BUCKET,
         "name": POST_IMAGES_BUCKET,
-        "public": True,
+        "public": False,
         "file_size_limit": POST_IMAGE_MAX_BYTES,
         "allowed_mime_types": ["image/webp"],
     }
@@ -596,7 +626,7 @@ async def ensure_post_images_bucket(http: httpx.AsyncClient, settings: Settings)
             raise RuntimeError("Could not verify the MNFG post image bucket.")
         bucket = current.json()
         if (
-            bucket.get("public") is not True
+            bucket.get("public") is not False
             or bucket.get("file_size_limit") != POST_IMAGE_MAX_BYTES
             or bucket.get("allowed_mime_types") != ["image/webp"]
         ):
@@ -604,7 +634,7 @@ async def ensure_post_images_bucket(http: httpx.AsyncClient, settings: Settings)
                 f"{url}/{POST_IMAGES_BUCKET}",
                 headers=headers,
                 json={
-                    "public": True,
+                    "public": False,
                     "file_size_limit": POST_IMAGE_MAX_BYTES,
                     "allowed_mime_types": ["image/webp"],
                 },
@@ -2041,6 +2071,7 @@ async def create_post(
     current: Annotated[CurrentSession, Depends(get_current_session)],
     pool: Annotated[asyncpg.Pool, Depends(get_pool)],
     settings: Annotated[Settings, Depends(get_app_settings)],
+    http: Annotated[httpx.AsyncClient, Depends(get_http)],
 ):
     content = (body.content or "").strip()
     image_path = (body.image_path or "").strip() or None
@@ -2077,8 +2108,7 @@ async def create_post(
         )
 
     image_url = (
-        f"{settings.supabase_url}/storage/v1/object/public/"
-        f"{POST_IMAGES_BUCKET}/{quote(row['image_path'], safe='/')}"
+        await post_image_signed_url(http, settings, row["image_path"])
         if row["image_path"] else None
     )
     return {
@@ -2101,6 +2131,7 @@ async def get_posts_feed(
     current: Annotated[CurrentSession, Depends(get_current_session)],
     pool: Annotated[asyncpg.Pool, Depends(get_pool)],
     settings: Annotated[Settings, Depends(get_app_settings)],
+    http: Annotated[httpx.AsyncClient, Depends(get_http)],
     limit: int = Query(default=20, ge=1, le=50),
     offset: int = Query(default=0, ge=0),
 ):
@@ -2128,8 +2159,7 @@ async def get_posts_feed(
     posts = []
     for row in rows[:limit]:
         image_url = (
-            f"{settings.supabase_url}/storage/v1/object/public/"
-            f"{POST_IMAGES_BUCKET}/{quote(row['image_path'], safe='/')}"
+            await post_image_signed_url(http, settings, row["image_path"])
             if row["image_path"] else None
         )
         posts.append({
