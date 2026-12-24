@@ -67,7 +67,15 @@
     main{overflow-y:auto}
     .posts-area{width:min(100%,680px);align-self:center;display:flex;flex-direction:column;gap:14px;min-width:0;padding-bottom:8px}
     .post-composer,.post-card{background:#fff;border:1px solid rgba(7,105,52,.12);border-radius:16px;box-shadow:0 5px 16px rgba(0,65,25,.09)}
-    .post-composer{padding:14px;display:flex;flex-direction:column;gap:10px}
+    .post-composer{padding:12px;display:flex;flex-direction:column;gap:12px}
+    .post-composer-collapsed{display:flex;align-items:center;gap:10px;min-width:0}
+    .post-composer-avatar{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;overflow:hidden;flex:none;background:#dff5e4;color:#08783d;font-size:18px;font-weight:800}
+    .post-composer-avatar img{width:100%;height:100%;object-fit:cover}
+    .post-composer-pill{flex:1;min-width:0;height:44px;padding:0 16px;border:1px solid #dce8df;border-radius:999px;background:#f7faf8;color:#718477;text-align:left;font:inherit;font-size:14px;cursor:text}
+    .post-composer-pill:focus-visible,.post-composer-photo:focus-visible{outline:2px solid #15934a;outline-offset:2px}
+    .post-composer-photo{width:42px;height:42px;display:grid;place-items:center;flex:none;border:0;border-radius:50%;background:#edf7ef;color:#08783d;font-size:21px;cursor:pointer}
+    .post-composer-expanded{display:flex;flex-direction:column;gap:10px}
+    .post-composer.is-collapsed .post-composer-expanded{display:none}
     .post-composer textarea{width:100%;min-height:96px;resize:vertical;border:1px solid #d8e7dc;border-radius:12px;padding:12px;font:inherit;font-size:14px;line-height:1.5;color:#173d29;outline:none}
     .post-composer textarea:focus{border-color:#15934a;box-shadow:0 0 0 3px rgba(21,147,74,.12)}
     .post-photo-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -126,16 +134,23 @@
     </header>
     <section class="customer-profile" aria-label="Customer profile"><div class="customer-avatar" id="customerAvatar">C</div><div class="customer-copy"><p class="customer-name" id="customerName">Customer</p><p class="customer-label" data-i18n="account">Customer Account</p></div></section>
     <section class="posts-area" aria-label="Posts">
-      <form class="post-composer" id="postForm" accept-charset="UTF-8">
-        <textarea id="postContent" maxlength="5000" dir="auto" data-i18n-placeholder="postWrite" placeholder="Write a post..."></textarea>
-        <div class="post-photo-tools">
-          <label class="post-photo-picker" for="postImageInput"><span aria-hidden="true">📷</span><span data-i18n="postAddPhoto">Add photo</span></label>
-          <input id="postImageInput" type="file" accept="image/jpeg,image/png,image/webp">
+      <form class="post-composer is-collapsed" id="postForm" accept-charset="UTF-8">
+        <div class="post-composer-collapsed" id="postComposerCollapsed">
+          <div class="post-composer-avatar" id="postComposerAvatar" aria-hidden="true">C</div>
+          <button class="post-composer-pill" id="expandPostComposer" type="button">What's on your mind?</button>
+          <button class="post-composer-photo" id="quickAddPostPhoto" type="button" aria-label="Add photo">📷</button>
         </div>
-        <div class="post-composer-footer"><span class="post-count" id="postCount">0 / 5000</span><button class="post-publish" id="publishPost" type="submit" data-i18n="postPublish">Publish</button></div>
-        <div class="post-image-preview" id="postImagePreview" hidden>
-          <img id="postImagePreviewImg" alt="Image preview">
-          <button class="post-image-remove" id="removePostImage" type="button" data-i18n="postRemovePhoto">Remove photo</button>
+        <div class="post-composer-expanded" id="postComposerExpanded">
+          <textarea id="postContent" maxlength="5000" dir="auto" data-i18n-placeholder="postWrite" placeholder="Write a post..."></textarea>
+          <div class="post-photo-tools">
+            <label class="post-photo-picker" for="postImageInput"><span aria-hidden="true">📷</span><span data-i18n="postAddPhoto">Add photo</span></label>
+            <input id="postImageInput" type="file" accept="image/jpeg,image/png,image/webp">
+          </div>
+          <div class="post-image-preview" id="postImagePreview" hidden>
+            <img id="postImagePreviewImg" alt="Image preview">
+            <button class="post-image-remove" id="removePostImage" type="button" data-i18n="postRemovePhoto">Remove photo</button>
+          </div>
+          <div class="post-composer-footer"><span class="post-count" id="postCount">0 / 5000</span><button class="post-publish" id="publishPost" type="submit" data-i18n="postPublish">Publish</button></div>
         </div>
       </form>
       <h2 class="feed-heading" data-i18n="postFeed">Feed</h2>
@@ -175,12 +190,15 @@
       middleNavigation.appendChild(link);
     });
   </script>
-  <script>(async()=>{try{const r=await fetch('https://mnfg-app.onrender.com/auth/me',{credentials:'include',headers:{Accept:'application/json'}});if(!r.ok){location.replace('login.html');return;}const d=await r.json();if(!d.profile_complete){location.replace('account-complete.html');return;}const profileResponse=await fetch('https://mnfg-app.onrender.com/account/me',{credentials:'include',headers:{Accept:'application/json'}});if(!profileResponse.ok)throw Error('Profile load failed');const profileData=await profileResponse.json(),profile=profileData.profile||{};document.getElementById('customerName').textContent=profile.full_name||'Customer';if(profile.profile_photo){const image=document.createElement('img');image.src=profile.profile_photo;image.alt='Profile photo';document.getElementById('customerAvatar').replaceChildren(image)}else document.getElementById('customerAvatar').textContent=(profile.full_name||'C').charAt(0).toUpperCase();document.body.style.visibility='visible';window.MNFGI18N?.apply();}catch(_){location.replace('login.html');}})();</script>
+  <script>(async()=>{try{const r=await fetch('https://mnfg-app.onrender.com/auth/me',{credentials:'include',headers:{Accept:'application/json'}});if(!r.ok){location.replace('login.html');return;}const d=await r.json();if(!d.profile_complete){location.replace('account-complete.html');return;}const profileResponse=await fetch('https://mnfg-app.onrender.com/account/me',{credentials:'include',headers:{Accept:'application/json'}});if(!profileResponse.ok)throw Error('Profile load failed');const profileData=await profileResponse.json(),profile=profileData.profile||{};document.getElementById('customerName').textContent=profile.full_name||'Customer';if(profile.profile_photo){const image=document.createElement('img');image.src=profile.profile_photo;image.alt='Profile photo';document.getElementById('customerAvatar').replaceChildren(image)}else document.getElementById('customerAvatar').textContent=(profile.full_name||'C').charAt(0).toUpperCase();const composerAvatar=document.getElementById('postComposerAvatar');if(composerAvatar){if(profile.profile_photo){const composerImage=document.createElement('img');composerImage.src=profile.profile_photo;composerImage.alt='';composerAvatar.replaceChildren(composerImage)}else composerAvatar.textContent=(profile.full_name||'C').trim().charAt(0).toUpperCase()||'C';}document.body.style.visibility='visible';window.MNFGI18N?.apply();}catch(_){location.replace('login.html');}})();</script>
   <script>
   (() => {
     const api='https://mnfg-app.onrender.com', form=document.getElementById('postForm');
     const input=document.getElementById('postContent'), publish=document.getElementById('publishPost');
     const imageInput=document.getElementById('postImageInput'), preview=document.getElementById('postImagePreview');
+    const expandButton=document.getElementById('expandPostComposer'), quickPhotoButton=document.getElementById('quickAddPostPhoto');
+    const expandComposer=()=>{form.classList.remove('is-collapsed');input.focus();};
+    const collapseComposer=()=>{form.classList.add('is-collapsed');expandButton?.blur();};
     const previewImage=document.getElementById('postImagePreviewImg'), removeImage=document.getElementById('removePostImage');
     const feed=document.getElementById('postFeed'), count=document.getElementById('postCount');
     let posts=[], state='loading', selectedImage=null, previewUrl=null, submitting=false;
@@ -251,10 +269,12 @@
       finally{approveDelete.disabled=false;cancelDelete.disabled=false;}
     });
     const clearImage=()=>{selectedImage=null;imageInput.value='';preview.hidden=true;previewImage.removeAttribute('src');if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null;}updatePublishState();};
+    expandButton.addEventListener('click',expandComposer);
+    quickPhotoButton.addEventListener('click',()=>imageInput.click());
     imageInput.addEventListener('change',()=>{
       const file=imageInput.files?.[0];if(!file){clearImage();return;}
       if(!['image/jpeg','image/png','image/webp'].includes(file.type)){clearImage();alert('শুধু JPG, PNG অথবা WebP ছবি নির্বাচন করুন।');return;}
-      selectedImage=file;if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=URL.createObjectURL(file);previewImage.src=previewUrl;preview.hidden=false;updatePublishState();
+      expandComposer();selectedImage=file;if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=URL.createObjectURL(file);previewImage.src=previewUrl;preview.hidden=false;updatePublishState();
     });
     removeImage.addEventListener('click',clearImage);
     const compressImage=async file=>{
@@ -289,7 +309,7 @@
         const response=await fetch(api+'/posts',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({content:content||null,image_path:imagePath})});
         if(response.status===401){location.replace('login.html');return;}
         if(!response.ok)throw Error('পোস্ট প্রকাশ করা যায়নি। আবার চেষ্টা করুন।');
-        input.value='';count.textContent='0 / 5000';clearImage();await load();
+        input.value='';count.textContent='0 / 5000';clearImage();collapseComposer();await load();
       }catch(error){alert(error.message&&/^[\u0980-\u09FF]/.test(error.message)?error.message:'পোস্ট প্রকাশ করা যায়নি। আবার চেষ্টা করুন।');}
       finally{submitting=false;publish.textContent=t('postPublish');updatePublishState();}
     });
