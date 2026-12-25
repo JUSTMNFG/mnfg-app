@@ -199,6 +199,10 @@ class RenameContactRequest(BaseModel):
     display_name: str = Field(min_length=1, max_length=80)
 
 
+class FriendRequestCreateRequest(BaseModel):
+    recipient_user_id: str = Field(min_length=36, max_length=36)
+
+
 class ResetPasswordRequest(BaseModel):
     email: str = Field(min_length=6, max_length=254)
     otp: str = Field(pattern=r"^[0-9]{6}$")
@@ -1412,6 +1416,77 @@ async def remove_saved_contact(
     if result.endswith(" 0"):
         raise HTTPException(status_code=404, detail="Saved Contact পাওয়া যায়নি।")
     return {"removed": True}
+
+
+
+@app.post("/friends/requests")
+async def send_friend_request(body: FriendRequestCreateRequest, current: Annotated[CurrentSession, Depends(get_completed_session)], pool: Annotated[asyncpg.Pool, Depends(get_pool)]):
+    try:
+        recipient_id = uuid.UUID(body.recipient_user_id)
+    except ValueError:
+        raise HTTPException(status_code=422, detail="সঠিক Account নির্বাচন করুন।")
+    sender_id = uuid.UUID(current.user_id)
+    if recipient_id == sender_id:
+        raise HTTPException(status_code=422, detail="নিজেকে Friend Request পাঠানো যাবে না।")
+    async with pool.acquire() as connection:
+        async with connection.transaction():
+            if not await connection.fetchval("SELECT EXISTS(SELECT 1 FROM auth.users WHERE id=$1)", recipient_id):
+                raise HTTPException(status_code=404, detail="MNFG Account পাওয়া যায়নি।")
+            low_id, high_id = sorted((sender_id, recipient_id))
+            if await connection.fetchval("SELECT EXISTS(SELECT 1 FROM public.mnfg_friendships WHERE pair_low=$1 AND pair_high=$2)", low_id, high_id):
+                raise HTTPException(status_code=409, detail="আপনারা ইতিমধ্যে Friend।")
+            existing = await connection.fetchrow("SELECT sender_id FROM public.mnfg_friend_requests WHERE pair_low=$1 AND pair_high=$2", low_id, high_id)
+            if existing:
+                message = "এই Account-এ Friend Request আগেই পাঠানো হয়েছে।" if existing["sender_id"] == sender_id else "এই Account আপনাকে ইতিমধ্যে Friend Request পাঠিয়েছে।"
+                raise HTTPException(status_code=409, detail=message)
+            await connection.execute("INSERT INTO public.mnfg_friend_requests(sender_id, recipient_id) VALUES ($1,$2)", sender_id, recipient_id)
+    return {"sent": True, "message": "Friend Request পাঠানো হয়েছে।"}
+
+
+@app.get("/friends/requests/incoming")
+async def list_incoming_friend_requests(current: Annotated[CurrentSession, Depends(get_completed_session)], pool: Annotated[asyncpg.Pool, Depends(get_pool)]):
+    async with pool.acquire() as connection:
+        rows = await connection.fetch("""
+            SELECT r.id, r.sender_id, r.created_at, u.raw_user_meta_data
+            FROM public.mnfg_friend_requests r JOIN auth.users u ON u.id=r.sender_id
+            WHERE r.recipient_id=$1 ORDER BY r.created_at DESC
+        """, uuid.UUID(current.user_id))
+    requests = []
+    for row in rows:
+        metadata = row["raw_user_meta_data"] or {}
+        if isinstance(metadata, str):
+            try: metadata = json.loads(metadata)
+            except ValueError: metadata = {}
+        requests.append({"id":str(row["id"]),"sender_id":str(row["sender_id"]),"sender_name":metadata.get("full_name") or "MNFG User","sender_photo":metadata.get("profile_photo") or "","created_at":row["created_at"].isoformat()})
+    return {"requests":requests,"count":len(requests)}
+
+
+@app.post("/friends/requests/{request_id}/accept")
+async def accept_friend_request(request_id: uuid.UUID, current: Annotated[CurrentSession, Depends(get_completed_session)], pool: Annotated[asyncpg.Pool, Depends(get_pool)]):
+    async with pool.acquire() as connection:
+        async with connection.transaction():
+            row = await connection.fetchrow("""
+                SELECT id,sender_id,recipient_id FROM public.mnfg_friend_requests
+                WHERE id=$1 AND recipient_id=$2 FOR UPDATE
+            """, request_id, uuid.UUID(current.user_id))
+            if not row:
+                raise HTTPException(status_code=404, detail="Friend Request পাওয়া যায়নি বা আগেই প্রক্রিয়া হয়েছে।")
+            low_id, high_id = sorted((row["sender_id"],row["recipient_id"]))
+            await connection.execute("""
+                INSERT INTO public.mnfg_friendships(pair_low,pair_high) VALUES ($1,$2)
+                ON CONFLICT (pair_low,pair_high) DO NOTHING
+            """, low_id, high_id)
+            await connection.execute("DELETE FROM public.mnfg_friend_requests WHERE id=$1",request_id)
+    return {"accepted":True,"message":"Friend Request Accept হয়েছে।"}
+
+
+@app.delete("/friends/requests/{request_id}")
+async def reject_friend_request(request_id: uuid.UUID, current: Annotated[CurrentSession, Depends(get_completed_session)], pool: Annotated[asyncpg.Pool, Depends(get_pool)]):
+    async with pool.acquire() as connection:
+        result=await connection.execute("DELETE FROM public.mnfg_friend_requests WHERE id=$1 AND recipient_id=$2",request_id,uuid.UUID(current.user_id))
+    if result.endswith(" 0"):
+        raise HTTPException(status_code=404, detail="Friend Request পাওয়া যায়নি বা আগেই প্রক্রিয়া হয়েছে।")
+    return {"rejected":True,"message":"Friend Request মুছে ফেলা হয়েছে।"}
 
 
 @app.post("/auth/heartbeat")
