@@ -28,13 +28,30 @@ const response=await fetch(API+'/account/me',{method:'GET',credentials:'include'
 if(!response.ok){const err=await response.json().catch(()=>({}));throw Error(err.detail||'Account তথ্য আনা যায়নি ('+response.status+').');}
 const result=await response.json();
 if(result.profile_complete===false){location.replace('account-complete.html');return;}
-const p=result.profile||result.user?.user_metadata||result.user||{};
-if(!p||typeof p!=='object'||Object.keys(p).length===0)throw Error('Server থেকে Account Profile তথ্য পাওয়া যায়নি।');
+// Accept the documented flat /account/me response and common nested response
+// envelopes without ever treating an empty wrapper as the customer's profile.
+let p=result;
+for(let depth=0;depth<4;depth++){
+  if(!p||typeof p!=='object'||Array.isArray(p))break;
+  if(p.user_metadata&&typeof p.user_metadata==='object'){p=p.user_metadata;continue;}
+  if(p.profile&&typeof p.profile==='object'){p=p.profile;continue;}
+  if(p.data&&typeof p.data==='object'){p=p.data;continue;}
+  if(p.user&&typeof p.user==='object'){p=p.user;continue;}
+  break;
+}
+if(!p||typeof p!=='object'||Array.isArray(p)||Object.keys(p).length===0)throw Error('সার্ভার 200 OK দিয়েছে, কিন্তু Account Profile-এর JSON তথ্য পাওয়া যায়নি।');
 const pick=(...keys)=>{for(const key of keys){const value=p[key];if(value!==undefined&&value!==null&&String(value).trim()!=='')return value;}return '';};
 const name=pick('full_name','fullName','name');
 const birthdate=pick('birthdate','date_of_birth','dob');
-put('profileName',name);el('editFullName').value=name;put('vEmail',pick('email')||result.email);put('vPhone',pick('phone_number','phone','mobile'));put('vBirthdate',birthdate);put('vAge',pick('age')||ageFromBirthdate(birthdate));put('vGender',pick('gender'));put('vCountry',pick('country'));put('vDistrict',pick('district','state','region'));put('vAddress',pick('address'));
+const email=pick('email')||pick('user_email')||result.email||'';
+const phone=pick('phone_number','phone','mobile');
+const gender=pick('gender'),country=pick('country'),district=pick('district','state','region'),address=pick('address');
+put('profileName',name);el('editFullName').value=name;put('vEmail',email);put('vPhone',phone);put('vBirthdate',birthdate);put('vAge',pick('age')||ageFromBirthdate(birthdate));put('vGender',gender);put('vCountry',country);put('vDistrict',district);put('vAddress',address);
 profilePhoto=pick('profile_photo','profilePhoto','profile_photo_url','photo_url');
+const absent=[];
+if(!name)absent.push('full_name');if(!phone)absent.push('phone_number');if(!country)absent.push('country');if(!district)absent.push('district');if(!birthdate)absent.push('birthdate');if(!gender)absent.push('gender');if(!address)absent.push('address');if(!profilePhoto)absent.push('profile_photo');
+if(absent.length===8&&!email)throw Error('GET /account/me সফল (HTTP 200), কিন্তু Response-এ Profile তথ্য নেই। অনুপস্থিত JSON key: '+absent.join(', '));
+if(absent.length)status.textContent='সার্ভার থেকে কিছু Profile তথ্য আসেনি। অনুপস্থিত key: '+absent.join(', ');
 if(profilePhoto){const img=document.createElement('img');img.src=profilePhoto;img.alt='Profile photo';img.onerror=()=>{avatar.textContent=(name||'C').charAt(0).toUpperCase();};avatar.replaceChildren(img);}else{avatar.textContent=(name||'C').charAt(0).toUpperCase();}
 status.textContent='';
 }catch(error){status.textContent='তথ্য লোড করা যায়নি: '+(error.message||'অজানা সমস্যা');console.error('MNFG Profile load error:',error);}})();
