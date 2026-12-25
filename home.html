@@ -36,14 +36,17 @@
     .topbar { position: absolute; top: 16px; left: 20px; right: 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .brand svg { width: 58px; height: auto; display: block; flex: none; filter: drop-shadow(0 2px 3px rgba(0,65,25,.2)); }
-    .bottom-nav { position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; display: flex; align-items: stretch; min-height: 64px; padding: 5px 4px calc(5px + env(safe-area-inset-bottom)); background: rgba(255,255,255,.98); border: 1px solid rgba(7,105,52,.13); border-radius: 16px 16px 0 0; box-shadow: 0 -5px 20px rgba(0,65,25,.12); }
-    .nav-fixed { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #08783d; text-decoration: none; font-size: 9px; line-height: 1.1; font-weight: 800; text-align: center; white-space: normal; overflow-wrap: anywhere; }
-    .nav-home { border-right: 1px solid rgba(7,105,52,.16); }
-    .nav-notifications { border-left: 1px solid rgba(7,105,52,.16); }
-    .nav-scroll { display: flex; flex: 1 1 auto; min-width: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-    .nav-scroll::-webkit-scrollbar { display: none; }
-    .nav-item { flex: 0 0 68px; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0 3px; color: #385b4b; text-decoration: none; font-size: 9px; line-height: 1.1; font-weight: 700; text-align: center; white-space: normal; }
-    .nav-icon { font-size: 20px; line-height: 1; }
+    .bottom-nav { position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; display: flex; align-items: stretch; width: 100%; min-height: 58px; padding: 5px 3px calc(5px + env(safe-area-inset-bottom)); background: rgba(255,255,255,.98); border: 1px solid rgba(7,105,52,.13); border-radius: 16px 16px 0 0; box-shadow: 0 -5px 20px rgba(0,65,25,.12); box-sizing: border-box; }
+    .nav-fixed { position:relative; flex: 1 1 0; width:0; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; color:#08783d; text-decoration:none; font-size:9px; line-height:1.1; font-weight:800; text-align:center; white-space:nowrap; overflow:hidden; }
+    .nav-home { border-right:1px solid rgba(7,105,52,.16); }
+    .nav-notifications { border-left:1px solid rgba(7,105,52,.16); }
+    .nav-scroll { display:flex; flex:5 1 0; width:0; min-width:0; overflow:hidden; align-items:stretch; }
+    .nav-item { position:relative; flex:1 1 0; width:0; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; padding:0 1px; color:#385b4b; text-decoration:none; font-size:8px; line-height:1.1; font-weight:700; text-align:center; white-space:nowrap; overflow:hidden; }
+    .nav-icon { font-size:19px; line-height:1; flex:none; }
+    .nav-label { display:none; }
+    .nav-badge { position:absolute; top:3px; right:calc(50% - 17px); min-width:15px; height:15px; padding:0 3px; border-radius:999px; background:#dc2626; color:#fff; font-size:9px; line-height:15px; font-weight:900; text-align:center; box-sizing:border-box; }
+    @media (min-width:480px) { .nav-label { display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; } .nav-icon { font-size:20px; } }
+
     @media (min-width: 700px) { .bottom-nav { left: 50%; right: auto; width: min(100%, 900px); transform: translateX(-50%); border-radius: 16px 16px 0 0; } }
     .nav-fixed:focus-visible, .nav-item:focus-visible { outline: 2px solid #0d6b38; outline-offset: -3px; border-radius: 8px; }
     @media (min-width: 700px) { .bottom-nav { left: 50%; right: auto; width: min(100%, 900px); transform: translateX(-50%); border-radius: 18px 18px 0 0; } }
@@ -157,11 +160,11 @@
   </main>
   <nav class="bottom-nav" aria-label="Main navigation">
     <a class="nav-fixed nav-home" href="home.html" aria-current="page">
-      <span class="nav-icon">⌂</span><span data-i18n="home">Home</span>
+      <span class="nav-icon">⌂</span><span class="nav-label" data-i18n="home">Home</span>
     </a>
     <div class="nav-scroll" id="middleNavigation" aria-label="More navigation"></div>
     <a class="nav-fixed nav-notifications" href="notifications.html">
-      <span class="nav-icon">🔔</span><span>Notification</span>
+      <span class="nav-icon">🔔</span><span class="nav-label">Notification</span><span class="nav-badge" id="notificationBadge" hidden>0</span>
     </a>
   </nav>
   <script>
@@ -181,11 +184,37 @@
       icon.className = "nav-icon";
       icon.textContent = item.icon;
       const label = document.createElement("span");
+      label.className = "nav-label";
       label.textContent = item.labelKey ? (window.MNFGI18N?.t(item.labelKey) || item.label) : item.label;
       if (item.labelKey) label.dataset.i18n = item.labelKey;
       link.append(icon, label);
       middleNavigation.appendChild(link);
     });
+
+    // The badge follows the Messages preference saved in Settings on this device.
+    (async function updateNotificationBadge() {
+      const badge = document.getElementById("notificationBadge");
+      const pref = key => {
+        try { const v = localStorage.getItem("mnfg_settings_notification_" + key); return v === null ? true : v === "true"; }
+        catch (_) { return true; }
+      };
+      if (!pref("messages")) return;
+      try {
+        const auth = await fetch("https://mnfg-app.onrender.com/auth/me", {credentials:"include",headers:{Accept:"application/json"},cache:"no-store"});
+        if (!auth.ok) return;
+        const me = await auth.json();
+        const userId = me?.user?.id;
+        if (!userId) return;
+        const response = await fetch("https://mnfg-app.onrender.com/audio/conversations", {credentials:"include",headers:{Accept:"application/json"},cache:"no-store"});
+        if (!response.ok) return;
+        const data = await response.json();
+        const unread = (data.conversations || []).filter(item =>
+          item.last_message && item.last_message_sender_id !== userId &&
+          (!item.last_read_at || new Date(item.last_message_at) > new Date(item.last_read_at))
+        ).length;
+        if (unread > 0) { badge.textContent = unread > 99 ? "99+" : String(unread); badge.hidden = false; }
+      } catch (_) { /* Keep navigation usable if the notification count is unavailable. */ }
+    })();
   </script>
   <script>(async()=>{try{const r=await fetch('https://mnfg-app.onrender.com/auth/me',{credentials:'include',headers:{Accept:'application/json'}});if(!r.ok){location.replace('login.html');return;}const d=await r.json();if(!d.profile_complete){location.replace('account-complete.html');return;}const profileResponse=await fetch('https://mnfg-app.onrender.com/account/me',{credentials:'include',headers:{Accept:'application/json'}});if(!profileResponse.ok)throw Error('Profile load failed');const profileData=await profileResponse.json(),profile=profileData.profile||{};const composerAvatar=document.getElementById('postComposerAvatar');if(composerAvatar){if(profile.profile_photo){const composerImage=document.createElement('img');composerImage.src=profile.profile_photo;composerImage.alt='';composerAvatar.replaceChildren(composerImage)}else composerAvatar.textContent=(profile.full_name||'C').trim().charAt(0).toUpperCase()||'C';}document.body.style.visibility='visible';window.MNFGI18N?.apply();}catch(_){location.replace('login.html');}})();</script>
   <script>
