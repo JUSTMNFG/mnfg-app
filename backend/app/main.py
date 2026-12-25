@@ -214,6 +214,9 @@ class PostCreateRequest(BaseModel):
     content: str | None = Field(default=None, max_length=5000)
     image_path: str | None = Field(default=None, max_length=180)
 
+class PostCommentCreateRequest(BaseModel):
+    content: str
+
 
 # ---------------------------------------------------------------------------
 # General helpers
@@ -2587,7 +2590,13 @@ async def get_posts_feed(
                 p.image_path,
                 p.created_at,
                 COALESCE(NULLIF(u.raw_user_meta_data->>'full_name', ''), 'MNFG User') AS author_name,
-                NULLIF(u.raw_user_meta_data->>'profile_photo', '') AS profile_photo
+                NULLIF(u.raw_user_meta_data->>'profile_photo', '') AS profile_photo,
+                (SELECT COUNT(*) FROM public.mnfg_post_likes AS l WHERE l.post_id = p.id)::BIGINT AS like_count,
+                EXISTS (
+                    SELECT 1 FROM public.mnfg_post_likes AS mine
+                    WHERE mine.post_id = p.id AND mine.user_id = $3
+                ) AS is_liked,
+                (SELECT COUNT(*) FROM public.mnfg_post_comments AS c WHERE c.post_id = p.id)::BIGINT AS comment_count
             FROM public.mnfg_posts AS p
             JOIN auth.users AS u ON u.id = p.user_id
             ORDER BY p.created_at DESC, p.id DESC
@@ -2595,6 +2604,7 @@ async def get_posts_feed(
             """,
             limit + 1,
             offset,
+            uuid.UUID(current.user_id),
         )
 
     has_more = len(rows) > limit
@@ -2614,6 +2624,9 @@ async def get_posts_feed(
             "author_name": row["author_name"],
             "profile_photo": row["profile_photo"],
             "is_own": str(row["user_id"]) == current.user_id,
+            "like_count": int(row["like_count"]),
+            "is_liked": bool(row["is_liked"]),
+            "comment_count": int(row["comment_count"]),
         })
 
     return {
@@ -2624,6 +2637,167 @@ async def get_posts_feed(
             "has_more": has_more,
             "next_offset": offset + limit if has_more else None,
         },
+    }
+
+
+
+@app.post("/posts/{post_id}/like")
+async def like_post(
+    post_id: str,
+    current: Annotated[CurrentSession, Depends(get_current_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    try:
+        post_uuid = uuid.UUID(post_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="পোস্ট পাওয়া যায়নি।")
+
+    async with pool.acquire() as connection:
+        exists = await connection.fetchval(
+            "SELECT EXISTS(SELECT 1 FROM public.mnfg_posts WHERE id = $1)",
+            post_uuid,
+        )
+        if not exists:
+            raise HTTPException(status_code=404, detail="পোস্ট পাওয়া যায়নি।")
+        await connection.execute(
+            """
+            INSERT INTO public.mnfg_post_likes (post_id, user_id)
+            VALUES ($1, $2)
+            ON CONFLICT (post_id, user_id) DO NOTHING
+            """,
+            post_uuid,
+            uuid.UUID(current.user_id),
+        )
+        like_count = await connection.fetchval(
+            "SELECT COUNT(*) FROM public.mnfg_post_likes WHERE post_id = $1",
+            post_uuid,
+        )
+
+    return {"post_id": str(post_uuid), "is_liked": True, "like_count": int(like_count)}
+
+
+@app.delete("/posts/{post_id}/like")
+async def unlike_post(
+    post_id: str,
+    current: Annotated[CurrentSession, Depends(get_current_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    try:
+        post_uuid = uuid.UUID(post_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="পোস্ট পাওয়া যায়নি।")
+
+    async with pool.acquire() as connection:
+        exists = await connection.fetchval(
+            "SELECT EXISTS(SELECT 1 FROM public.mnfg_posts WHERE id = $1)",
+            post_uuid,
+        )
+        if not exists:
+            raise HTTPException(status_code=404, detail="পোস্ট পাওয়া যায়নি।")
+        await connection.execute(
+            "DELETE FROM public.mnfg_post_likes WHERE post_id = $1 AND user_id = $2",
+            post_uuid,
+            uuid.UUID(current.user_id),
+        )
+        like_count = await connection.fetchval(
+            "SELECT COUNT(*) FROM public.mnfg_post_likes WHERE post_id = $1",
+            post_uuid,
+        )
+
+    return {"post_id": str(post_uuid), "is_liked": False, "like_count": int(like_count)}
+
+
+@app.get("/posts/{post_id}/comments")
+async def get_post_comments(
+    post_id: str,
+    current: Annotated[CurrentSession, Depends(get_current_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    try:
+        post_uuid = uuid.UUID(post_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="পোস্ট পাওয়া যায়নি।")
+
+    async with pool.acquire() as connection:
+        rows = await connection.fetch(
+            """
+            SELECT
+                c.id,
+                c.content,
+                c.created_at,
+                COALESCE(NULLIF(u.raw_user_meta_data->>'full_name', ''), 'MNFG User') AS author_name
+            FROM public.mnfg_post_comments AS c
+            JOIN auth.users AS u ON u.id = c.user_id
+            WHERE c.post_id = $1
+            ORDER BY c.created_at ASC, c.id ASC
+            """,
+            post_uuid,
+        )
+
+    return {
+        "post_id": str(post_uuid),
+        "comments": [
+            {
+                "id": str(row["id"]),
+                "content": row["content"],
+                "created_at": row["created_at"],
+                "author_name": row["author_name"],
+            }
+            for row in rows
+        ],
+    }
+
+
+@app.post("/posts/{post_id}/comments", status_code=201)
+async def create_post_comment(
+    post_id: str,
+    body: PostCommentCreateRequest,
+    current: Annotated[CurrentSession, Depends(get_current_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    if not body.content.strip():
+        raise HTTPException(status_code=422, detail="কমেন্ট লিখুন।")
+    try:
+        post_uuid = uuid.UUID(post_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="পোস্ট পাওয়া যায়নি।")
+
+    async with pool.acquire() as connection:
+        row = await connection.fetchrow(
+            """
+            INSERT INTO public.mnfg_post_comments (post_id, user_id, content)
+            SELECT p.id, $2, $3
+            FROM public.mnfg_posts AS p
+            WHERE p.id = $1
+            RETURNING id, content, created_at
+            """,
+            post_uuid,
+            uuid.UUID(current.user_id),
+            body.content,
+        )
+        if not row:
+            raise HTTPException(status_code=404, detail="পোস্ট পাওয়া যায়নি।")
+        author_name = await connection.fetchval(
+            """
+            SELECT COALESCE(NULLIF(raw_user_meta_data->>'full_name', ''), 'MNFG User')
+            FROM auth.users
+            WHERE id = $1
+            """,
+            uuid.UUID(current.user_id),
+        )
+        comment_count = await connection.fetchval(
+            "SELECT COUNT(*) FROM public.mnfg_post_comments WHERE post_id = $1",
+            post_uuid,
+        )
+
+    return {
+        "comment": {
+            "id": str(row["id"]),
+            "content": row["content"],
+            "created_at": row["created_at"],
+            "author_name": author_name or "MNFG User",
+        },
+        "comment_count": int(comment_count),
     }
 
 
