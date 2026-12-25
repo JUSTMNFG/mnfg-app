@@ -709,6 +709,9 @@ async def lifespan(app: FastAPI):
         min_size=1,
         max_size=10,
         command_timeout=30,
+        # Supavisor transaction pooling can move queries between PostgreSQL
+        # backends; disable asyncpg's prepared-statement cache for compatibility.
+        statement_cache_size=0,
     )
     http = httpx.AsyncClient(timeout=httpx.Timeout(20.0))
     app.state.settings = settings
