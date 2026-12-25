@@ -1517,6 +1517,266 @@ async def reject_friend_request(request_id: uuid.UUID, current: Annotated[Curren
     return {"rejected":True,"message":"Friend Request মুছে ফেলা হয়েছে।"}
 
 
+
+# ---------------------------------------------------------------------------
+# Home-only Friends APIs. These tables are intentionally separate from the
+# legacy /friends and Audio /contacts flows.
+# ---------------------------------------------------------------------------
+
+@app.get("/home-friends/people")
+async def list_home_friend_people(
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+    q: str = Query(default="", max_length=80),
+):
+    user_id = uuid.UUID(current.user_id)
+    search = q.strip()
+    async with pool.acquire() as connection:
+        rows = await connection.fetch(
+            """
+            SELECT
+                u.id,
+                u.raw_user_meta_data,
+                EXISTS(
+                    SELECT 1 FROM public.mnfg_home_friendships f
+                    WHERE f.pair_low = LEAST($1, u.id)
+                      AND f.pair_high = GREATEST($1, u.id)
+                ) AS is_friend,
+                EXISTS(
+                    SELECT 1 FROM public.mnfg_home_friend_requests r
+                    WHERE r.sender_id = $1 AND r.recipient_id = u.id
+                ) AS request_sent,
+                EXISTS(
+                    SELECT 1 FROM public.mnfg_home_friend_requests r
+                    WHERE r.sender_id = u.id AND r.recipient_id = $1
+                ) AS request_received
+            FROM auth.users u
+            WHERE u.id <> $1
+              AND COALESCE(u.raw_user_meta_data->>'full_name', '') <> ''
+              AND ($2 = '' OR u.raw_user_meta_data->>'full_name' ILIKE '%' || $2 || '%')
+            ORDER BY u.created_at DESC
+            LIMIT 50
+            """,
+            user_id, search,
+        )
+    people = []
+    for row in rows:
+        metadata = row["raw_user_meta_data"] or {}
+        if isinstance(metadata, str):
+            try:
+                metadata = json.loads(metadata)
+            except ValueError:
+                metadata = {}
+        people.append({
+            "id": str(row["id"]),
+            "full_name": metadata.get("full_name") or "MNFG User",
+            "profile_photo": metadata.get("profile_photo") or "",
+            "is_friend": bool(row["is_friend"]),
+            "request_sent": bool(row["request_sent"]),
+            "request_received": bool(row["request_received"]),
+        })
+    return {"people": people}
+
+
+@app.post("/home-friends/requests", status_code=201)
+async def send_home_friend_request(
+    body: FriendRequestCreateRequest,
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    try:
+        recipient_id = uuid.UUID(body.recipient_user_id)
+    except ValueError:
+        raise HTTPException(status_code=422, detail="সঠিক Account নির্বাচন করুন।")
+    sender_id = uuid.UUID(current.user_id)
+    if recipient_id == sender_id:
+        raise HTTPException(status_code=422, detail="নিজেকে Friend Request পাঠানো যাবে না।")
+    async with pool.acquire() as connection:
+        async with connection.transaction():
+            if not await connection.fetchval(
+                "SELECT EXISTS(SELECT 1 FROM auth.users WHERE id=$1)", recipient_id
+            ):
+                raise HTTPException(status_code=404, detail="MNFG Account পাওয়া যায়নি।")
+            low_id, high_id = sorted((sender_id, recipient_id))
+            if await connection.fetchval(
+                "SELECT EXISTS(SELECT 1 FROM public.mnfg_home_friendships WHERE pair_low=$1 AND pair_high=$2)",
+                low_id, high_id,
+            ):
+                raise HTTPException(status_code=409, detail="আপনারা ইতিমধ্যে Home Friends।")
+            existing = await connection.fetchrow(
+                "SELECT sender_id FROM public.mnfg_home_friend_requests WHERE pair_low=$1 AND pair_high=$2",
+                low_id, high_id,
+            )
+            if existing:
+                message = (
+                    "এই Home Account-এ Friend Request আগেই পাঠানো হয়েছে।"
+                    if existing["sender_id"] == sender_id
+                    else "এই Home Account আপনাকে ইতিমধ্যে Friend Request পাঠিয়েছে।"
+                )
+                raise HTTPException(status_code=409, detail=message)
+            rejected = await connection.fetchval(
+                """
+                SELECT EXISTS(
+                    SELECT 1 FROM public.mnfg_home_friend_request_rejections
+                    WHERE sender_id=$1 AND recipient_id=$2
+                )
+                """,
+                sender_id, recipient_id,
+            )
+            if rejected:
+                raise HTTPException(status_code=409, detail="এই Account আপনার আগের Home Friend Request Reject করেছে।")
+            inserted = await connection.execute(
+                """
+                INSERT INTO public.mnfg_home_friend_requests(sender_id, recipient_id)
+                VALUES ($1, $2)
+                ON CONFLICT (pair_low, pair_high) DO NOTHING
+                """,
+                sender_id, recipient_id,
+            )
+            if inserted.endswith(" 0"):
+                raise HTTPException(status_code=409, detail="এই Home Friend Request আগেই আছে।")
+    return {"sent": True, "message": "Home Friend Request পাঠানো হয়েছে।"}
+
+
+@app.get("/home-friends/requests/incoming")
+async def list_home_friend_requests(
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    async with pool.acquire() as connection:
+        rows = await connection.fetch(
+            """
+            SELECT r.id, r.sender_id, r.created_at, u.raw_user_meta_data
+            FROM public.mnfg_home_friend_requests r
+            JOIN auth.users u ON u.id = r.sender_id
+            WHERE r.recipient_id = $1
+            ORDER BY r.created_at DESC
+            """,
+            uuid.UUID(current.user_id),
+        )
+    requests = []
+    for row in rows:
+        metadata = row["raw_user_meta_data"] or {}
+        if isinstance(metadata, str):
+            try:
+                metadata = json.loads(metadata)
+            except ValueError:
+                metadata = {}
+        requests.append({
+            "id": str(row["id"]),
+            "sender_id": str(row["sender_id"]),
+            "sender_name": metadata.get("full_name") or "MNFG User",
+            "sender_photo": metadata.get("profile_photo") or "",
+            "created_at": row["created_at"].isoformat(),
+        })
+    return {"requests": requests, "count": len(requests)}
+
+
+@app.post("/home-friends/requests/{request_id}/accept")
+async def accept_home_friend_request(
+    request_id: uuid.UUID,
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    async with pool.acquire() as connection:
+        async with connection.transaction():
+            row = await connection.fetchrow(
+                """
+                SELECT id, sender_id, recipient_id
+                FROM public.mnfg_home_friend_requests
+                WHERE id=$1 AND recipient_id=$2
+                FOR UPDATE
+                """,
+                request_id, uuid.UUID(current.user_id),
+            )
+            if not row:
+                raise HTTPException(status_code=404, detail="Home Friend Request পাওয়া যায়নি বা আগেই প্রক্রিয়া হয়েছে।")
+            low_id, high_id = sorted((row["sender_id"], row["recipient_id"]))
+            await connection.execute(
+                """
+                INSERT INTO public.mnfg_home_friendships(pair_low, pair_high)
+                VALUES ($1, $2)
+                ON CONFLICT (pair_low, pair_high) DO NOTHING
+                """,
+                low_id, high_id,
+            )
+            await connection.execute(
+                "DELETE FROM public.mnfg_home_friend_requests WHERE id=$1", request_id
+            )
+    return {"accepted": True, "message": "Home Friend Request Accept হয়েছে।"}
+
+
+@app.delete("/home-friends/requests/{request_id}")
+async def reject_home_friend_request(
+    request_id: uuid.UUID,
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    async with pool.acquire() as connection:
+        async with connection.transaction():
+            row = await connection.fetchrow(
+                """
+                SELECT sender_id
+                FROM public.mnfg_home_friend_requests
+                WHERE id=$1 AND recipient_id=$2
+                FOR UPDATE
+                """,
+                request_id, uuid.UUID(current.user_id),
+            )
+            if not row:
+                raise HTTPException(status_code=404, detail="Home Friend Request পাওয়া যায়নি বা আগেই প্রক্রিয়া হয়েছে।")
+            await connection.execute(
+                """
+                INSERT INTO public.mnfg_home_friend_request_rejections(sender_id, recipient_id)
+                VALUES ($1, $2)
+                ON CONFLICT (sender_id, recipient_id) DO NOTHING
+                """,
+                row["sender_id"], uuid.UUID(current.user_id),
+            )
+            await connection.execute(
+                "DELETE FROM public.mnfg_home_friend_requests WHERE id=$1", request_id
+            )
+    return {"rejected": True, "message": "Home Friend Request Reject হয়েছে।"}
+
+
+@app.get("/home-friends/list")
+async def list_home_friends(
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    user_id = uuid.UUID(current.user_id)
+    async with pool.acquire() as connection:
+        rows = await connection.fetch(
+            """
+            SELECT
+                CASE WHEN f.pair_low = $1 THEN f.pair_high ELSE f.pair_low END AS friend_id,
+                f.created_at,
+                u.raw_user_meta_data
+            FROM public.mnfg_home_friendships f
+            JOIN auth.users u
+              ON u.id = CASE WHEN f.pair_low = $1 THEN f.pair_high ELSE f.pair_low END
+            WHERE f.pair_low = $1 OR f.pair_high = $1
+            ORDER BY f.created_at DESC
+            """,
+            user_id,
+        )
+    friends = []
+    for row in rows:
+        metadata = row["raw_user_meta_data"] or {}
+        if isinstance(metadata, str):
+            try:
+                metadata = json.loads(metadata)
+            except ValueError:
+                metadata = {}
+        friends.append({
+            "id": str(row["friend_id"]),
+            "full_name": metadata.get("full_name") or "MNFG User",
+            "profile_photo": metadata.get("profile_photo") or "",
+            "created_at": row["created_at"].isoformat(),
+        })
+    return {"friends": friends}
+
+
 @app.post("/auth/heartbeat")
 async def heartbeat(
     current: Annotated[CurrentSession, Depends(get_current_session)],
