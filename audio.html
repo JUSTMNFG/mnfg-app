@@ -184,7 +184,8 @@ $('contactForm').onsubmit=async e=>{
    const saveName=document.createElement('input');saveName.className='field';saveName.maxLength=80;saveName.value=p.full_name||'';saveName.placeholder='Save contact name';
    const save=document.createElement('button');save.className='primary';save.textContent='Save Contact';
    save.onclick=async()=>{try{await api('/contacts/saved',{method:'POST',body:JSON.stringify({contact_user_id:p.id,display_name:saveName.value.trim()})});notice('Contact Save হয়েছে।');await loadSavedContacts()}catch(e){notice(e.message)}};
-   info.append(name,saveName);el.append(info,save);$('contactResults').append(el);
+   const request=document.createElement('button');request.textContent='Add Friend';request.onclick=async()=>{try{await api('/friends/requests',{method:'POST',body:JSON.stringify({recipient_user_id:p.id})});request.textContent='Request Sent';request.disabled=true;notice('Friend Request পাঠানো হয়েছে।')}catch(e){notice(e.message)}};
+   info.append(name,saveName);el.append(info,save,request);$('contactResults').append(el);
   });
  }catch(e){notice(e.message)}
 };
