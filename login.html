@@ -110,16 +110,16 @@ async function apiRequest(path, payload, method='POST') {
 
   if (!response.ok || data.success === false) {
     let detail = data.detail;
+    const structured = detail && typeof detail === 'object' && !Array.isArray(detail) ? detail : {};
     if (Array.isArray(detail)) {
       detail = detail.map(item => {
         const field = Array.isArray(item.loc) ? item.loc.slice(1).join('.') : '';
         return (field ? field + ': ' : '') + (item.msg || JSON.stringify(item));
       }).join(' | ');
-    } else if (detail && typeof detail === 'object') {
-      detail = JSON.stringify(detail);
     }
-    const structured = detail && typeof detail === 'object' && !Array.isArray(detail) ? detail : {};
-    const reason = structured.reason || (typeof detail === 'string' ? detail : '') ||
+    const reason = structured.reason || structured.message ||
+      (typeof detail === 'string' ? detail : '') ||
+      (detail && typeof detail === 'object' ? JSON.stringify(detail) : '') ||
       data.reason || data.message || data.error || data.msg ||
       (raw && !data.message ? raw : '') || `Request failed (HTTP ${response.status})`;
     const failure = new Error(String(reason));
