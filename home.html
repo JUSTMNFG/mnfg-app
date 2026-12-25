@@ -40,8 +40,10 @@
     .nav-fixed { position:relative; flex: 1 1 0; width:0; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; color:#08783d; text-decoration:none; font-size:9px; line-height:1.1; font-weight:800; text-align:center; white-space:nowrap; overflow:hidden; }
     .nav-home { border-right:1px solid rgba(7,105,52,.16); }
     .nav-notifications { border-left:1px solid rgba(7,105,52,.16); }
-    .nav-scroll { display:flex; flex:5 1 0; width:0; min-width:0; overflow:hidden; align-items:stretch; }
-    .nav-item { position:relative; flex:1 1 0; width:0; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; padding:0 1px; color:#385b4b; text-decoration:none; font-size:8px; line-height:1.1; font-weight:700; text-align:center; white-space:nowrap; overflow:hidden; }
+    .nav-scroll { display:flex; flex:5 1 0; width:0; min-width:0; overflow-x:auto; overflow-y:hidden; align-items:stretch; touch-action:pan-x; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+    .nav-scroll::-webkit-scrollbar { display:none; }
+    .nav-item { position:relative; flex:0 0 20%; width:20%; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; padding:0 1px; color:#385b4b; text-decoration:none; font-size:8px; line-height:1.1; font-weight:700; text-align:center; white-space:nowrap; overflow:hidden; }
+    .nav-item.nav-text-only .nav-label { display:block; }
     .nav-icon { font-size:19px; line-height:1; flex:none; }
     .nav-label { display:none; }
     .nav-badge { position:absolute; top:3px; right:calc(50% - 17px); min-width:15px; height:15px; padding:0 3px; border-radius:999px; background:#dc2626; color:#fff; font-size:9px; line-height:15px; font-weight:900; text-align:center; box-sizing:border-box; }
@@ -169,25 +171,30 @@
   </nav>
   <script>
     const MNFG_HOME_NAV_ITEMS = [
-      { label: "Audio", icon: "🎧", href: "audio.html" },
+      { label: "Audio", icon: "", href: "audio.html", textOnly: true },
       { label: "Local Gallery", icon: "▧", href: "gallery.html" },
       { label: "Online Gallery", icon: "☁️", href: "online-gallery.html" },
       { label: "পর্যটক", icon: "📍", href: "tourist.html" },
-      { label: "Settings", labelKey: "settings", icon: "⚙️", href: "settings.html" }
+      { label: "Settings", labelKey: "settings", icon: "⚙️", href: "settings.html" },
+      { label: "Contacts", icon: "👥", href: "audio.html#contacts" }
     ];
     const middleNavigation = document.getElementById("middleNavigation");
     MNFG_HOME_NAV_ITEMS.forEach(item => {
       const link = document.createElement("a");
       link.className = "nav-item";
+      if (item.textOnly) link.classList.add("nav-text-only");
       link.href = item.href;
-      const icon = document.createElement("span");
-      icon.className = "nav-icon";
-      icon.textContent = item.icon;
+      if (item.icon) {
+        const icon = document.createElement("span");
+        icon.className = "nav-icon";
+        icon.textContent = item.icon;
+        link.appendChild(icon);
+      }
       const label = document.createElement("span");
       label.className = "nav-label";
       label.textContent = item.labelKey ? (window.MNFGI18N?.t(item.labelKey) || item.label) : item.label;
       if (item.labelKey) label.dataset.i18n = item.labelKey;
-      link.append(icon, label);
+      link.appendChild(label);
       middleNavigation.appendChild(link);
     });
 
