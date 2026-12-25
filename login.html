@@ -97,7 +97,10 @@ async function apiRequest(path, payload, method='POST') {
     response = await fetch(API_BASE_URL + path, options);
   } catch (error) {
     const reason = error && error.message ? error.message : 'Network/CORS error';
-    throw new Error('NETWORK_FAILURE');
+    const failure = new Error(reason);
+    failure.code = 'NETWORK_FAILURE';
+    failure.reason = reason;
+    throw failure;
   }
 
   const raw = await response.text();
@@ -115,9 +118,15 @@ async function apiRequest(path, payload, method='POST') {
     } else if (detail && typeof detail === 'object') {
       detail = JSON.stringify(detail);
     }
-    const message = detail || data.message || data.error || data.msg ||
-      (raw && !data.message ? raw : '') || `Request failed (${response.status})`;
-    throw new Error('REQUEST_FAILED');
+    const structured = detail && typeof detail === 'object' && !Array.isArray(detail) ? detail : {};
+    const reason = structured.reason || (typeof detail === 'string' ? detail : '') ||
+      data.reason || data.message || data.error || data.msg ||
+      (raw && !data.message ? raw : '') || `Request failed (HTTP ${response.status})`;
+    const failure = new Error(String(reason));
+    failure.code = structured.error_code || data.error_code || data.code || `HTTP_${response.status}`;
+    failure.reason = String(reason);
+    failure.httpStatus = response.status;
+    throw failure;
   }
   return data;
 }
@@ -155,7 +164,12 @@ $('sendOtpBtn').addEventListener('click', async () => {
     registrationOtpVerified = false; registrationEmailVerified = '';
     $('otpBox').hidden = false;
     setStatus(statusText('otpSent'));
-  } catch (e) { setStatus(statusText('requestFailed'), true); }
+  } catch (e) {
+    const errorCode = e?.code || 'UNKNOWN_ERROR';
+    const reason = e?.reason || e?.message || 'অজানা কারণে OTP পাঠানো যায়নি।';
+    const httpStatus = e?.httpStatus ? ' (HTTP ' + e.httpStatus + ')' : '';
+    setStatus('Support · Error Code: ' + errorCode + httpStatus + ' · কারণ: ' + reason, true);
+  }
   finally { setBusy(false); }
 });
 
