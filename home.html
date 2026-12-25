@@ -191,31 +191,25 @@
       middleNavigation.appendChild(link);
     });
 
-    // The badge follows the Messages preference saved in Settings on this device.
+    // Notification badge combines unread messages and incoming friend requests.
     (async function updateNotificationBadge() {
       const badge = document.getElementById("notificationBadge");
-      const pref = key => {
-        try { const v = localStorage.getItem("mnfg_settings_notification_" + key); return v === null ? true : v === "true"; }
-        catch (_) { return true; }
-      };
-      if (!pref("messages")) return;
+      const pref = key => { try { const v=localStorage.getItem("mnfg_settings_notification_"+key); return v===null?true:v==="true"; } catch (_) { return true; } };
       try {
-        const auth = await fetch("https://mnfg-app.onrender.com/auth/me", {credentials:"include",headers:{Accept:"application/json"},cache:"no-store"});
-        if (!auth.ok) return;
-        const me = await auth.json();
-        const userId = me?.user?.id;
-        if (!userId) return;
-        const response = await fetch("https://mnfg-app.onrender.com/audio/conversations", {credentials:"include",headers:{Accept:"application/json"},cache:"no-store"});
-        if (!response.ok) return;
-        const data = await response.json();
-        const unread = (data.conversations || []).filter(item =>
-          item.last_message && item.last_message_sender_id !== userId &&
-          (!item.last_read_at || new Date(item.last_message_at) > new Date(item.last_read_at))
-        ).length;
-        if (unread > 0) { badge.textContent = unread > 99 ? "99+" : String(unread); badge.hidden = false; }
-      } catch (_) { /* Keep navigation usable if the notification count is unavailable. */ }
-    })();
-  </script>
+        const auth=await fetch("https://mnfg-app.onrender.com/auth/me",{credentials:"include",headers:{Accept:"application/json"},cache:"no-store"});
+        if(!auth.ok)return;
+        const me=await auth.json(); let total=0;
+        if(pref("messages")){
+          const r=await fetch("https://mnfg-app.onrender.com/audio/conversations",{credentials:"include",headers:{Accept:"application/json"},cache:"no-store"});
+          if(r.ok){const d=await r.json();total+=(d.conversations||[]).filter(x=>x.last_message&&x.last_message_sender_id!==me?.user?.id&&(!x.last_read_at||new Date(x.last_message_at)>new Date(x.last_read_at))).length;}
+        }
+        if(pref("friend_requests")){
+          const r=await fetch("https://mnfg-app.onrender.com/friends/requests/incoming",{credentials:"include",headers:{Accept:"application/json"},cache:"no-store"});
+          if(r.ok)total+=Number((await r.json()).count||0);
+        }
+        if(total>0){badge.textContent=total>99?"99+":String(total);badge.hidden=false;}
+      }catch(_){}
+    })();  </script>
   <script>(async()=>{try{const r=await fetch('https://mnfg-app.onrender.com/auth/me',{credentials:'include',headers:{Accept:'application/json'}});if(!r.ok){location.replace('login.html');return;}const d=await r.json();if(!d.profile_complete){location.replace('account-complete.html');return;}const profileResponse=await fetch('https://mnfg-app.onrender.com/account/me',{credentials:'include',headers:{Accept:'application/json'}});if(!profileResponse.ok)throw Error('Profile load failed');const profileData=await profileResponse.json(),profile=profileData.profile||{};const composerAvatar=document.getElementById('postComposerAvatar');if(composerAvatar){if(profile.profile_photo){const composerImage=document.createElement('img');composerImage.src=profile.profile_photo;composerImage.alt='';composerAvatar.replaceChildren(composerImage)}else composerAvatar.textContent=(profile.full_name||'C').trim().charAt(0).toUpperCase()||'C';}document.body.style.visibility='visible';window.MNFGI18N?.apply();}catch(_){location.replace('login.html');}})();</script>
   <script>
   (() => {
