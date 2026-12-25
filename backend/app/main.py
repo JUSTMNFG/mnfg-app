@@ -1439,7 +1439,16 @@ async def send_friend_request(body: FriendRequestCreateRequest, current: Annotat
             if existing:
                 message = "এই Account-এ Friend Request আগেই পাঠানো হয়েছে।" if existing["sender_id"] == sender_id else "এই Account আপনাকে ইতিমধ্যে Friend Request পাঠিয়েছে।"
                 raise HTTPException(status_code=409, detail=message)
-            await connection.execute("INSERT INTO public.mnfg_friend_requests(sender_id, recipient_id) VALUES ($1,$2)", sender_id, recipient_id)
+            inserted = await connection.execute(
+                """
+                INSERT INTO public.mnfg_friend_requests(sender_id, recipient_id)
+                VALUES ($1, $2)
+                ON CONFLICT (pair_low, pair_high) DO NOTHING
+                """,
+                sender_id, recipient_id,
+            )
+            if inserted.endswith(" 0"):
+                raise HTTPException(status_code=409, detail="এই Account-এর সঙ্গে Friend Request আগেই আছে।")
     return {"sent": True, "message": "Friend Request পাঠানো হয়েছে।"}
 
 
