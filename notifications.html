@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d6b38">
+  <title>Notifications | MNFG</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#f3f8f4;color:#173b29;font-family:Arial,system-ui,sans-serif;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+    .page{width:min(100%,720px);margin:0 auto;padding:18px 14px}
+    .top{display:flex;align-items:center;gap:12px;margin:4px 0 18px}
+    .back{width:40px;height:40px;border:0;border-radius:13px;background:#e3f2e8;color:#0d6b38;font-size:23px;text-decoration:none;display:grid;place-items:center}
+    h1{font-size:23px;margin:0;color:#0d6b38}
+    .sub{margin:4px 0 0;color:#668171;font-size:12px}
+    .section{margin:16px 0;background:#fff;border:1px solid #e1eee5;border-radius:16px;overflow:hidden;box-shadow:0 4px 14px rgba(0,65,25,.05)}
+    .section-head{padding:13px 15px;border-bottom:1px solid #edf3ef;font-size:14px;font-weight:800;display:flex;align-items:center;justify-content:space-between}
+    .section-count{font-size:11px;color:#0d6b38;background:#e6f5eb;border-radius:99px;padding:4px 8px}
+    .empty{padding:18px 15px;color:#718579;font-size:13px;line-height:1.5}
+    .notice{padding:14px 15px;border-bottom:1px solid #edf3ef;display:flex;gap:11px;align-items:flex-start;text-decoration:none;color:inherit}
+    .notice:last-child{border-bottom:0}
+    .notice-icon{width:38px;height:38px;border-radius:13px;background:#e9f5ed;display:grid;place-items:center;font-size:19px;flex:none}
+    .notice-copy{min-width:0;flex:1}
+    .notice-title{font-size:13px;font-weight:800;margin:1px 0 4px}
+    .notice-body{font-size:12px;color:#62796b;line-height:1.45;overflow-wrap:anywhere}
+    .notice-time{font-size:10px;color:#91a397;margin-top:6px}
+    .unread-dot{width:8px;height:8px;border-radius:50%;background:#16a34a;flex:none;margin:5px 0 0 2px}
+    .state{padding:22px 12px;text-align:center;color:#6e8376;font-size:13px}
+    .bottom-nav{position:fixed;z-index:10;left:0;right:0;bottom:0;display:flex;align-items:stretch;width:100%;min-height:58px;padding:5px 3px calc(5px + env(safe-area-inset-bottom));background:rgba(255,255,255,.98);border:1px solid rgba(7,105,52,.13);border-radius:16px 16px 0 0;box-shadow:0 -5px 20px rgba(0,65,25,.12)}
+    .nav-fixed{position:relative;flex:1 1 0;width:0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#08783d;text-decoration:none;font-size:9px;line-height:1.1;font-weight:800;text-align:center;white-space:nowrap;overflow:hidden}
+    .nav-scroll{display:flex;flex:5 1 0;width:0;min-width:0;overflow:hidden;align-items:stretch}
+    .nav-item{flex:1 1 0;width:0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 1px;color:#385b4b;text-decoration:none;font-size:8px;line-height:1.1;font-weight:700;text-align:center;white-space:nowrap;overflow:hidden}
+    .nav-icon{font-size:19px;line-height:1}
+    .nav-label{display:none}
+    .nav-badge{position:absolute;top:3px;right:calc(50% - 17px);min-width:15px;height:15px;padding:0 3px;border-radius:999px;background:#dc2626;color:#fff;font-size:9px;line-height:15px;font-weight:900;text-align:center}
+    @media(min-width:480px){.nav-label{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis}.nav-icon{font-size:20px}}
+    @media(min-width:700px){.bottom-nav{left:50%;right:auto;width:min(100%,900px);transform:translateX(-50%);border-radius:16px 16px 0 0}}
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="top">
+      <a class="back" href="home.html" aria-label="Back to Home">‹</a>
+      <div><h1>Notifications</h1><p class="sub">Friend requests, messages and account activity</p></div>
+    </header>
+    <section class="section">
+      <div class="section-head">Friend Requests <span class="section-count" id="friendCount">0</span></div>
+      <div class="empty" id="friendEmpty">No friend request notifications yet. This section will show requests when the Friend Request feature is connected.</div>
+      <div id="friendHidden" class="empty" hidden>Friend Request notifications are turned off in Settings.</div>
+    </section>
+    <section class="section">
+      <div class="section-head">Messages <span class="section-count" id="messageCount">0</span></div>
+      <div id="messageList"><div class="state">Loading messages…</div></div>
+      <div id="messageHidden" class="empty" hidden>Message notifications are turned off in Settings.</div>
+    </section>
+    <section class="section">
+      <div class="section-head">Account Updates</div>
+      <div class="empty" id="accountEmpty">No account updates.</div>
+      <div class="empty" id="accountHidden" hidden>Account Update notifications are turned off in Settings.</div>
+    </section>
+    <section class="section">
+      <div class="section-head">Security Alerts</div>
+      <div class="empty" id="securityEmpty">No security alerts.</div>
+      <div class="empty" id="securityHidden" hidden>Security Alert notifications are turned off in Settings.</div>
+    </section>
+  </main>
+  <nav class="bottom-nav" aria-label="Main navigation">
+    <a class="nav-fixed" href="home.html"><span class="nav-icon">⌂</span><span class="nav-label">Home</span></a>
+    <div class="nav-scroll">
+      <a class="nav-item" href="audio.html"><span class="nav-icon">🎧</span><span class="nav-label">Audio</span></a>
+      <a class="nav-item" href="gallery.html"><span class="nav-icon">▧</span><span class="nav-label">Local</span></a>
+      <a class="nav-item" href="online-gallery.html"><span class="nav-icon">☁️</span><span class="nav-label">Online</span></a>
+      <a class="nav-item" href="tourist.html"><span class="nav-icon">📍</span><span class="nav-label">Tourist</span></a>
+      <a class="nav-item" href="settings.html"><span class="nav-icon">⚙️</span><span class="nav-label">Settings</span></a>
+    </div>
+    <a class="nav-fixed" href="notifications.html" aria-current="page"><span class="nav-icon">🔔</span><span class="nav-label">Notification</span><span class="nav-badge" id="notificationBadge" hidden>0</span></a>
+  </nav>
+  <script>
+    const API = "https://mnfg-app.onrender.com";
+    const enabled = key => {
+      try { const value=localStorage.getItem("mnfg_settings_notification_"+key); return value===null ? true : value==="true"; }
+      catch (_) { return true; }
+    };
+    const timeText = value => {
+      if(!value) return "";
+      const date=new Date(value);
+      if(Number.isNaN(date.getTime())) return "";
+      return new Intl.DateTimeFormat(undefined,{dateStyle:"medium",timeStyle:"short"}).format(date);
+    };
+    const esc = value => String(value ?? "").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+    (async function loadNotifications(){
+      const messageList=document.getElementById("messageList");
+      const prefs={friend_requests:enabled("friend_requests"),messages:enabled("messages"),account_updates:enabled("account_updates"),security_alerts:enabled("security_alerts")};
+      document.getElementById("friendEmpty").hidden=!prefs.friend_requests;
+      document.getElementById("friendHidden").hidden=prefs.friend_requests;
+      document.getElementById("messageHidden").hidden=prefs.messages;
+      messageList.hidden=!prefs.messages;
+      document.getElementById("accountEmpty").hidden=!prefs.account_updates;
+      document.getElementById("accountHidden").hidden=prefs.account_updates;
+      document.getElementById("securityEmpty").hidden=!prefs.security_alerts;
+      document.getElementById("securityHidden").hidden=prefs.security_alerts;
+      if(!prefs.messages){document.getElementById("messageCount").textContent="0";return;}
+      try{
+        const auth=await fetch(API+"/auth/me",{credentials:"include",headers:{Accept:"application/json"},cache:"no-store"});
+        if(!auth.ok){location.replace("login.html");return;}
+        const me=await auth.json();
+        const response=await fetch(API+"/audio/conversations",{credentials:"include",headers:{Accept:"application/json"},cache:"no-store"});
+        if(!response.ok) throw new Error("Could not load messages (HTTP "+response.status+").");
+        const data=await response.json();
+        const conversations=(data.conversations||[]).filter(item=>item.last_message);
+        const unread=conversations.filter(item=>item.last_message_sender_id!==me?.user?.id&&(!item.last_read_at||new Date(item.last_message_at)>new Date(item.last_read_at)));
+        document.getElementById("messageCount").textContent=String(conversations.length);
+        const badge=document.getElementById("notificationBadge");
+        if(unread.length){badge.textContent=unread.length>99?"99+":String(unread.length);badge.hidden=false;}
+        if(!conversations.length){messageList.innerHTML='<div class="state">No messages yet.</div>';return;}
+        conversations.sort((a,b)=>new Date(b.last_message_at||b.updated_at)-new Date(a.last_message_at||a.updated_at));
+        messageList.innerHTML=conversations.map(item=>{
+          const isUnread=item.last_message_sender_id!==me?.user?.id&&(!item.last_read_at||new Date(item.last_message_at)>new Date(item.last_read_at));
+          const name=item.is_group?(item.title||"Group Chat"):(item.other_name||"MNFG User");
+          return '<a class="notice" href="audio.html" aria-label="Open Audio chat"><span class="notice-icon">💬</span><span class="notice-copy"><span class="notice-title">'+esc(name)+'</span><span class="notice-body">'+esc(item.last_message)+'</span><span class="notice-time">'+esc(timeText(item.last_message_at))+'</span></span>'+(isUnread?'<span class="unread-dot" aria-label="Unread"></span>':'')+'</a>';
+        }).join("");
+      }catch(error){messageList.innerHTML='<div class="state">'+esc(error.message||"Could not load notifications.")+'</div>';}
+    })();
+  </script>
+</body>
+</html>
