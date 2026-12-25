@@ -109,7 +109,7 @@
         const data=await response.json();
         const conversations=(data.conversations||[]).filter(item=>item.last_message);
         const unread=conversations.filter(item=>item.last_message_sender_id!==me?.user?.id&&(!item.last_read_at||new Date(item.last_message_at)>new Date(item.last_read_at)));
-        document.getElementById("messageCount").textContent=String(conversations.length);
+        document.getElementById("messageCount").textContent=String(unread.length);
         const badge=document.getElementById("notificationBadge");
         if(unread.length){badge.textContent=unread.length>99?"99+":String(unread.length);badge.hidden=false;}
         if(!conversations.length){messageList.innerHTML='<div class="state">No messages yet.</div>';return;}
