@@ -23,9 +23,16 @@ const API='https://mnfg-app.onrender.com',el=id=>document.getElementById(id);let
 function put(id,value){el(id).textContent=value||'—'}
 function ageFromBirthdate(value){if(!value)return '—';const b=new Date(value+'T00:00:00');if(Number.isNaN(b.getTime()))return '—';const n=new Date();let age=n.getFullYear()-b.getFullYear();if(n.getMonth()<b.getMonth()||(n.getMonth()===b.getMonth()&&n.getDate()<b.getDate()))age--;return age>=0?String(age):'—'}
 (async()=>{const status=el('profileStatus');const avatar=el('profileAvatar');try{
-status.textContent='তথ্য লোড হচ্ছে...';
+status.textContent='লগইন যাচাই হচ্ছে...';
+// Match Home/Settings: verify the existing session before requesting account data.
+const authResponse=await fetch(API+'/auth/me',{method:'GET',credentials:'include',headers:{Accept:'application/json'},cache:'no-store'});
+if(!authResponse.ok){
+  const authError=await authResponse.json().catch(()=>({}));
+  throw Error(authError.detail||'লগইন যাচাই ব্যর্থ হয়েছে (HTTP '+authResponse.status+').');
+}
+status.textContent='Profile তথ্য লোড হচ্ছে...';
 const response=await fetch(API+'/account/me',{method:'GET',credentials:'include',headers:{Accept:'application/json'},cache:'no-store'});
-if(!response.ok){const err=await response.json().catch(()=>({}));throw Error(err.detail||'Account তথ্য আনা যায়নি ('+response.status+').');}
+if(!response.ok){const err=await response.json().catch(()=>({}));throw Error(err.detail||'/account/me থেকে তথ্য আনা যায়নি (HTTP '+response.status+').');}
 const result=await response.json();
 if(result.profile_complete===false){location.replace('account-complete.html');return;}
 // /account/me contract: { profile_complete, profile: { ...fields } }
