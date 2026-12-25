@@ -1439,6 +1439,12 @@ async def send_friend_request(body: FriendRequestCreateRequest, current: Annotat
             if existing:
                 message = "এই Account-এ Friend Request আগেই পাঠানো হয়েছে।" if existing["sender_id"] == sender_id else "এই Account আপনাকে ইতিমধ্যে Friend Request পাঠিয়েছে।"
                 raise HTTPException(status_code=409, detail=message)
+            was_rejected = await connection.fetchval(
+                "SELECT EXISTS(SELECT 1 FROM public.mnfg_friend_request_rejections WHERE sender_id=$1 AND recipient_id=$2)",
+                sender_id, recipient_id,
+            )
+            if was_rejected:
+                raise HTTPException(status_code=409, detail="এই Account আপনার আগের Friend Request Reject করেছে।")
             inserted = await connection.execute(
                 """
                 INSERT INTO public.mnfg_friend_requests(sender_id, recipient_id)
@@ -1492,9 +1498,22 @@ async def accept_friend_request(request_id: uuid.UUID, current: Annotated[Curren
 @app.delete("/friends/requests/{request_id}")
 async def reject_friend_request(request_id: uuid.UUID, current: Annotated[CurrentSession, Depends(get_completed_session)], pool: Annotated[asyncpg.Pool, Depends(get_pool)]):
     async with pool.acquire() as connection:
-        result=await connection.execute("DELETE FROM public.mnfg_friend_requests WHERE id=$1 AND recipient_id=$2",request_id,uuid.UUID(current.user_id))
-    if result.endswith(" 0"):
-        raise HTTPException(status_code=404, detail="Friend Request পাওয়া যায়নি বা আগেই প্রক্রিয়া হয়েছে।")
+        async with connection.transaction():
+            row=await connection.fetchrow(
+                "SELECT sender_id FROM public.mnfg_friend_requests WHERE id=$1 AND recipient_id=$2 FOR UPDATE",
+                request_id, uuid.UUID(current.user_id),
+            )
+            if not row:
+                raise HTTPException(status_code=404, detail="Friend Request পাওয়া যায়নি বা আগেই প্রক্রিয়া হয়েছে।")
+            await connection.execute(
+                """
+                INSERT INTO public.mnfg_friend_request_rejections(sender_id,recipient_id)
+                VALUES ($1,$2)
+                ON CONFLICT (sender_id,recipient_id) DO NOTHING
+                """,
+                row["sender_id"], uuid.UUID(current.user_id),
+            )
+            await connection.execute("DELETE FROM public.mnfg_friend_requests WHERE id=$1", request_id)
     return {"rejected":True,"message":"Friend Request মুছে ফেলা হয়েছে।"}
 
 
