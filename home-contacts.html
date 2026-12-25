@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#08783d">
+  <title>Home Contacts & Friends | MNFG One Line</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#f2f8f3;color:#183b28;font-family:Inter,"Noto Sans","Noto Sans Bengali",system-ui,Arial,sans-serif;padding-bottom:28px}
+    .page{width:min(100%,720px);margin:0 auto;padding:16px 14px 28px}
+    .top{display:flex;align-items:center;gap:12px;margin:3px 0 18px}
+    .back{width:42px;height:42px;display:grid;place-items:center;flex:none;border-radius:13px;background:#e2f2e7;color:#08783d;text-decoration:none;font-size:25px;font-weight:800}
+    h1{margin:0;color:#0d6b38;font-size:21px;line-height:1.2}
+    .subtitle{margin:5px 0 0;color:#718579;font-size:12px}
+    .section{margin:14px 0;background:#fff;border:1px solid #e0ece3;border-radius:16px;overflow:hidden;box-shadow:0 4px 14px rgba(0,65,25,.05)}
+    .section-head{padding:14px 15px;border-bottom:1px solid #edf3ef;display:flex;align-items:center;justify-content:space-between;gap:8px}
+    h2{margin:0;color:#17452c;font-size:15px}
+    .count{min-width:25px;padding:4px 8px;border-radius:99px;background:#e8f5eb;color:#08783d;text-align:center;font-size:11px;font-weight:800}
+    .search{display:flex;gap:8px;padding:13px 14px}
+    .search input{flex:1;min-width:0;height:43px;border:1px solid #d7e5da;border-radius:11px;padding:0 12px;font:inherit;font-size:14px;outline:none}
+    .search input:focus{border-color:#15934a;box-shadow:0 0 0 3px rgba(21,147,74,.1)}
+    button{font:inherit;cursor:pointer}
+    .primary{border:0;border-radius:10px;padding:0 15px;background:#08783d;color:#fff;font-size:13px;font-weight:800}
+    .primary:disabled,.secondary:disabled{opacity:.55;cursor:not-allowed}
+    .list{padding:0 13px}
+    .person{display:flex;align-items:center;gap:10px;padding:12px 1px;border-bottom:1px solid #edf3ef;min-width:0}
+    .person:last-child{border-bottom:0}
+    .avatar{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;overflow:hidden;flex:none;background:#e2f2e7;color:#08783d;font-size:17px;font-weight:800}
+    .avatar img{width:100%;height:100%;object-fit:cover}
+    .person-info{flex:1;min-width:0}
+    .person-name{display:block;overflow-wrap:anywhere;color:#214531;font-size:13px;font-weight:800}
+    .person-meta{display:block;margin-top:3px;color:#829187;font-size:10px}
+    .secondary{min-height:35px;border:1px solid #cfe2d4;border-radius:9px;padding:0 11px;background:#f5fbf6;color:#08783d;font-size:11px;font-weight:800;flex:none}
+    .empty,.state{padding:18px 14px;color:#78897e;font-size:12px;line-height:1.5;text-align:center}
+    .state.error{color:#b42318}
+    .actions{display:flex;gap:7px;flex:none}
+    .reject{border:1px solid #dce6df;border-radius:9px;min-height:35px;padding:0 11px;background:#fff;color:#53675b;font-size:11px;font-weight:800}
+    @media(max-width:390px){.person{gap:8px}.avatar{width:38px;height:38px}.secondary,.reject{padding:0 8px;font-size:10px}.primary{padding:0 12px}}
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="top">
+      <a class="back" href="home.html" aria-label="Back to Home">‹</a>
+      <div><h1>Home Contacts & Friends</h1><p class="subtitle">Home সেকশনের নিজস্ব Friends — Audio Contacts থেকে সম্পূর্ণ আলাদা।</p></div>
+    </header>
+
+    <section class="section">
+      <div class="section-head"><h2>মানুষ খুঁজুন</h2><span class="count" id="peopleCount">0</span></div>
+      <form class="search" id="peopleSearch"><input id="peopleQuery" type="search" maxlength="80" placeholder="নাম লিখে খুঁজুন"><button class="primary" type="submit">Search</button></form>
+      <div class="list" id="peopleList"><div class="state">মানুষের তালিকা লোড হচ্ছে…</div></div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2>আমার কাছে আসা Friend Request</h2><span class="count" id="requestCount">0</span></div>
+      <div class="list" id="requestList"><div class="state">Friend Request লোড হচ্ছে…</div></div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2>আমার Friends</h2><span class="count" id="friendCount">0</span></div>
+      <div class="list" id="friendList"><div class="state">Friends লোড হচ্ছে…</div></div>
+    </section>
+  </main>
+
+  <script>
+    const API="https://mnfg-app.onrender.com";
+    const $=id=>document.getElementById(id);
+    async function api(path,options={}){
+      const response=await fetch(API+path,{credentials:"include",cache:"no-store",headers:{Accept:"application/json",...(options.body?{"Content-Type":"application/json"}:{}),...(options.headers||{})},...options});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok)throw Error(data.detail||data.message||("Request failed (HTTP "+response.status+")"));
+      return data;
+    }
+    function personNode(person,subtitle,buttonText,handler,disabled=false,extraButton=null){
+      const row=document.createElement("div");row.className="person";
+      const avatar=document.createElement("div");avatar.className="avatar";
+      if(person.profile_photo||person.sender_photo){const img=document.createElement("img");img.alt="";img.src=person.profile_photo||person.sender_photo;avatar.append(img)}
+      else avatar.textContent=(person.full_name||person.sender_name||"M").trim().charAt(0).toUpperCase()||"M";
+      const info=document.createElement("div");info.className="person-info";
+      const name=document.createElement("span");name.className="person-name";name.textContent=person.full_name||person.sender_name||"MNFG User";
+      const meta=document.createElement("span");meta.className="person-meta";meta.textContent=subtitle||"";
+      info.append(name,meta);row.append(avatar,info);
+      if(buttonText){const button=document.createElement("button");button.className="secondary";button.type="button";button.textContent=buttonText;button.disabled=disabled;button.addEventListener("click",handler);row.append(button)}
+      if(extraButton)row.append(extraButton);
+      return row;
+    }
+    function showState(target,message,isError=false){target.replaceChildren();const el=document.createElement("div");el.className="state"+(isError?" error":"");el.textContent=message;target.append(el)}
+    async function loadPeople(query=""){
+      const root=$("peopleList");showState(root,"তালিকা লোড হচ্ছে…");
+      try{
+        const data=await api("/home-friends/people"+(query?"?q="+encodeURIComponent(query):""));
+        $("peopleCount").textContent=String(data.people.length);root.replaceChildren();
+        if(!data.people.length){showState(root,"কোনো মানুষ পাওয়া যায়নি।");return}
+        data.people.forEach(person=>{
+          let label="Add Friend",disabled=false,handler=async button=>{
+            button.disabled=true;
+            try{await api("/home-friends/requests",{method:"POST",body:JSON.stringify({recipient_user_id:person.id})});await loadPeople($("peopleQuery").value.trim());await loadRequests();}catch(e){alert(e.message);button.disabled=false}
+          };
+          if(person.is_friend){label="Friends";disabled=true}
+          else if(person.request_sent){label="Request Sent";disabled=true}
+          else if(person.request_received){label="Request Received";disabled=true}
+          const row=personNode(person,"MNFG One Line user",label,function(){handler(this)},disabled);
+          root.append(row);
+        });
+      }catch(e){$("peopleCount").textContent="0";showState(root,e.message,true)}
+    }
+    async function loadRequests(){
+      const root=$("requestList");showState(root,"Friend Request লোড হচ্ছে…");
+      try{
+        const data=await api("/home-friends/requests/incoming");$("requestCount").textContent=String(data.requests.length);root.replaceChildren();
+        if(!data.requests.length){showState(root,"এখনো কোনো Friend Request আসেনি।");return}
+        data.requests.forEach(request=>{
+          const accept=document.createElement("button");accept.type="button";accept.className="primary";accept.textContent="Accept";
+          accept.addEventListener("click",async()=>{accept.disabled=true;try{await api("/home-friends/requests/"+encodeURIComponent(request.id)+"/accept",{method:"POST"});await refreshAll()}catch(e){alert(e.message);accept.disabled=false}});
+          const reject=document.createElement("button");reject.type="button";reject.className="reject";reject.textContent="Reject";
+          reject.addEventListener("click",async()=>{reject.disabled=true;try{await api("/home-friends/requests/"+encodeURIComponent(request.id),{method:"DELETE"});await refreshAll()}catch(e){alert(e.message);reject.disabled=false}});
+          const actions=document.createElement("div");actions.className="actions";actions.append(accept,reject);
+          root.append(personNode(request,"আপনাকে Home Friend Request পাঠিয়েছেন","",null,false,actions));
+        });
+      }catch(e){$("requestCount").textContent="0";showState(root,e.message,true)}
+    }
+    async function loadFriends(){
+      const root=$("friendList");showState(root,"Friends লোড হচ্ছে…");
+      try{
+        const data=await api("/home-friends/list");$("friendCount").textContent=String(data.friends.length);root.replaceChildren();
+        if(!data.friends.length){showState(root,"এখনো আপনার কোনো Home Friend নেই।");return}
+        data.friends.forEach(friend=>root.append(personNode(friend,"আপনার Home Friend","","",true)));
+      }catch(e){$("friendCount").textContent="0";showState(root,e.message,true)}
+    }
+    async function refreshAll(){await Promise.all([loadPeople($("peopleQuery").value.trim()),loadRequests(),loadFriends()])}
+    $("peopleSearch").addEventListener("submit",event=>{event.preventDefault();loadPeople($("peopleQuery").value.trim())});
+    (async()=>{
+      try{const auth=await api("/auth/me");if(!auth.profile_complete){location.replace("account-complete.html");return}await refreshAll()}
+      catch(e){if(/401|403/.test(e.message)){location.replace("login.html");return}showState($("peopleList"),e.message,true);showState($("requestList"),"লগইন যাচাই করা যায়নি।",true);showState($("friendList"),"লগইন যাচাই করা যায়নি।",true)}
+    })();
+  </script>
+</body>
+</html>
