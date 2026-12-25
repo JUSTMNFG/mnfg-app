@@ -28,33 +28,52 @@ const response=await fetch(API+'/account/me',{method:'GET',credentials:'include'
 if(!response.ok){const err=await response.json().catch(()=>({}));throw Error(err.detail||'Account তথ্য আনা যায়নি ('+response.status+').');}
 const result=await response.json();
 if(result.profile_complete===false){location.replace('account-complete.html');return;}
-// Accept the documented flat /account/me response and common nested response
-// envelopes without ever treating an empty wrapper as the customer's profile.
-let p=result;
-for(let depth=0;depth<4;depth++){
-  if(!p||typeof p!=='object'||Array.isArray(p))break;
-  if(p.user_metadata&&typeof p.user_metadata==='object'){p=p.user_metadata;continue;}
-  if(p.profile&&typeof p.profile==='object'){p=p.profile;continue;}
-  if(p.data&&typeof p.data==='object'){p=p.data;continue;}
-  if(p.user&&typeof p.user==='object'){p=p.user;continue;}
-  break;
-}
-if(!p||typeof p!=='object'||Array.isArray(p)||Object.keys(p).length===0)throw Error('সার্ভার 200 OK দিয়েছে, কিন্তু Account Profile-এর JSON তথ্য পাওয়া যায়নি।');
-const pick=(...keys)=>{for(const key of keys){const value=p[key];if(value!==undefined&&value!==null&&String(value).trim()!=='')return value;}return '';};
-const name=pick('full_name','fullName','name');
-const birthdate=pick('birthdate','date_of_birth','dob');
-const email=pick('email')||pick('user_email')||result.email||'';
-const phone=pick('phone_number','phone','mobile');
-const gender=pick('gender'),country=pick('country'),district=pick('district','state','region'),address=pick('address');
-put('profileName',name);el('editFullName').value=name;put('vEmail',email);put('vPhone',phone);put('vBirthdate',birthdate);put('vAge',pick('age')||ageFromBirthdate(birthdate));put('vGender',gender);put('vCountry',country);put('vDistrict',district);put('vAddress',address);
-profilePhoto=pick('profile_photo','profilePhoto','profile_photo_url','photo_url');
+// /account/me contract: { profile_complete, profile: { ...fields } }
+const p=result && result.profile;
+if(!p||typeof p!=='object'||Array.isArray(p))throw Error('GET /account/me সফল (HTTP 200), কিন্তু response.profile পাওয়া যায়নি।');
+const value=key=>p[key]===undefined||p[key]===null?'':String(p[key]).trim();
+const name=value('full_name');
+const email=value('email')||String(result.email||'').trim();
+const phone=value('phone_number');
+const birthdate=value('birthdate');
+const gender=value('gender');
+const country=value('country');
+const district=value('district');
+const address=value('address');
+const age=value('age')||ageFromBirthdate(birthdate);
+// Render ordinary text fields first. Never stringify, trim, or place the photo
+// data URI into text; keep the potentially large Base64 value isolated.
+put('profileName',name);
+el('editFullName').value=name;
+put('vEmail',email);
+put('vPhone',phone);
+put('vBirthdate',birthdate);
+put('vAge',age);
+put('vGender',gender);
+put('vCountry',country);
+put('vDistrict',district);
+put('vAddress',address);
 const absent=[];
-if(!name)absent.push('full_name');if(!phone)absent.push('phone_number');if(!country)absent.push('country');if(!district)absent.push('district');if(!birthdate)absent.push('birthdate');if(!gender)absent.push('gender');if(!address)absent.push('address');if(!profilePhoto)absent.push('profile_photo');
-if(absent.length===8&&!email)throw Error('GET /account/me সফল (HTTP 200), কিন্তু Response-এ Profile তথ্য নেই। অনুপস্থিত JSON key: '+absent.join(', '));
+if(!name)absent.push('full_name');
+if(!email)absent.push('email');
+if(!phone)absent.push('phone_number');
+if(!country)absent.push('country');
+if(!district)absent.push('district');
+if(!birthdate)absent.push('birthdate');
+if(!gender)absent.push('gender');
+if(!address)absent.push('address');
 if(absent.length)status.textContent='সার্ভার থেকে কিছু Profile তথ্য আসেনি। অনুপস্থিত key: '+absent.join(', ');
-if(profilePhoto){const img=document.createElement('img');img.src=profilePhoto;img.alt='Profile photo';img.onerror=()=>{avatar.textContent=(name||'C').charAt(0).toUpperCase();};avatar.replaceChildren(img);}else{avatar.textContent=(name||'C').charAt(0).toUpperCase();}
-if(!absent.length)status.textContent='';
-}catch(error){status.textContent='তথ্য লোড করা যায়নি: '+(error.message||'অজানা সমস্যা');console.error('MNFG Profile load error:',error);}})();
+else status.textContent='';
+profilePhoto=typeof p.profile_photo==='string'?p.profile_photo:'';
+avatar.textContent=(name||'C').charAt(0).toUpperCase();
+if(profilePhoto.startsWith('data:image/')){
+  const img=document.createElement('img');
+  img.alt='Profile photo';
+  img.decoding='async';
+  img.onload=()=>{avatar.replaceChildren(img);};
+  img.onerror=()=>{avatar.textContent=(name||'C').charAt(0).toUpperCase();};
+  img.src=profilePhoto;
+}}catch(error){status.textContent='তথ্য লোড করা যায়নি: '+(error.message||'অজানা সমস্যা');console.error('MNFG Profile load error:',error);}})();
 async function compressPhoto(file){const url=URL.createObjectURL(file);try{const img=new Image();img.src=url;await img.decode();const scale=Math.min(1,640/Math.max(img.naturalWidth,img.naturalHeight));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.78));if(!blob||blob.size>700000)throw Error('Please choose a smaller photo.');return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=reject;reader.readAsDataURL(blob)})}finally{URL.revokeObjectURL(url)}}
 el('saveName').addEventListener('click',async()=>{const name=el('editFullName').value.trim();const status=el('profileStatus');if(!name||name.length>120){status.textContent='নাম ১ থেকে ১২০ অক্ষরের মধ্যে লিখুন।';return;}el('saveName').disabled=true;status.textContent='নাম আপডেট হচ্ছে...';try{const r=await fetch(API+'/account/profile-name',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({full_name:name})});const d=await r.json().catch(()=>({}));if(!r.ok||d.updated!==true)throw Error(d.detail||'নাম আপডেট করা যায়নি।');put('profileName',d.full_name);status.textContent='নাম আপডেট হয়েছে।';}catch(e){status.textContent=e.message||'নাম আপডেট করা যায়নি।';}finally{el('saveName').disabled=false;}});
 el('changePhoto').addEventListener('click',()=>el('photoInput').click());
