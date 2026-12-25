@@ -834,8 +834,8 @@ async def send_otp(
             purpose,
             resend_result.get("id", "unknown"),
         )
-    except Exception:
-        # Log the actual SMTP exception and traceback for Render diagnostics.
+    except Exception as exc:
+        # Log the provider exception for server diagnostics; never log the OTP or API key.
         logger.exception("Resend OTP email delivery failed (purpose=%s)", purpose)
         # Do not delete the OTP row; mark it consumed so it cannot be used.
         async with pool.acquire() as connection:
@@ -852,9 +852,16 @@ async def send_otp(
                 purpose,
                 code_hash,
             )
+        # Return the provider/configuration reason to the client without exposing
+        # request headers, credentials, OTP values, or a traceback.
+        reason = (str(exc).strip() or "Email provider did not return an error message.")[:500]
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="ইমেইলে OTP পাঠানো যায়নি। Gmail SMTP settings পরীক্ষা করো।",
+            detail={
+                "error_code": "OTP_DELIVERY_FAILED",
+                "message": "ইমেইলে OTP পাঠানো যায়নি।",
+                "reason": reason,
+            },
         )
 
     return {"message": "OTP ইমেইলে পাঠানো হয়েছে। এটি ৫ মিনিট বৈধ থাকবে।"}
