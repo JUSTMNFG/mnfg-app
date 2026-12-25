@@ -176,7 +176,7 @@
       { label: "Online Gallery", icon: "☁️", href: "online-gallery.html" },
       { label: "পর্যটক", icon: "📍", href: "tourist.html" },
       { label: "Settings", labelKey: "settings", icon: "⚙️", href: "settings.html" },
-      { label: "Contacts", icon: "👥", href: "audio.html#contacts" }
+      { label: "Contacts", icon: "👥", href: "home-contacts.html" }
     ];
     const middleNavigation = document.getElementById("middleNavigation");
     MNFG_HOME_NAV_ITEMS.forEach(item => {
@@ -198,7 +198,7 @@
       middleNavigation.appendChild(link);
     });
 
-    // Notification badge combines unread messages and incoming friend requests.
+    // Home notification badge counts unread Audio messages only; Home Friends requests are managed separately on home-contacts.html.
     (async function updateNotificationBadge() {
       const badge = document.getElementById("notificationBadge");
       const pref = key => { try { const v=localStorage.getItem("mnfg_settings_notification_"+key); return v===null?true:v==="true"; } catch (_) { return true; } };
@@ -209,10 +209,6 @@
         if(pref("messages")){
           const r=await fetch("https://mnfg-app.onrender.com/audio/conversations",{credentials:"include",headers:{Accept:"application/json"},cache:"no-store"});
           if(r.ok){const d=await r.json();total+=(d.conversations||[]).filter(x=>x.last_message&&x.last_message_sender_id!==me?.user?.id&&(!x.last_read_at||new Date(x.last_message_at)>new Date(x.last_read_at))).length;}
-        }
-        if(pref("friend_requests")){
-          const r=await fetch("https://mnfg-app.onrender.com/friends/requests/incoming",{credentials:"include",headers:{Accept:"application/json"},cache:"no-store"});
-          if(r.ok)total+=Number((await r.json()).count||0);
         }
         if(total>0){badge.textContent=total>99?"99+":String(total);badge.hidden=false;}
       }catch(_){}
