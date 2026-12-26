@@ -309,22 +309,29 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
  .friend-list-head #friendSearchToggle{flex-basis:40px!important;width:40px!important;min-width:40px!important}
 }
 
-/* Full-screen direct audio-call experience: solid MNFG green, no gradient or blue tones. */
-.call-screen{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:28px 22px max(28px,env(safe-area-inset-bottom));background:#06733b!important;background-image:none!important;color:#f4fffb;text-align:center;overflow-y:auto}
+/* Stable full-screen call layout with a solid MNFG green background. */
+.call-screen{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:0;padding:clamp(54px,10vh,92px) 20px max(26px,env(safe-area-inset-bottom));background:#06733b!important;background-image:none!important;color:#fff;text-align:center;overflow:hidden;height:100%;height:100dvh;box-sizing:border-box}
 .call-screen.hidden{display:none!important}
-.call-screen .call-peer-avatar{width:clamp(132px,38vw,190px);height:clamp(132px,38vw,190px);min-width:clamp(132px,38vw,190px);border:4px solid #d9f5e6;box-shadow:0 0 0 5px rgba(217,245,230,.22),0 8px 26px rgba(0,45,22,.18);font-size:64px;margin-bottom:22px}
+.call-avatar-wrap{position:relative;display:grid;place-items:center;flex:0 0 auto;width:clamp(190px,58vw,270px);height:clamp(190px,58vw,270px);margin:0 0 clamp(28px,5vh,42px)}
+.call-screen .call-peer-avatar{position:relative;z-index:1;width:100%;height:100%;min-width:0;box-sizing:border-box;border:5px solid #d9f5e6;border-radius:50%;background:rgba(217,245,230,.14);box-shadow:0 0 0 5px rgba(217,245,230,.18),0 0 28px rgba(217,245,230,.34);font-size:clamp(76px,22vw,112px);font-weight:800;color:#fff;display:grid;place-items:center;overflow:hidden}
 .call-screen .call-peer-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
-.call-peer-name{font-size:clamp(24px,6vw,32px);font-weight:850;line-height:1.25;max-width:90vw;overflow-wrap:anywhere;margin:0 0 12px}
-.call-peer-status{font-size:17px;color:#d9f5e6;min-height:26px;margin:0 0 44px}
-.call-controls{display:flex;align-items:center;justify-content:center;gap:clamp(18px,7vw,34px);width:100%;margin-top:4px}
-.call-control{width:66px;height:66px;min-width:66px;border:0;border-radius:50%;display:grid;place-items:center;padding:0;background:#e8f4f0;color:#123e3b;font-size:26px;box-shadow:0 7px 18px rgba(0,45,22,.2);text-shadow:none}
-.call-control.active{background:#d9f5e6;color:#075e3a;outline:3px solid #bcebd1}
-.call-control.end,.call-control.reject{background:#e53945;color:#fff;font-size:29px}
-.call-control.accept{background:#19b968;color:#fff;font-size:29px}
-.call-incoming-actions{display:flex;align-items:center;justify-content:center;gap:56px;margin-top:8px}
-.call-incoming-actions .call-control{width:72px;height:72px;min-width:72px}
+.call-avatar-wrap:before,.call-avatar-wrap:after{content:"";position:absolute;inset:-9px;border:2px solid rgba(217,245,230,.68);border-radius:50%;opacity:0;pointer-events:none}
+.call-screen.outgoing .call-avatar-wrap:before{animation:callAvatarPulse 2.4s ease-out infinite}
+.call-screen.outgoing .call-avatar-wrap:after{animation:callAvatarPulse 2.4s ease-out 1.2s infinite}
+@keyframes callAvatarPulse{0%{transform:scale(.94);opacity:.72}100%{transform:scale(1.2);opacity:0}}
+.call-peer-name{font-size:clamp(27px,7vw,36px);font-weight:850;line-height:1.2;max-width:90vw;overflow-wrap:anywhere;margin:0 0 10px;color:#fff}
+.call-peer-status{font-size:16px;font-weight:500;color:#d9f5e6;min-height:24px;margin:0}
+.call-controls,.call-incoming-actions{position:absolute;left:0;right:0;bottom:max(34px,calc(env(safe-area-inset-bottom) + 22px));display:flex;align-items:center;justify-content:center;gap:clamp(42px,13vw,66px);width:100%;margin:0}
+.call-control{width:54px;height:54px;min-width:54px;border:0;border-radius:50%;display:grid;place-items:center;padding:0;background:rgba(0,45,22,.38);color:#fff;box-shadow:none;text-shadow:none;transition:background .18s ease,transform .18s ease}
+.call-control svg{width:23px;height:23px;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.call-control.active{background:rgba(0,39,18,.78);color:#fff;outline:2px solid rgba(217,245,230,.72)}
+.call-control.end,.call-control.reject{background:#e53945;color:#fff}
+.call-control.accept{background:#19b968;color:#fff}
 .call-control:disabled{opacity:.5}
-@media(max-width:360px){.call-screen{padding-left:14px;padding-right:14px}.call-peer-status{margin-bottom:34px}.call-control{width:60px;height:60px;min-width:60px}}
+.call-incoming-actions{gap:clamp(56px,18vw,84px)}
+.call-incoming-actions .call-control{width:58px;height:58px;min-width:58px}
+@media(max-height:650px){.call-screen{padding-top:34px}.call-avatar-wrap{width:clamp(154px,42vh,210px);height:clamp(154px,42vh,210px);margin-bottom:18px}.call-peer-name{font-size:25px}.call-controls,.call-incoming-actions{bottom:max(18px,calc(env(safe-area-inset-bottom) + 12px))}}
+@media(prefers-reduced-motion:reduce){.call-screen.outgoing .call-avatar-wrap:before,.call-screen.outgoing .call-avatar-wrap:after{animation:none;opacity:.25}}
 </style></head><body><main class="app">
 <div id="notice" class="status hidden"></div>
 
@@ -356,17 +363,27 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 <button type="button" id="newFriendButton">নতুন বন্ধু</button>
 </div><div id="chatArea" class="hidden"><div class="chat-head"><button type="button" id="chatBackToList" aria-label="চ্যাটের তালিকায় ফিরুন">←</button><div id="chatContactAvatar" class="avatar chat-contact-avatar" aria-hidden="true">?</div><div class="chat-head-info"><b id="chatTitle">চ্যাট</b><small>MNFG One Line</small></div><button id="audioCall" class="primary" aria-label="Audio Call">📞</button><button id="videoCall" type="button" aria-label="Video Call">📹</button><button class="home-link" id="settingsToggle" type="button" aria-label="Settings">⚙</button></div><div class="chat-shell"><div id="chatHistoryScroll" class="chat-history-scroll"><div id="messages" class="chatbox"></div><div id="voiceList" aria-hidden="true"></div></div><div id="imagePreview" class="image-preview hidden"><img id="imagePreviewThumb" alt="পাঠানোর আগে ছবির প্রিভিউ"><span id="imagePreviewName"></span><button type="button" id="cancelImage" aria-label="ছবি বাতিল করুন">✕</button></div><form id="sendForm" class="chat-composer"><input id="imageFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden><input id="messageText" maxlength="5000" placeholder="মেসেজ লিখুন…" autocomplete="off"><button type="button" id="chooseImage" class="voice-btn image-pick-btn" aria-label="ছবি পাঠান">🖼️</button><button type="button" id="recordVoice" class="voice-btn" aria-label="Record voice message">🎤</button><button type="button" id="stopVoice" class="hidden" aria-label="Stop and send voice message">✓</button><button type="submit" class="send-btn" aria-label="Send message">➤</button><span id="recordTimer" class="muted">00:00</span></form><div class="voice-inline"><button type="button" id="openVoiceTab" class="hidden">Voice</button></div></div></div></section>
 <section id="callScreen" class="call-screen hidden" role="dialog" aria-modal="true" aria-label="Audio call">
-  <div id="callAvatar" class="avatar call-peer-avatar" aria-hidden="true">?</div>
+  <div id="callAvatarWrap" class="call-avatar-wrap"><div id="callAvatar" class="avatar call-peer-avatar" aria-hidden="true">?</div></div>
   <h2 id="callPeerName" class="call-peer-name">MNFG Contact</h2>
   <p id="callPeerStatus" class="call-peer-status" aria-live="polite">কল যাইতেছে...</p>
   <div id="activeCallControls" class="call-controls">
-    <button type="button" id="callMuteButton" class="call-control" aria-label="মাইক বন্ধ করুন" title="মাইক বন্ধ করুন">🎙</button>
-    <button type="button" id="callSpeakerButton" class="call-control" aria-label="স্পিকার চালু করুন" title="স্পিকার চালু করুন">🔊</button>
-    <button type="button" id="callEndButton" class="call-control end" aria-label="কল কেটে দিন" title="কল কেটে দিন">☎</button>
+    <button type="button" id="callMuteButton" class="call-control" aria-label="মাইক বন্ধ করুন" title="মাইক বন্ধ করুন">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/><path class="icon-slash" d="M4 4 20 20"/></svg>
+    </button>
+    <button type="button" id="callSpeakerButton" class="call-control" aria-label="স্পিকার চালু করুন" title="স্পিকার চালু করুন">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3z"/><path d="M16 9a5 5 0 0 1 0 6M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+    </button>
+    <button type="button" id="callEndButton" class="call-control end" aria-label="কল কেটে দিন" title="কল কেটে দিন">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15.5c5.5-4.5 12.5-4.5 18 0l-2.2 4.1a1.5 1.5 0 0 1-1.8.7l-3.1-1.1a1.5 1.5 0 0 1-1-1.4v-1.3a12 12 0 0 0-1.8 0v1.3a1.5 1.5 0 0 1-1 1.4L6 20.3a1.5 1.5 0 0 1-1.8-.7L3 15.5z"/></svg>
+    </button>
   </div>
   <div id="incomingCallActions" class="call-incoming-actions hidden">
-    <button type="button" id="callRejectButton" class="call-control reject" aria-label="কল কেটে দিন" title="কল কেটে দিন">☎</button>
-    <button type="button" id="callAcceptButton" class="call-control accept" aria-label="কল ধরুন" title="কল ধরুন">☎</button>
+    <button type="button" id="callRejectButton" class="call-control reject" aria-label="কল প্রত্যাখ্যান করুন" title="কল প্রত্যাখ্যান করুন">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15.5c5.5-4.5 12.5-4.5 18 0l-2.2 4.1a1.5 1.5 0 0 1-1.8.7l-3.1-1.1a1.5 1.5 0 0 1-1-1.4v-1.3a12 12 0 0 0-1.8 0v1.3a1.5 1.5 0 0 1-1 1.4L6 20.3a1.5 1.5 0 0 1-1.8-.7L3 15.5z"/></svg>
+    </button>
+    <button type="button" id="callAcceptButton" class="call-control accept" aria-label="কল ধরুন" title="কল ধরুন">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15.5c5.5-4.5 12.5-4.5 18 0l-2.2 4.1a1.5 1.5 0 0 1-1.8.7l-3.1-1.1a1.5 1.5 0 0 1-1-1.4v-1.3a12 12 0 0 0-1.8 0v1.3a1.5 1.5 0 0 1-1 1.4L6 20.3a1.5 1.5 0 0 1-1.8-.7L3 15.5z"/></svg>
+    </button>
   </div>
 </section>
 <section id="voicePanelList" class="hidden"></section><section id="contacts" class="panel hidden"><div class="chat-list-head"><h3>Contacts</h3><button type="button" id="backToChats">Back to Chats</button></div><p class="muted">শুধু লোকাল ফোন নম্বর লিখুন। দেশ ও Country Code সিস্টেম নিজে শনাক্ত করবে।</p><form id="contactForm" class="row"><input id="phone" class="field" inputmode="tel" autocomplete="tel-national" placeholder="Phone number" required><button class="primary">Find</button></form><div id="contactResults"></div><h3>Saved Contacts</h3><div id="savedContacts"><p class="muted">Loading saved contacts…</p></div></section>
@@ -637,11 +654,11 @@ function setCallStatus(message){$('callStatus').textContent=message;$('callStatu
 async function setupPeer(){const cfg=await api('/audio/ice');pc=new RTCPeerConnection({iceServers:cfg.iceServers});const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});stream.getTracks().forEach(t=>pc.addTrack(t,stream));pc.ontrack=e=>{$('remoteAudio').srcObject=e.streams[0]};pc.onicecandidate=e=>{if(e.candidate){const candidate=e.candidate.toJSON();if(activeCall)api('/audio/calls/'+activeCall,{method:'PATCH',body:JSON.stringify({candidate})}).catch(()=>{});else localCandidateQueue.push(candidate)}};$('hangup').classList.remove('hidden');$('mute').classList.remove('hidden');return pc}
 let callStartInFlight=false;
 function showCallScreen(mode,statusText){
- $('callScreen').classList.remove('hidden');$('callPeerName').textContent=activeContact?.name||'MNFG Contact';
+ $('callScreen').classList.remove('hidden','outgoing','incoming','active');$('callScreen').classList.add(mode==='outgoing'?'outgoing':mode==='incoming'?'incoming':'active');$('callPeerName').textContent=activeContact?.name||'MNFG Contact';
  $('callAvatar').replaceWith(contactAvatar(activeContact?.name,activeContact?.photo,'callAvatar'));
  $('callPeerStatus').textContent=statusText||(mode==='outgoing'?'কল যাইতেছে...':'সংযোগ হচ্ছে...');
  $('activeCallControls').classList.toggle('hidden',mode==='incoming');$('incomingCallActions').classList.toggle('hidden',mode!=='incoming');
- $('callMuteButton').textContent=muted?'🔇':'🎙';$('callMuteButton').classList.toggle('active',muted);$('callSpeakerButton').classList.toggle('active',speakerOn)
+ $('callMuteButton').classList.toggle('active',muted);$('callMuteButton').querySelector('.icon-slash').style.display=muted?'block':'none';$('callSpeakerButton').classList.toggle('active',speakerOn)
 }
 function setCallTimer(){
  if(callTimerInterval)clearInterval(callTimerInterval);callConnectedAt=Date.now();
@@ -683,7 +700,7 @@ async function rejectIncomingCall(){
 }
 $('callAcceptButton').onclick=()=>{if(pendingIncomingCall)acceptCall(pendingIncomingCall)};$('callRejectButton').onclick=rejectIncomingCall;
 $('callEndButton').onclick=async()=>{const id=activeCall;if(id)try{await api('/audio/calls/'+id,{method:'PATCH',body:JSON.stringify({status:'ended'})})}catch(e){notice('কল শেষ করার অনুরোধ পাঠানো যায়নি: '+e.message)}cleanupCall('কল শেষ হয়েছে')};
-$('callMuteButton').onclick=()=>{muted=!muted;pc?.getSenders().forEach(x=>{if(x.track?.kind==='audio')x.track.enabled=!muted});$('callMuteButton').textContent=muted?'🔇':'🎙';$('callMuteButton').classList.toggle('active',muted);$('callMuteButton').setAttribute('aria-label',muted?'মাইক চালু করুন':'মাইক বন্ধ করুন')};
+$('callMuteButton').onclick=()=>{muted=!muted;pc?.getSenders().forEach(x=>{if(x.track?.kind==='audio')x.track.enabled=!muted});$('callMuteButton').classList.toggle('active',muted);$('callMuteButton').querySelector('.icon-slash').style.display=muted?'block':'none';$('callMuteButton').setAttribute('aria-label',muted?'মাইক চালু করুন':'মাইক বন্ধ করুন')};
 $('callSpeakerButton').onclick=async()=>{const audio=$('remoteAudio');if(typeof audio.setSinkId!=='function'){notice('এই ব্রাউজারে স্পিকার আউটপুট বদলানোর সুবিধা নেই।');return}
  try{if(speakerOn){await audio.setSinkId('');speakerOn=false}else{const devices=await navigator.mediaDevices.enumerateDevices();const speaker=devices.filter(x=>x.kind==='audiooutput').find(x=>/speaker|loudspeaker|বহিঃস্পিকার/i.test(x.label));if(!speaker){notice('এই ডিভাইসে আলাদা স্পিকার আউটপুট শনাক্ত করা যায়নি।');return}await audio.setSinkId(speaker.deviceId);speakerOn=true}
  $('callSpeakerButton').classList.toggle('active',speakerOn);$('callSpeakerButton').setAttribute('aria-label',speakerOn?'স্পিকার বন্ধ করুন':'স্পিকার চালু করুন')
