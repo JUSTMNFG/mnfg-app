@@ -256,6 +256,20 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
   .friend-list-head{padding:14px 13px!important}
 }
 
+
+/* Compact back arrow in the chat-list header; keep a generous touch target. */
+.friend-list-title{display:flex!important;align-items:center!important;gap:7px!important}
+.friend-list-title #friendListBack{
+  display:grid!important;place-items:center!important;flex:0 0 42px!important;
+  width:42px!important;min-width:42px!important;height:44px!important;
+  margin:0!important;padding:0!important;border:0!important;border-radius:0!important;
+  background:transparent!important;box-shadow:none!important;text-shadow:none!important;
+  color:#fff!important;font-size:27px!important;font-weight:500!important;line-height:1!important;
+  cursor:pointer!important;-webkit-tap-highlight-color:transparent;
+}
+.friend-list-title #friendListBack:active{opacity:.72!important}
+.friend-list-title h3{min-width:0!important}
+@media(max-width:520px){.friend-list-title{gap:5px!important}.friend-list-title #friendListBack{flex-basis:40px!important;width:40px!important;min-width:40px!important}}
 </style></head><body><main class="app">
 <div id="notice" class="status hidden"></div>
 
@@ -281,7 +295,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 <div class="setting-group push-setting"><button type="button" class="primary" id="enablePush">Enable Notifications</button><p class="muted" id="pushStatus">Notifications: checking…</p></div>
 </div></section>
 <section id="chats" class="panel"><div id="conversationListView">
-<div class="friend-list-head"><div class="friend-list-title"><h3>MNFG One Line</h3><p>চ্যাট নির্বাচন করুন</p></div><button type="button" id="friendSearchToggle" aria-label="বন্ধুদের মধ্যে খুঁজুন" aria-expanded="false">⌕</button></div>
+<div class="friend-list-head"><div class="friend-list-title"><button type="button" id="friendListBack" aria-label="আগের পেজে ফিরুন">←</button><h3>MNFG One Line</h3><p>চ্যাট নির্বাচন করুন</p></div><button type="button" id="friendSearchToggle" aria-label="বন্ধুদের মধ্যে খুঁজুন" aria-expanded="false">⌕</button></div>
 <div id="friendSearchWrap" class="friend-search-wrap hidden"><input id="friendSearchInput" type="search" maxlength="80" placeholder="বন্ধুর নাম লিখুন" autocomplete="off"></div>
 <div id="conversationList"><p class="muted">বন্ধুদের তালিকা লোড হচ্ছে…</p></div>
 <button type="button" id="newFriendButton">নতুন বন্ধু</button>
@@ -373,6 +387,16 @@ function applyFriendSearch(){
   row.hidden=!!query&&!row.dataset.friendName.includes(query);
  });
 }
+
+$('friendListBack').onclick=()=>{
+ let canReturnToPreviousPage=false;
+ try{
+  const previousPage=document.referrer?new URL(document.referrer):null;
+  canReturnToPreviousPage=!!previousPage&&previousPage.origin===location.origin&&history.length>1;
+ }catch{}
+ if(canReturnToPreviousPage){history.back();return}
+ location.href='home.html';
+};
 $('friendSearchToggle').onclick=()=>{
  const wrap=$('friendSearchWrap'),opening=wrap.classList.contains('hidden');
  wrap.classList.toggle('hidden',!opening);
