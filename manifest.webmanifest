@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "MNFG One Line",
+  "short_name": "MNFG",
+  "description": "MNFG One Line app",
+  "start_url": "./home.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#06733b",
+  "theme_color": "#06733b",
+  "icons": [
+    {
+      "src": "./mnfg-app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
