@@ -5,18 +5,20 @@
 
   const API = 'https://mnfg-app.onrender.com';
   let inFlight = false;
+  let stopped = false;
 
   async function sendHeartbeat() {
-    if (inFlight) return;
+    if (inFlight || stopped) return;
     inFlight = true;
     try {
-      await fetch(API + '/auth/heartbeat', {
+      const response = await fetch(API + '/auth/heartbeat', {
         method: 'POST',
         credentials: 'include',
         cache: 'no-store',
         keepalive: true,
         headers: { Accept: 'application/json' }
       });
+      if (response.status === 401 || response.status === 403) stopped = true;
     } catch (_) {
       // A missed heartbeat naturally makes this session appear offline
       // once its last successful heartbeat is older than 90 seconds.
