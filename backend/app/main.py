@@ -2408,6 +2408,17 @@ async def audio_start_call(
                 WHERE a.user_id=$1 AND b.user_id=$2 LIMIT 1
             """,caller,callee)
             if not conversation: raise HTTPException(status_code=403,detail="আগে Chat শুরু করুন।")
+            # A retried POST may arrive after the database committed but the
+            # response was lost in transit. Return the same ringing call when
+            # its SDP offer is identical instead of creating a duplicate.
+            retry_call=await c.fetchrow("""
+                SELECT id,status,created_at FROM public.mnfg_calls
+                WHERE caller_id=$1 AND callee_id=$2 AND status='ringing'
+                  AND offer=$3::jsonb
+                ORDER BY created_at DESC LIMIT 1
+            """,caller,callee,json.dumps(body.offer))
+            if retry_call:
+                return {"call":dict(retry_call)}
             active=await c.fetchval("""
                 SELECT EXISTS(
                     SELECT 1 FROM public.mnfg_calls
