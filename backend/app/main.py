@@ -2086,7 +2086,6 @@ async def audio_people(
             FROM auth.users
             WHERE id <> $1
             ORDER BY created_at DESC
-            LIMIT 1000
         """, uid)
     people = []
     for row in rows:
@@ -2303,7 +2302,7 @@ async def audio_call_history(
             WHERE status='ringing' AND created_at < now()-interval '45 seconds'
         """)
         rows=await c.fetch("""
-            SELECT mc.id, mc.caller_id, mc.callee_id, mc.status,
+            SELECT mc.id, mc.conversation_id, mc.caller_id, mc.callee_id, mc.status,
                    mc.created_at, mc.answered_at, mc.ended_at,
                    mc.duration_seconds,
                    COALESCE(u.raw_user_meta_data->>'full_name','MNFG User') AS other_name
