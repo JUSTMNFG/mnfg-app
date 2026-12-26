@@ -7,7 +7,9 @@ self.addEventListener('push', event => {
     body: payload.body || 'আপনার নতুন আপডেট এসেছে।',
     tag,
     data: { url: payload.url || 'audio.html' },
-    renotify: true
+    renotify: true,
+    vibrate: [220, 120, 220, 520],
+    requireInteraction: true
   };
   event.waitUntil((async () => {
     const openClients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
