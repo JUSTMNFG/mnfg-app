@@ -1361,7 +1361,6 @@ async def match_contacts(
             """,
             uuid.UUID(current.user_id),
         )
-    import json
     matches = []
     for row in rows:
         data = row["raw_user_meta_data"] or {}
@@ -1399,7 +1398,6 @@ async def list_saved_contacts(
             """,
             uuid.UUID(current.user_id),
         )
-    import json
     contacts = []
     for row in rows:
         data = row["raw_user_meta_data"] or {}
@@ -2389,7 +2387,6 @@ async def audio_ice_servers(
     # A public STUN server helps discover direct network paths. Production
     # networks commonly require a TURN relay; configure AUDIO_TURN_SERVERS
     # in Render as a JSON array of RTCIceServer objects.
-    import json
     servers=[{"urls":["stun:stun.l.google.com:19302"]}]
     raw=os.getenv("AUDIO_TURN_SERVERS","").strip()
     if raw:
@@ -2664,7 +2661,6 @@ async def audio_update_call(
                 column="caller_candidate" if caller_side else "callee_candidate"
                 await c.execute(f"UPDATE public.mnfg_calls SET {column}={column} || $2::jsonb,updated_at=now() WHERE id=$1",cid,json.dumps([body.candidate]))
             updated=await c.fetchrow("SELECT id,status,answer,caller_candidate,callee_candidate,updated_at FROM public.mnfg_calls WHERE id=$1",cid)
-    import json
     result=dict(updated)
     for key in ("answer","caller_candidate","callee_candidate"):
         if isinstance(result.get(key),str):
