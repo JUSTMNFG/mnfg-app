@@ -908,7 +908,7 @@ async function showIncomingCall(c){
  showCallScreen('incoming','আপনাকে অডিও কল দিচ্ছে...');startIncomingAlert()
 }
 function cleanupCall(message='কল শেষ হয়েছে',persistScreen=false){
- clearCallLifecycleTimers();
+ clearCallLifecycleTimers();stopCallDiagnostics();
  if(callFinishTimer)clearTimeout(callFinishTimer);callFinishTimer=null;if(iceRecoveryTimer)clearTimeout(iceRecoveryTimer);iceRecoveryTimer=null;
  if(callTimerInterval)clearInterval(callTimerInterval);callTimerInterval=null;callConnectedAt=0;stopRingbackTone();stopIncomingAlert();pendingIncomingCall=null;speakerOn=false;muted=false;callPollMisses=0;callPollErrors=0;incomingPollMisses=0;
  pc?.getSenders().forEach(x=>x.track?.stop());localAudioStream?.getTracks().forEach(track=>track.stop());localAudioStream=null;pc?.close();pc=null;activeCall=null;remoteTrackEventCount=0;remoteTracks=[];remotePlayError='';callStartInFlight=false;localCandidateQueue=[];seenRemote.clear();$('remoteAudio').srcObject=null;
