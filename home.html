@@ -125,7 +125,7 @@
     .post-action-group{display:inline-flex;align-items:center;gap:6px;min-width:0}
     .post-like-heart,.post-like-label,.post-comment-toggle{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;border:0;background:transparent;color:#52685a;font:inherit;font-size:14px;font-weight:800;padding:9px 12px;cursor:pointer;border-radius:10px;touch-action:manipulation}
     .post-like-heart{width:44px;padding:8px;font-size:23px;line-height:1}
-    .post-like-label{min-width:58px;margin-left:8px;font-size:13px}
+    .post-like-label{min-width:58px;font-size:13px}
     .post-like-heart.is-liked{color:#e11d48;background:#fff0f2}
     .post-like-label.is-liked{color:#08783d;background:#e8f6ec}
     .post-like-heart:disabled,.post-like-label:disabled{opacity:.55;cursor:wait}
@@ -137,6 +137,8 @@
     .post-comments-list{display:flex;flex-direction:column;gap:12px;min-width:0;width:100%}
     .post-comment{min-width:0;width:100%;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
     .post-comment-header{display:flex;align-items:center;gap:8px;min-width:0;margin-bottom:3px}
+    .post-comment-avatar{width:28px;height:28px;min-width:28px;min-height:28px;border-radius:50%;overflow:hidden;display:grid;place-items:center;flex:none;background:#dff5e4;color:#08783d;font-size:12px;font-weight:800}
+    .post-comment-avatar img{width:100%;height:100%;object-fit:cover;display:block}
     .post-comment-author{margin:0;color:#17452c;font-size:12px;font-weight:800;overflow-wrap:anywhere;flex:1;min-width:0}
     .post-comment-delete{flex:none;border:0;border-radius:6px;background:transparent;color:#b42318;padding:3px 6px;font:inherit;font-size:10px;font-weight:800;cursor:pointer}
     .post-comment-delete:hover,.post-comment-delete:focus-visible{background:#fff0ef;outline:none}
@@ -299,8 +301,12 @@
     const renderComment=(comment,onDelete)=>{
       const item=document.createElement('article');item.className='post-comment';
       const header=document.createElement('div');header.className='post-comment-header';
-      const author=document.createElement('p');author.className='post-comment-author';author.textContent=comment.author_name||'Customer';
-      header.append(author);
+      const authorName=typeof comment.author_name==='string'&&comment.author_name.trim()?comment.author_name.trim():'Customer';
+      const avatar=document.createElement('div');avatar.className='post-comment-avatar';avatar.setAttribute('aria-hidden','true');
+      const fallback=authorName.charAt(0).toUpperCase()||'•';
+      if(typeof comment.profile_photo==='string'&&comment.profile_photo.trim()){const img=document.createElement('img');img.src=comment.profile_photo;img.alt='';img.loading='lazy';img.onerror=()=>{avatar.replaceChildren();avatar.textContent=fallback;};avatar.append(img);}else avatar.textContent=fallback;
+      const author=document.createElement('p');author.className='post-comment-author';author.textContent=authorName;
+      header.append(avatar,author);
       if(comment.is_own){
         const deleteButton=document.createElement('button');deleteButton.type='button';deleteButton.className='post-comment-delete';deleteButton.textContent='Delete';deleteButton.setAttribute('aria-label','Delete your comment');
         deleteButton.addEventListener('click',()=>onDelete(comment,item,deleteButton));
@@ -336,29 +342,42 @@
         if(p.image_url){const image=document.createElement('img');image.className='post-feed-image';image.src=p.image_url;image.alt=t('postImagePreview');image.loading='lazy';image.onerror=()=>image.remove();card.append(image);}
 
         const actions=document.createElement('div');actions.className='post-actions';
+        const heartGroup=document.createElement('div');heartGroup.className='post-action-group';
+        const heartButton=document.createElement('button');heartButton.type='button';heartButton.className='post-like-heart'+(p.is_hearted?' is-liked':'');heartButton.textContent='♥';heartButton.setAttribute('aria-label','Heart');heartButton.setAttribute('aria-pressed',p.is_hearted?'true':'false');
+        const heartCount=document.createElement('span');heartCount.className='post-action-count';heartCount.textContent=String(p.heart_count||0);
+        const toggleHeart=async()=>{
+          if(heartButton.disabled)return;heartButton.disabled=true;
+          try{
+            const response=await fetch(api+'/posts/'+encodeURIComponent(p.id)+'/heart',{method:p.is_hearted?'DELETE':'POST',credentials:'include',headers:{Accept:'application/json'}});
+            if(response.status===401){location.replace('login.html');return;}
+            if(!response.ok)throw Error();
+            const result=await response.json();p.is_hearted=!!result.is_hearted;p.heart_count=Number(result.heart_count)||0;
+            heartButton.classList.toggle('is-liked',p.is_hearted);heartButton.setAttribute('aria-pressed',p.is_hearted?'true':'false');heartCount.textContent=String(p.heart_count);
+          }catch(_){alert('Heart দিতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');}
+          finally{heartButton.disabled=false;}
+        };
+        heartButton.addEventListener('click',toggleHeart);heartGroup.append(heartButton,heartCount);
+
         const likeGroup=document.createElement('div');likeGroup.className='post-action-group';
-        const likeHeartButton=document.createElement('button');likeHeartButton.type='button';likeHeartButton.className='post-like-heart'+(p.is_liked?' is-liked':'');likeHeartButton.textContent='♥';likeHeartButton.setAttribute('aria-label','Like with heart');likeHeartButton.setAttribute('aria-pressed',p.is_liked?'true':'false');
         const likeLabelButton=document.createElement('button');likeLabelButton.type='button';likeLabelButton.className='post-like-label'+(p.is_liked?' is-liked':'');likeLabelButton.textContent='Like';likeLabelButton.setAttribute('aria-label','Like');likeLabelButton.setAttribute('aria-pressed',p.is_liked?'true':'false');
         const likeCount=document.createElement('span');likeCount.className='post-action-count';likeCount.textContent=String(p.like_count||0);
-        const syncLikeButtons=()=>{for(const button of [likeHeartButton,likeLabelButton]){button.classList.toggle('is-liked',p.is_liked);button.setAttribute('aria-pressed',p.is_liked?'true':'false');}};
         const toggleLike=async()=>{
-          if(likeHeartButton.disabled||likeLabelButton.disabled)return;likeHeartButton.disabled=true;likeLabelButton.disabled=true;
+          if(likeLabelButton.disabled)return;likeLabelButton.disabled=true;
           try{
             const response=await fetch(api+'/posts/'+encodeURIComponent(p.id)+'/like',{method:p.is_liked?'DELETE':'POST',credentials:'include',headers:{Accept:'application/json'}});
             if(response.status===401){location.replace('login.html');return;}
             if(!response.ok)throw Error();
             const result=await response.json();p.is_liked=!!result.is_liked;p.like_count=Number(result.like_count)||0;
-            syncLikeButtons();likeCount.textContent=String(p.like_count);
+            likeLabelButton.classList.toggle('is-liked',p.is_liked);likeLabelButton.setAttribute('aria-pressed',p.is_liked?'true':'false');likeCount.textContent=String(p.like_count);
           }catch(_){alert('Like দিতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');}
-          finally{likeHeartButton.disabled=false;likeLabelButton.disabled=false;}
+          finally{likeLabelButton.disabled=false;}
         };
-        likeHeartButton.addEventListener('click',toggleLike);likeLabelButton.addEventListener('click',toggleLike);
-        likeGroup.append(likeHeartButton,likeLabelButton,likeCount);
+        likeLabelButton.addEventListener('click',toggleLike);likeGroup.append(likeLabelButton,likeCount);
 
         const commentGroup=document.createElement('div');commentGroup.className='post-action-group';
         const commentButton=document.createElement('button');commentButton.type='button';commentButton.className='post-comment-toggle';commentButton.innerHTML='<span class="post-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-5.5A7.5 7.5 0 1 1 20 11.5Z"/></svg></span><span>Comment</span>';commentButton.setAttribute('aria-label','Comment');
         const commentCount=document.createElement('span');commentCount.className='post-action-count';commentCount.textContent=String(p.comment_count||0);
-        commentGroup.append(commentButton,commentCount);actions.append(likeGroup,commentGroup);card.append(actions);
+        commentGroup.append(commentButton,commentCount);actions.append(heartGroup,likeGroup,commentGroup);card.append(actions);
 
         const panel=document.createElement('section');panel.className='post-comments-panel';panel.hidden=true;
         const commentsList=document.createElement('div');commentsList.className='post-comments-list';
