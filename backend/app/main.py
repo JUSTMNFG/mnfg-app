@@ -57,6 +57,7 @@ import asyncpg
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 logger = logging.getLogger(__name__)
@@ -774,9 +775,46 @@ cors_origins = [
 # retain CORS headers instead of becoming opaque browser "Failed to fetch" errors.
 
 
+# Return structured diagnostics for otherwise-unhandled FastAPI exceptions.
+# This runs inside Starlette's ServerErrorMiddleware, before it emits its default
+# plain-text "Internal Server Error" body.
+@app.exception_handler(Exception)
+async def unhandled_exception_diagnostic(request: Request, exc: Exception):
+    error_type = type(exc).__name__
+    message = str(exc).replace("\\n", " ").strip()[:500] or "No exception message"
+    logger.exception(
+        "UNHANDLED_HTTP_EXCEPTION path=%s error_type=%s",
+        request.url.path, error_type,
+    )
+    return JSONResponse(
+        status_code=500,
+        content={
+            "detail": {
+                "error_type": error_type,
+                "message": message,
+                "stage": "fastapi_exception_handler",
+                "path": request.url.path,
+            }
+        },
+    )
+
+
 # ---------------------------------------------------------------------------
 # Public endpoints
 # ---------------------------------------------------------------------------
+
+@app.get("/__meta/version")
+async def runtime_version():
+    """Public, non-secret deployment fingerprint for live verification."""
+    return {
+        "service": os.getenv("RENDER_SERVICE_NAME", "mnfg-auth"),
+        "git_commit": os.getenv("RENDER_GIT_COMMIT", "unknown"),
+        "git_branch": os.getenv("RENDER_GIT_BRANCH", "unknown"),
+        "git_repo": os.getenv("RENDER_GIT_REPO_SLUG", "unknown"),
+        "render": os.getenv("RENDER", "false").lower() == "true",
+        "instance_id": os.getenv("RENDER_INSTANCE_ID", "local"),
+    }
+
 
 @app.get("/health")
 async def health():
@@ -3339,10 +3377,47 @@ class AudioRequestDiagnosticsMiddleware:
                 )
             await send(message)
 
+        response_started = False
+
+        async def tracked_send(message):
+            nonlocal response_started
+            if message.get("type") == "http.response.start":
+                response_started = True
+            await send_with_diagnostics(message)
+
         try:
-            await self.app(scope, receive, send_with_diagnostics)
-        except Exception:
-            logger.exception("AUDIO_HTTP_EXCEPTION method=%s path=%s origin=%s", method, path, origin)
+            await self.app(scope, receive, tracked_send)
+        except Exception as exc:
+            logger.exception(
+                "AUDIO_HTTP_EXCEPTION method=%s path=%s origin=%s error_type=%s",
+                method, path, origin, type(exc).__name__,
+            )
+            # Last-resort response for exceptions thrown by an outer ASGI
+            # middleware before it has started an HTTP response.
+            if not response_started:
+                error_type = type(exc).__name__
+                message = str(exc).replace("\\n", " ").strip()[:500] or "No exception message"
+                payload = json.dumps({
+                    "detail": {
+                        "error_type": error_type,
+                        "message": message,
+                        "stage": "asgi_middleware",
+                        "path": path,
+                    }
+                }).encode("utf-8")
+                response_headers = [
+                    (b"content-type", b"application/json; charset=utf-8"),
+                    (b"content-length", str(len(payload)).encode("ascii")),
+                ]
+                if origin in cors_origins:
+                    response_headers.extend([
+                        (b"access-control-allow-origin", origin.encode("latin1")),
+                        (b"access-control-allow-credentials", b"true"),
+                        (b"vary", b"Origin"),
+                    ])
+                await send({"type": "http.response.start", "status": 500, "headers": response_headers})
+                await send({"type": "http.response.body", "body": payload})
+                return
             raise
 
 
