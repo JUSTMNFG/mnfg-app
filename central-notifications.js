@@ -30,7 +30,7 @@
     .mnfg-central-panel{position:fixed;z-index:9999;top:72px;right:10px;width:min(390px,calc(100vw - 20px));max-height:min(72vh,620px);overflow:auto;background:#fff;border:1px solid #dce9df;border-radius:16px;box-shadow:0 14px 42px #063c1d35;padding:10px;color:#173c27}
     .mnfg-central-panel[hidden]{display:none}
     .mnfg-central-panel-head{display:flex;align-items:center;justify-content:space-between;padding:6px 5px 10px;font-weight:850}
-    .mnfg-central-row{width:100%;display:flex;align-items:center;gap:10px;padding:11px 8px;border:0;border-radius:11px;background:#fff;text-align:left;color:#173c27;cursor:pointer}
+    .mnfg-central-entry{padding:2px 0;border-radius:11px}.mnfg-central-actions{display:flex;gap:7px;padding:0 8px 8px 56px}.mnfg-central-actions button{border:0;border-radius:8px;padding:7px 11px;background:#eaf6ec;color:#08783d;font-size:11px;font-weight:800;cursor:pointer}.mnfg-central-actions button:last-child{background:#f3f4f6;color:#56635a}.mnfg-central-row{width:100%;display:flex;align-items:center;gap:10px;padding:11px 8px;border:0;border-radius:11px;background:#fff;text-align:left;color:#173c27;cursor:pointer}
     .mnfg-central-row.unread{background:#e9f7ed}
     .mnfg-central-row:hover{background:#f1f8f3}
     .mnfg-central-icon{width:38px;height:38px;display:grid;place-items:center;flex:none;border-radius:50%;background:#eff6f0;font-size:18px}
@@ -54,6 +54,7 @@
   let current=[],busy=false;
   const safeTarget=value=>{try{const u=new URL(value,location.href);return u.origin===location.origin?u.href:'notifications.html'}catch{return 'notifications.html'}};
   const makeRow=(item)=>{
+    const entry=document.createElement('div');entry.className='mnfg-central-entry';
     const row=document.createElement('button');row.type='button';row.className='mnfg-central-row'+(!item.read_at?' unread':'');
     const icon=document.createElement('span');icon.className='mnfg-central-icon';icon.textContent=ICONS[item.type]||'🔔';
     const copy=document.createElement('span');copy.className='mnfg-central-copy';
@@ -62,8 +63,25 @@
     const time=document.createElement('span');time.className='mnfg-central-time';time.textContent=(LABELS[item.type]||'Notification')+' · '+relative(item.created_at);
     copy.append(title,body,time);row.append(icon,copy);
     if(!item.read_at){const dot=document.createElement('span');dot.className='mnfg-central-dot';dot.setAttribute('aria-label','Unread');row.append(dot);}
-    row.addEventListener('click',()=>openItem(item));
-    return row;
+    row.addEventListener('click',()=>openItem(item));entry.append(row);
+    if(item.type==='friend_request'&&item.metadata?.request_id){
+      const actions=document.createElement('div');actions.className='mnfg-central-actions';
+      const accept=document.createElement('button');accept.type='button';accept.textContent='Accept';
+      const reject=document.createElement('button');reject.type='button';reject.textContent='Reject';
+      const act=async(action,button)=>{
+        button.disabled=true;
+        try{
+          const response=await fetch(API+'/friends/requests/'+encodeURIComponent(item.metadata.request_id)+(action==='accept'?'/accept':''),{method:action==='accept'?'POST':'DELETE',credentials:'include',headers:{Accept:'application/json'}});
+          const data=await response.json().catch(()=>({}));
+          if(!response.ok)throw Error(data.detail||'Friend Request update failed');
+          await refresh();
+        }catch(error){button.disabled=false;alert(error.message||'Friend Request update failed');}
+      };
+      accept.addEventListener('click',event=>{event.stopPropagation();act('accept',accept);});
+      reject.addEventListener('click',event=>{event.stopPropagation();act('reject',reject);});
+      actions.append(accept,reject);entry.append(actions);
+    }
+    return entry;
   };
   const render=()=>{
     const unread=current.filter(x=>!x.read_at).length;
