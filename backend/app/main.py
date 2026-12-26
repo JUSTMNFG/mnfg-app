@@ -2370,74 +2370,132 @@ async def audio_start_call(
     request: Request,
     current: Annotated[CurrentSession, Depends(get_completed_session)],
     pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
 ):
     content_length = request.headers.get("content-length")
     if content_length and content_length.isdigit() and int(content_length) > 65536:
         logger.warning("AUDIO_CALL_CREATE_REJECTED reason=body_too_large content_length=%s", content_length)
         raise HTTPException(status_code=413, detail="কলের SDP অনুরোধ ৬৪ KB সীমা অতিক্রম করেছে।")
-    try: callee=uuid.UUID(body.callee_id)
-    except ValueError: raise HTTPException(status_code=422,detail="Invalid contact.")
-    caller=uuid.UUID(current.user_id)
-    if callee==caller: raise HTTPException(status_code=400,detail="নিজেকে কল করা যাবে না।")
-    async with pool.acquire() as c:
-        async with c.transaction():
-            # Lock both participants in a stable order so simultaneous call requests
-            # cannot pass the active-call check before either request inserts its row.
-            lock_ids=sorted((str(caller),str(callee)))
-            for lock_id in lock_ids:
-                await c.execute("SELECT pg_advisory_xact_lock(hashtext($1::text), 0)",lock_id)
-            # Reconcile abandoned call rows before enforcing the one-active-call rule.
-            # Ringing calls expire after 60 seconds; accepted calls require a client heartbeat.
-            await c.execute("""
-                UPDATE public.mnfg_calls
-                SET status='missed',ended_at=COALESCE(ended_at,now()),updated_at=now()
-                WHERE status='ringing' AND created_at < now()-interval '60 seconds'
-                  AND (caller_id=ANY($1::uuid[]) OR callee_id=ANY($1::uuid[]))
-            """,[caller,callee])
-            await c.execute("""
-                UPDATE public.mnfg_calls
-                SET status='ended',ended_at=COALESCE(ended_at,now()),updated_at=now(),
-                    duration_seconds=CASE WHEN answered_at IS NOT NULL
-                      THEN GREATEST(0,FLOOR(EXTRACT(EPOCH FROM (now()-answered_at)))::integer)
-                      ELSE duration_seconds END
-                WHERE status='accepted' AND updated_at < now()-interval '2 minutes'
-                  AND (caller_id=ANY($1::uuid[]) OR callee_id=ANY($1::uuid[]))
-            """,[caller,callee])
-            conversation=await c.fetchval("""
-                SELECT a.conversation_id FROM public.mnfg_conversation_members a
-                JOIN public.mnfg_conversation_members b ON b.conversation_id=a.conversation_id
-                WHERE a.user_id=$1 AND b.user_id=$2 LIMIT 1
-            """,caller,callee)
-            if not conversation: raise HTTPException(status_code=403,detail="আগে Chat শুরু করুন।")
-            # A retried POST may arrive after the database committed but the
-            # response was lost in transit. Return the same ringing call when
-            # its SDP offer is identical instead of creating a duplicate.
-            retry_call=await c.fetchrow("""
-                SELECT id,status,created_at FROM public.mnfg_calls
-                WHERE caller_id=$1 AND callee_id=$2 AND status IN ('ringing','accepted')
-                  AND offer=$3::jsonb
-                ORDER BY created_at DESC LIMIT 1
-            """,caller,callee,json.dumps(body.offer))
-            if retry_call:
-                return {"call":dict(retry_call)}
-            active=await c.fetchval("""
-                SELECT EXISTS(
-                    SELECT 1 FROM public.mnfg_calls
-                    WHERE status IN ('ringing','accepted')
+
+    stage = "validate_request"
+    call = None
+    try:
+        try:
+            callee = uuid.UUID(body.callee_id)
+        except ValueError:
+            raise HTTPException(status_code=422, detail="Invalid contact.")
+
+        caller = uuid.UUID(current.user_id)
+        if callee == caller:
+            raise HTTPException(status_code=400, detail="নিজেকে কল করা যাবে না।")
+
+        stage = "database_transaction"
+        async with pool.acquire() as c:
+            async with c.transaction():
+                lock_ids = sorted((str(caller), str(callee)))
+                for lock_id in lock_ids:
+                    await c.execute("SELECT pg_advisory_xact_lock(hashtext($1::text), 0)", lock_id)
+
+                # Expire abandoned calls opportunistically before active-call checks.
+                await c.execute("""
+                    UPDATE public.mnfg_calls
+                    SET status='missed',ended_at=COALESCE(ended_at,now()),updated_at=now()
+                    WHERE status='ringing' AND created_at < now()-interval '60 seconds'
                       AND (caller_id=ANY($1::uuid[]) OR callee_id=ANY($1::uuid[]))
+                """, [caller, callee])
+                await c.execute("""
+                    UPDATE public.mnfg_calls
+                    SET status='ended',ended_at=COALESCE(ended_at,now()),updated_at=now(),
+                        duration_seconds=CASE WHEN answered_at IS NOT NULL
+                          THEN GREATEST(0,FLOOR(EXTRACT(EPOCH FROM (now()-answered_at)))::integer)
+                          ELSE duration_seconds END
+                    WHERE status='accepted' AND updated_at < now()-interval '2 minutes'
+                      AND (caller_id=ANY($1::uuid[]) OR callee_id=ANY($1::uuid[]))
+                """, [caller, callee])
+
+                conversation = await c.fetchval("""
+                    SELECT a.conversation_id FROM public.mnfg_conversation_members a
+                    JOIN public.mnfg_conversation_members b ON b.conversation_id=a.conversation_id
+                    WHERE a.user_id=$1 AND b.user_id=$2 LIMIT 1
+                """, caller, callee)
+                if not conversation:
+                    raise HTTPException(status_code=403, detail="আগে Chat শুরু করুন।")
+
+                retry_call = await c.fetchrow("""
+                    SELECT id,status,created_at FROM public.mnfg_calls
+                    WHERE caller_id=$1 AND callee_id=$2 AND status IN ('ringing','accepted')
+                      AND offer=$3::jsonb
+                    ORDER BY created_at DESC LIMIT 1
+                """, caller, callee, json.dumps(body.offer))
+                if retry_call:
+                    return {"call": dict(retry_call)}
+
+                active = await c.fetchval("""
+                    SELECT EXISTS(
+                        SELECT 1 FROM public.mnfg_calls
+                        WHERE status IN ('ringing','accepted')
+                          AND (caller_id=ANY($1::uuid[]) OR callee_id=ANY($1::uuid[]))
+                    )
+                """, [caller, callee])
+                if active:
+                    raise HTTPException(status_code=409, detail="আপনার একটি Call ইতিমধ্যে চলছে।")
+
+                stage = "insert_call"
+                call = await c.fetchrow("""
+                    INSERT INTO public.mnfg_calls(conversation_id,caller_id,callee_id,offer)
+                    VALUES($1,$2,$3,$4::jsonb) RETURNING id,status,created_at
+                """, conversation, caller, callee, json.dumps(body.offer))
+
+                stage = "load_caller_profile"
+                caller_name = await c.fetchval(
+                    "SELECT COALESCE(NULLIF(raw_user_meta_data->>'full_name',''),'MNFG User') FROM auth.users WHERE id=$1",
+                    caller,
                 )
-            """,[caller,callee])
-            if active: raise HTTPException(status_code=409,detail="আপনার একটি Call ইতিমধ্যে চলছে।")
-            call=await c.fetchrow("""
-                INSERT INTO public.mnfg_calls(conversation_id,caller_id,callee_id,offer)
-                VALUES($1,$2,$3,$4::jsonb) RETURNING id,status,created_at
-            """,conversation,caller,callee,json.dumps(body.offer))
-            caller_name=await c.fetchval("SELECT COALESCE(NULLIF(raw_user_meta_data->>'full_name',''),'MNFG User') FROM auth.users WHERE id=$1",caller)
-    await send_web_push(
-        pool, get_settings(), callee,
-        {"title":"Incoming Audio Call","body":f"{caller_name or 'MNFG User'} আপনাকে অডিও কল দিচ্ছেন।","caller_name":caller_name or "MNFG User","call_id":str(call["id"]),"url":"audio.html?call_id="+str(call["id"]),"tag":"mnfg-call-"+str(call["id"])}
-    )
-    return {"call":dict(call)}
+
+        # Push is best-effort. A push/provider/subscription-query failure
+        # cannot turn a committed call into an HTTP 500 response.
+        stage = "push_notification"
+        try:
+            delivered = await send_web_push(
+                pool, settings, callee,
+                {
+                    "title": "Incoming Audio Call",
+                    "body": f"{caller_name or 'MNFG User'} আপনাকে অডিও কল দিচ্ছেন।",
+                    "caller_name": caller_name or "MNFG User",
+                    "call_id": str(call["id"]),
+                    "url": "audio.html?call_id=" + str(call["id"]),
+                    "tag": "mnfg-call-" + str(call["id"]),
+                },
+            )
+            logger.info("AUDIO_CALL_PUSH_RESULT call_id=%s delivered=%s", call["id"], delivered)
+        except Exception as push_error:
+            logger.exception(
+                "AUDIO_CALL_PUSH_NONFATAL call_id=%s error_type=%s",
+                call["id"], type(push_error).__name__,
+            )
+
+        stage = "build_call_response"
+        return {"call": dict(call)}
+
+    except HTTPException:
+        raise
+    except Exception as exc:
+        error_type = type(exc).__name__
+        error_message = str(exc).replace("\\n", " ").strip()[:500] or "No exception message"
+        call_id = str(call["id"]) if call is not None else None
+        logger.exception(
+            "AUDIO_CALL_CREATE_FAILED stage=%s call_id=%s error_type=%s",
+            stage, call_id or "-", error_type,
+        )
+        raise HTTPException(
+            status_code=500,
+            detail={
+                "error_type": error_type,
+                "message": error_message,
+                "stage": stage,
+                "call_id": call_id,
+            },
+        ) from exc
 
 
 @app.get("/audio/calls")
