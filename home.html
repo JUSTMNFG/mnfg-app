@@ -302,7 +302,7 @@
       if(!posts.length){showState('empty','postEmpty');return;}
       state='ready';feed.replaceChildren();
       posts.forEach(p=>{
-        const card=document.createElement('article');card.className='post-card';
+        const card=document.createElement('article');card.className='post-card';card.dataset.postId=p.id;
         const meta=document.createElement('div');meta.className='post-meta';
         const avatar=document.createElement('div');avatar.className='post-avatar';
         const authorName=typeof p.author_name==='string'&&p.author_name.trim()?p.author_name.trim():'Customer';
@@ -416,7 +416,7 @@
         feed.append(card);
       });
     };
-    const load=async()=>{showState('loading','postLoading');try{const r=await fetch(api+'/posts/feed?limit=50&offset=0',{credentials:'include',headers:{Accept:'application/json'}});if(r.status===401){location.replace('login.html');return;}if(!r.ok)throw Error();const d=await r.json();posts=Array.isArray(d.posts)?d.posts:[];render();}catch(_){showState('error','postLoadError');}};
+    const load=async()=>{showState('loading','postLoading');try{const r=await fetch(api+'/posts/feed?limit=50&offset=0',{credentials:'include',headers:{Accept:'application/json'}});if(r.status===401){location.replace('login.html');return;}if(!r.ok)throw Error();const d=await r.json();posts=Array.isArray(d.posts)?d.posts:[];render();if(!window.__mnfgNotificationPostHandled){const params=new URLSearchParams(location.search),target=params.get('post_id');if(target){window.__mnfgNotificationPostHandled=true;const card=[...feed.querySelectorAll('.post-card')].find(x=>x.dataset.postId===target);if(card){card.scrollIntoView({behavior:'smooth',block:'center'});if(params.get('open_comments')==='1'){const toggle=card.querySelector('.post-comment-toggle');if(toggle&&!card.querySelector('.post-comments-panel:not([hidden])'))toggle.click();}}}}}catch(_){showState('error','postLoadError');}};
     const confirmBackdrop=document.createElement('div');confirmBackdrop.className='post-confirm-backdrop';confirmBackdrop.hidden=true;
     confirmBackdrop.innerHTML='<section class="post-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="postConfirmTitle"><h2 class="post-confirm-title" id="postConfirmTitle"></h2><div class="post-confirm-actions"><button type="button" class="post-confirm-cancel"></button><button type="button" class="post-confirm-delete"></button></div></section>';
     document.body.append(confirmBackdrop);
