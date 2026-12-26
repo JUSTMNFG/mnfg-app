@@ -2073,6 +2073,39 @@ async def audio_conversations(
     return {"conversations":[dict(x) for x in rows]}
 
 
+@app.get("/audio/people")
+async def audio_people(
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    """Return only profile-complete MNFG members' public discovery fields."""
+    uid = uuid.UUID(current.user_id)
+    async with pool.acquire() as connection:
+        rows = await connection.fetch("""
+            SELECT id, raw_user_meta_data
+            FROM auth.users
+            WHERE id <> $1
+            ORDER BY created_at DESC
+            LIMIT 1000
+        """, uid)
+    people = []
+    for row in rows:
+        metadata = row["raw_user_meta_data"] or {}
+        if isinstance(metadata, str):
+            try:
+                metadata = json.loads(metadata)
+            except ValueError:
+                metadata = {}
+        if not account_profile_complete(metadata):
+            continue
+        people.append({
+            "id": str(row["id"]),
+            "full_name": str(metadata.get("full_name") or "MNFG User"),
+            "profile_photo": str(metadata.get("profile_photo") or ""),
+        })
+    return {"people": people}
+
+
 @app.post("/audio/conversations", status_code=201)
 async def audio_create_conversation(
     body: ConversationCreateRequest,
