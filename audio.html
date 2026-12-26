@@ -699,8 +699,10 @@ $('contactForm').onsubmit=async e=>{
  }catch(e){notice(e.message)}
 };
 function setCallStatus(message){$('callStatus').textContent=message;$('callStatus').classList.remove('hidden')}
-async function setupPeer(){
- const cfg=await apiWithRetry('/audio/ice',{},7,(n)=>{$('callPeerStatus').textContent='নেটওয়ার্ক প্রস্তুতিতে সমস্যা—আবার চেষ্টা করছি ('+n+'/6)…'});pc=new RTCPeerConnection({iceServers:cfg.iceServers});
+async function setupPeer(onStage=()=>{}){
+ onStage('ICE server configuration GET','/audio/ice');
+ const cfg=await apiWithRetry('/audio/ice',{},7,(n,error)=>{$('callPeerStatus').textContent='ধাপ: ICE config GET '+API+'/audio/ice — Retry '+n+'/6'+(error.status?' (HTTP '+error.status+')':' (নেটওয়ার্ক/CORS response নেই)')});pc=new RTCPeerConnection({iceServers:cfg.iceServers});
+ onStage('মাইক্রোফোন অনুমতি','ব্রাউজার getUserMedia');
  const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});stream.getTracks().forEach(t=>pc.addTrack(t,stream));
  pc.ontrack=e=>{$('remoteAudio').srcObject=e.streams[0]};
  pc.onicecandidate=e=>{if(e.candidate){const candidate=e.candidate.toJSON();if(activeCall)apiWithRetry('/audio/calls/'+activeCall,{method:'PATCH',body:JSON.stringify({candidate})},7).catch(()=>{if(activeCall)$('callPeerStatus').textContent='নেটওয়ার্কে ICE তথ্য পাঠানো যাচ্ছে না—আবার চেষ্টা চলছে…'});else localCandidateQueue.push(candidate)}};
@@ -744,14 +746,15 @@ async function startCall(){
  try{audioContext=audioContext||new (window.AudioContext||window.webkitAudioContext)();if(audioContext.state==='suspended')audioContext.resume()}catch{}
  if(callFinishTimer){clearTimeout(callFinishTimer);callFinishTimer=null}callPollMisses=0;callPollErrors=0;incomingPollMisses=0;callConnectedAt=0;
  callStartInFlight=true;updateCallTargetButton();showCallScreen('outgoing','কল যাইতেছে...');
- let stage='মাইক্রোফোন ও নেটওয়ার্ক প্রস্তুতি';
- try{await setupPeer();const offer=await pc.createOffer();await pc.setLocalDescription(offer);
-  stage='সার্ভারে কল তৈরি';
-  const d=await apiWithRetry('/audio/calls',{method:'POST',body:JSON.stringify({callee_id:activeContact.id,offer:pc.localDescription.toJSON()})},7,(n)=>{$('callPeerStatus').textContent='কল সার্ভারে পাঠাতে সমস্যা—আবার চেষ্টা করছি ('+n+'/6)…'});if(!d?.call?.id)throw Error('সার্ভার কলের ID দেয়নি।');activeCall=d.call.id;startRingbackTone();startOutgoingCallTimeout(activeCall);
+ let stage='কল প্রস্তুতি',stageUrl='ব্রাউজারের WebRTC',requestBytes=null;
+ try{await setupPeer((label,path)=>{stage=label;stageUrl=path.startsWith('/')?API+path:path;$('callPeerStatus').textContent='ধাপ: '+label+' — '+stageUrl});const offer=await pc.createOffer();await pc.setLocalDescription(offer);
+  const callPayload={callee_id:activeContact.id,offer:pc.localDescription.toJSON()};const offerBytes=new Blob([JSON.stringify(callPayload)]).size;requestBytes=offerBytes;
+  stage='কল তৈরি POST';stageUrl=API+'/audio/calls';$('callPeerStatus').textContent='ধাপ: '+stage+' — '+stageUrl+' (Request '+offerBytes+' bytes)';
+  const d=await apiWithRetry('/audio/calls',{method:'POST',body:JSON.stringify(callPayload)},7,(n,error)=>{$('callPeerStatus').textContent='ধাপ: কল তৈরি POST '+stageUrl+' ('+offerBytes+' bytes) — Retry '+n+'/6'+(error.status?' (HTTP '+error.status+')':' (Failed to fetch: response/CORS পাওয়া যায়নি)')});if(!d?.call?.id)throw Error('সার্ভার কলের ID দেয়নি।');activeCall=d.call.id;startRingbackTone();startOutgoingCallTimeout(activeCall);
   stage='নেটওয়ার্ক সংযোগের তথ্য পাঠানো';
   for(const candidate of localCandidateQueue.splice(0))await apiWithRetry('/audio/calls/'+activeCall,{method:'PATCH',body:JSON.stringify({candidate})});
   $('callPeerStatus').textContent='কল যাচ্ছে—উত্তরের অপেক্ষায়…';callPoll()
- }catch(e){cleanupCall('কল শুরু করা যায়নি ('+stage+'): '+e.message)}
+ }catch(e){const reason=e.status?'HTTP '+e.status+': '+e.message:(e.name==='NotAllowedError'?'মাইক্রোফোন অনুমতি দেওয়া হয়নি':e.message||'Failed to fetch');cleanupCall('কল শুরু করা যায়নি।\nধাপ: '+stage+'\nঅনুরোধের ঠিকানা: '+stageUrl+'\nRequest size: '+(requestBytes===null?'এখনও তৈরি হয়নি':requestBytes+' bytes')+'\nকারণ: '+reason,true)}
  finally{callStartInFlight=false;updateCallTargetButton()}
 }
 $('audioCall').onclick=startCall;$('startAudioCallFromHistory').onclick=startCall;$('videoCall').onclick=()=>notice('ভিডিও কল শীঘ্রই আসছে');
@@ -823,13 +826,13 @@ async function showIncomingCall(c){
  }catch{activeContact={id:c.caller_id,name:'MNFG User',photo:''};activeConversation=c.conversation_id||activeConversation}
  showCallScreen('incoming','আপনাকে অডিও কল দিচ্ছে...');startIncomingAlert()
 }
-function cleanupCall(message='কল শেষ হয়েছে'){
+function cleanupCall(message='কল শেষ হয়েছে',persistScreen=false){
  clearCallLifecycleTimers();
  if(callFinishTimer)clearTimeout(callFinishTimer);callFinishTimer=null;if(iceRecoveryTimer)clearTimeout(iceRecoveryTimer);iceRecoveryTimer=null;
  if(callTimerInterval)clearInterval(callTimerInterval);callTimerInterval=null;callConnectedAt=0;stopRingbackTone();stopIncomingAlert();pendingIncomingCall=null;speakerOn=false;muted=false;callPollMisses=0;callPollErrors=0;incomingPollMisses=0;
  pc?.getSenders().forEach(x=>x.track?.stop());pc?.close();pc=null;activeCall=null;callStartInFlight=false;localCandidateQueue=[];seenRemote.clear();$('remoteAudio').srcObject=null;
  $('callPeerStatus').textContent=message||'কল শেষ হয়েছে।';$('activeCallControls').classList.add('hidden');$('incomingCallActions').classList.add('hidden');$('callCloseButton').classList.remove('hidden');$('callScreen').classList.remove('hidden');$('callSpeakerButton').classList.remove('active');$('callMuteButton').classList.remove('active');updateCallTargetButton();setTimeout(loadCallHistory,300);
- callFinishTimer=setTimeout(()=>{$('callScreen').classList.add('hidden');showMainTab('chats');callFinishTimer=null},3200)
+ if(!persistScreen)callFinishTimer=setTimeout(()=>{$('callScreen').classList.add('hidden');showMainTab('chats');callFinishTimer=null},3200)
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&activeCall)endActiveCall('অ্যাপ/পেজ ব্যাকগ্রাউন্ডে যাওয়ায় কল শেষ হয়েছে।','ended',true)});
 window.addEventListener('pagehide',()=>{if(activeCall)endActiveCall('পেজ বন্ধ হওয়ায় কল শেষ হয়েছে।','ended',true)});
