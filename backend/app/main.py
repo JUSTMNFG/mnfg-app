@@ -605,15 +605,25 @@ async def post_image_signed_url(
             },
             json={"expiresIn": 86400},
         )
-    except httpx.HTTPError:
-        raise HTTPException(status_code=503, detail="ছবির লিংক তৈরি করা যায়নি। আবার চেষ্টা করুন।")
+    except httpx.HTTPError as exc:
+        logger.exception("Post image signed URL request failed.")
+        raise HTTPException(status_code=503, detail=f"Supabase Storage connection error while creating image link: {str(exc)[:250]}")
     if response.is_error:
-        logger.error("Post image signed URL request failed with Storage HTTP %s", response.status_code)
-        raise HTTPException(status_code=502, detail="ছবির লিংক তৈরি করা যায়নি। আবার চেষ্টা করুন।")
-    data = response.json()
+        try:
+            sign_error = response.json()
+            sign_reason = sign_error.get("message") or sign_error.get("error_description") or sign_error.get("error") or response.text
+        except ValueError:
+            sign_reason = response.text
+        sign_reason = str(sign_reason or response.reason_phrase).strip()[:350]
+        logger.error("Post image signed URL request failed: Storage HTTP %s: %s", response.status_code, sign_reason)
+        raise HTTPException(status_code=502, detail=f"Supabase Storage signed URL error (HTTP {response.status_code}): {sign_reason}")
+    try:
+        data = response.json()
+    except ValueError:
+        raise HTTPException(status_code=502, detail="Supabase Storage signed URL response was not valid JSON.")
     signed = data.get("signedURL") or data.get("signedUrl")
     if not signed:
-        raise HTTPException(status_code=502, detail="ছবির লিংক তৈরি করা যায়নি। আবার চেষ্টা করুন।")
+        raise HTTPException(status_code=502, detail=f"Supabase Storage did not return a signed image URL: {str(data)[:250]}")
     if signed.startswith("http://") or signed.startswith("https://"):
         return signed
     return f"{settings.supabase_url}/storage/v1{signed if signed.startswith('/') else '/' + signed}"
