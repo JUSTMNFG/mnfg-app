@@ -293,7 +293,7 @@
       else if(abs<2629800){value=Math.round(abs/604800);unit='week';}
       else if(abs<31557600){value=Math.round(abs/2629800);unit='month';}
       else{value=Math.round(abs/31557600);unit='year';}
-      try{if(typeof Intl!=='undefined'&&typeof Intl.RelativeTimeFormat==='function')return new Intl.RelativeTimeFormat(window.MNFGI18N?.getLanguage()||'en',{numeric:'auto'}).format(seconds<=0?value:-value,unit);}catch(_){}
+      try{if(typeof Intl!=='undefined'&&typeof Intl.RelativeTimeFormat==='function')return new Intl.RelativeTimeFormat(window.MNFGI18N?.getLanguage()||'en',{numeric:'auto'}).format(seconds<=0?-value:value,unit);}catch(_){}
       const plural=value===1?'':'s';return seconds<=0?`${value} ${unit}${plural} ago`:`in ${value} ${unit}${plural}`;
     };
     const renderComment=(comment,onDelete)=>{
