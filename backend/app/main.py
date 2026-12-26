@@ -2725,13 +2725,15 @@ async def get_post_comments(
                 c.id,
                 c.content,
                 c.created_at,
-                COALESCE(NULLIF(u.raw_user_meta_data->>'full_name', ''), 'MNFG User') AS author_name
+                COALESCE(NULLIF(u.raw_user_meta_data->>'full_name', ''), 'MNFG User') AS author_name,
+                (c.user_id = $2) AS is_own
             FROM public.mnfg_post_comments AS c
             JOIN auth.users AS u ON u.id = c.user_id
             WHERE c.post_id = $1
             ORDER BY c.created_at ASC, c.id ASC
             """,
             post_uuid,
+            uuid.UUID(current.user_id),
         )
 
     return {
@@ -2742,6 +2744,7 @@ async def get_post_comments(
                 "content": row["content"],
                 "created_at": row["created_at"],
                 "author_name": row["author_name"],
+                "is_own": bool(row["is_own"]),
             }
             for row in rows
         ],
@@ -2796,7 +2799,46 @@ async def create_post_comment(
             "content": row["content"],
             "created_at": row["created_at"],
             "author_name": author_name or "MNFG User",
+            "is_own": True,
         },
+        "comment_count": int(comment_count),
+    }
+
+
+@app.delete("/posts/{post_id}/comments/{comment_id}")
+async def delete_post_comment(
+    post_id: str,
+    comment_id: str,
+    current: Annotated[CurrentSession, Depends(get_current_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    try:
+        post_uuid = uuid.UUID(post_id)
+        comment_uuid = uuid.UUID(comment_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="কমেন্ট পাওয়া যায়নি।")
+
+    async with pool.acquire() as connection:
+        deleted = await connection.fetchrow(
+            """
+            DELETE FROM public.mnfg_post_comments
+            WHERE id = $1 AND post_id = $2 AND user_id = $3
+            RETURNING id
+            """,
+            comment_uuid,
+            post_uuid,
+            uuid.UUID(current.user_id),
+        )
+        if not deleted:
+            raise HTTPException(status_code=404, detail="নিজের কমেন্ট পাওয়া যায়নি।")
+        comment_count = await connection.fetchval(
+            "SELECT COUNT(*) FROM public.mnfg_post_comments WHERE post_id = $1",
+            post_uuid,
+        )
+
+    return {
+        "post_id": str(post_uuid),
+        "comment_id": str(comment_uuid),
         "comment_count": int(comment_count),
     }
 
