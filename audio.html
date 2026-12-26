@@ -80,6 +80,13 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 #chatArea .call-event{display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:flex-start!important;gap:4px!important;width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;padding:12px 8px!important;margin:0!important;border-bottom:1px solid #dce8e4!important;overflow-wrap:anywhere!important;white-space:normal!important;line-height:1.45!important}
 #chatArea .call-event b,#chatArea .call-event small{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;white-space:normal!important;overflow-wrap:anywhere!important;line-height:1.45!important}
 
+
+/* Contact profile photos and initials in the chat header and conversation list. */
+.conversation-identity{display:flex;align-items:center;gap:11px;flex:1;min-width:0}
+.conversation-identity .avatar{width:42px;height:42px;min-width:42px;border:0;color:#fff;font-size:17px}
+.conversation-identity b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#chatArea .chat-head .chat-contact-avatar{width:43px;height:43px;min-width:43px;border:1px solid #6bffff;font-size:18px}
+#chatArea .chat-head .chat-contact-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
 /* Chat header back arrow: keep the full tap target, remove its button chrome. */
 #chatArea .chat-head #chatBackToList{flex:0 0 43px!important;width:43px!important;min-width:43px!important;height:43px!important;padding:0!important;margin-right:-4px!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;color:#efffff!important;font-size:27px!important;line-height:1!important;text-shadow:none!important}
 </style></head><body><main class="app">
@@ -106,7 +113,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 <div class="setting-group"><label class="setting-label"><input type="checkbox" id="messageToneEnabled"> Message Tone চালু</label><select id="messageTone" class="field"><option value="chime">Chime</option><option value="pop">Pop</option><option value="bell">Bell</option></select><button type="button" id="previewMessage">▶ Preview Message Tone</button></div>
 <div class="setting-group push-setting"><button type="button" class="primary" id="enablePush">Enable Notifications</button><p class="muted" id="pushStatus">Notifications: checking…</p></div>
 </div></section>
-<section id="chats" class="panel"><div id="conversationListView"><h3>আপনার চ্যাটসমূহ</h3><p class="muted">যার সাথে কথা বলতে চান, তার নাম নির্বাচন করুন।</p><div id="conversationList"><p class="muted">চ্যাটের তালিকা লোড হচ্ছে…</p></div></div><div id="chatArea" class="hidden"><div class="chat-head"><button type="button" id="chatBackToList" aria-label="চ্যাটের তালিকায় ফিরুন">←</button><div class="chat-head-info"><b id="chatTitle">চ্যাট</b><small>MNFG One Line</small></div><button id="audioCall" class="primary" aria-label="Audio Call">📞</button><button id="videoCall" type="button" aria-label="Video Call">📹</button><button class="home-link" id="settingsToggle" type="button" aria-label="Settings">⚙</button></div><div class="chat-shell"><div id="chatHistoryScroll" class="chat-history-scroll"><div id="messages" class="chatbox"></div><div id="voiceList" aria-hidden="true"></div></div><div id="imagePreview" class="image-preview hidden"><img id="imagePreviewThumb" alt="পাঠানোর আগে ছবির প্রিভিউ"><span id="imagePreviewName"></span><button type="button" id="cancelImage" aria-label="ছবি বাতিল করুন">✕</button></div><form id="sendForm" class="chat-composer"><input id="imageFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden><input id="messageText" maxlength="5000" placeholder="মেসেজ লিখুন…" autocomplete="off"><button type="button" id="chooseImage" class="voice-btn image-pick-btn" aria-label="ছবি পাঠান">🖼️</button><button type="button" id="recordVoice" class="voice-btn" aria-label="Record voice message">🎤</button><button type="button" id="stopVoice" class="hidden" aria-label="Stop and send voice message">✓</button><button type="submit" class="send-btn" aria-label="Send message">➤</button><span id="recordTimer" class="muted">00:00</span></form><div class="voice-inline"><button type="button" id="openVoiceTab" class="hidden">Voice</button></div></div></div></section>
+<section id="chats" class="panel"><div id="conversationListView"><h3>আপনার চ্যাটসমূহ</h3><p class="muted">যার সাথে কথা বলতে চান, তার নাম নির্বাচন করুন।</p><div id="conversationList"><p class="muted">চ্যাটের তালিকা লোড হচ্ছে…</p></div></div><div id="chatArea" class="hidden"><div class="chat-head"><button type="button" id="chatBackToList" aria-label="চ্যাটের তালিকায় ফিরুন">←</button><div id="chatContactAvatar" class="avatar chat-contact-avatar" aria-hidden="true">?</div><div class="chat-head-info"><b id="chatTitle">চ্যাট</b><small>MNFG One Line</small></div><button id="audioCall" class="primary" aria-label="Audio Call">📞</button><button id="videoCall" type="button" aria-label="Video Call">📹</button><button class="home-link" id="settingsToggle" type="button" aria-label="Settings">⚙</button></div><div class="chat-shell"><div id="chatHistoryScroll" class="chat-history-scroll"><div id="messages" class="chatbox"></div><div id="voiceList" aria-hidden="true"></div></div><div id="imagePreview" class="image-preview hidden"><img id="imagePreviewThumb" alt="পাঠানোর আগে ছবির প্রিভিউ"><span id="imagePreviewName"></span><button type="button" id="cancelImage" aria-label="ছবি বাতিল করুন">✕</button></div><form id="sendForm" class="chat-composer"><input id="imageFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden><input id="messageText" maxlength="5000" placeholder="মেসেজ লিখুন…" autocomplete="off"><button type="button" id="chooseImage" class="voice-btn image-pick-btn" aria-label="ছবি পাঠান">🖼️</button><button type="button" id="recordVoice" class="voice-btn" aria-label="Record voice message">🎤</button><button type="button" id="stopVoice" class="hidden" aria-label="Stop and send voice message">✓</button><button type="submit" class="send-btn" aria-label="Send message">➤</button><span id="recordTimer" class="muted">00:00</span></form><div class="voice-inline"><button type="button" id="openVoiceTab" class="hidden">Voice</button></div></div></div></section>
 <section id="voicePanelList" class="hidden"></section><section id="contacts" class="panel hidden"><div class="chat-list-head"><h3>Contacts</h3><button type="button" id="backToChats">Back to Chats</button></div><p class="muted">শুধু লোকাল ফোন নম্বর লিখুন। দেশ ও Country Code সিস্টেম নিজে শনাক্ত করবে।</p><form id="contactForm" class="row"><input id="phone" class="field" inputmode="tel" autocomplete="tel-national" placeholder="Phone number" required><button class="primary">Find</button></form><div id="contactResults"></div><h3>Saved Contacts</h3><div id="savedContacts"><p class="muted">Loading saved contacts…</p></div></section>
 </main>
 <script>
@@ -151,18 +158,39 @@ $('settingsBack').onclick=()=>showMainTab('chats');
 $('backToCalls').onclick=()=>showMainTab('chats');
 function personNode(p,action){const el=document.createElement('div');el.className='person';const info=document.createElement('div');info.className='personinfo';const name=document.createElement('b');name.textContent=p.other_name||p.full_name||'MNFG Contact';info.append(name);const btn=document.createElement('button');btn.textContent=action;btn.onclick=()=>openChat(p.other_id||p.id,name.textContent);el.append(info,btn);return el}
 function updateCallTargetButton(){const button=$('startAudioCallFromHistory');const name=String(activeContact?.name||'').trim();button.textContent=name?'📞 '+name+' কে অডিও কল':'📞 আগে চ্যাট খুলুন';button.disabled=!activeConversation||!activeContact?.id||callStartInFlight||!!activeCall}
+function contactAvatar(name,photo,id=''){
+ const label=String(name||'MNFG Contact').trim()||'MNFG Contact';
+ const initial=Array.from(label)[0]||'?';
+ const palette=['#087f8c','#3972b8','#8b5ca8','#b45d36','#38845b','#9a6b20','#b04f79'];
+ let hash=0;for(const ch of label)hash=(hash*31+ch.codePointAt(0))>>>0;
+ const avatar=document.createElement('div');avatar.className='avatar'+(id?' chat-contact-avatar':'');if(id)avatar.id=id;
+ avatar.setAttribute('aria-hidden','true');avatar.style.backgroundColor=palette[hash%palette.length];avatar.style.color='#fff';avatar.textContent=initial;
+ const source=typeof photo==='string'?photo.trim():'';
+ if(source){
+  const img=document.createElement('img');img.alt='';img.decoding='async';img.loading='lazy';img.src=source;
+  img.onerror=()=>{img.remove();avatar.textContent=initial};
+  avatar.replaceChildren(img);
+ }
+ return avatar
+}
+function setChatContactAvatar(name,photo){
+ const old=$('chatContactAvatar');if(old)old.replaceWith(contactAvatar(name,photo,'chatContactAvatar'));
+}
 async function openExisting(c){
  if(!c?.id||!c?.other_id){notice('এই চ্যাটের তথ্য পাওয়া যায়নি।');return}
- activeConversation=c.id;activeContact={id:c.other_id,name:c.other_name||'MNFG Contact'};
- $('chatTitle').textContent=activeContact.name;$('conversationListView').classList.add('hidden');
+ activeConversation=c.id;activeContact={id:c.other_id,name:c.other_name||'MNFG Contact',photo:c.other_photo||''};
+ $('chatTitle').textContent=activeContact.name;setChatContactAvatar(activeContact.name,activeContact.photo);$('conversationListView').classList.add('hidden');
  setChatComposerEnabled(true);updateCallTargetButton();showMainTab('chats');
  await loadMessages(true);await loadVoiceMessages()
 }
 async function openChat(id,name){
  try{
   const d=await api('/audio/conversations',{method:'POST',body:JSON.stringify({other_user_id:id})});
-  activeConversation=d.conversation_id;activeContact={id,name:name||'MNFG Contact'};
-  $('chatTitle').textContent=activeContact.name;$('conversationListView').classList.add('hidden');
+  activeConversation=d.conversation_id;
+  let conversation=null;
+  try{const details=await api('/audio/conversations?conversation_id='+encodeURIComponent(activeConversation));conversation=details.conversations?.[0]||null}catch{}
+  activeContact={id,name:conversation?.other_name||name||'MNFG Contact',photo:conversation?.other_photo||''};
+  $('chatTitle').textContent=activeContact.name;setChatContactAvatar(activeContact.name,activeContact.photo);$('conversationListView').classList.add('hidden');
   setChatComposerEnabled(true);updateCallTargetButton();showMainTab('chats');
   await loadMessages(true);await loadVoiceMessages();await loadConversationList({autoOpen:false})
  }catch(e){notice(e.message)}
@@ -178,9 +206,11 @@ async function loadConversationList({autoOpen=false}={}){
   }
   conversations.forEach(c=>{
    const button=document.createElement('button');button.type='button';button.className='conversation-choice';
+   const identity=document.createElement('div');identity.className='conversation-identity';
    const name=document.createElement('b');name.textContent=c.other_name||'MNFG Contact';
+   identity.append(contactAvatar(name.textContent,c.other_photo||''),name);
    const action=document.createElement('span');action.textContent='চ্যাট খুলুন  ›';
-   button.append(name,action);button.onclick=()=>openExisting(c);root.append(button)
+   button.append(identity,action);button.onclick=()=>openExisting(c);root.append(button)
   });
   if(autoOpen&&conversations.length===1)await openExisting(conversations[0]);
   else if(!activeConversation)showConversationChooser();
