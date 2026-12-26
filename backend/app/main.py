@@ -1939,14 +1939,18 @@ async def send_web_push(
     settings: Settings,
     user_id: uuid.UUID,
     payload: dict,
-) -> None:
+) -> int:
     if not (settings.vapid_public_key and settings.vapid_private_key):
-        return
+        logger.error("Web Push skipped: VAPID keys are not configured.")
+        return 0
     async with pool.acquire() as connection:
         rows = await connection.fetch(
             "SELECT id, endpoint, p256dh, auth FROM public.mnfg_push_subscriptions WHERE user_id=$1",
             user_id,
         )
+    delivered = 0
+    if not rows:
+        logger.warning("Web Push has no saved subscriptions for recipient %s", user_id)
     for row in rows:
         subscription = {
             "endpoint": row["endpoint"],
@@ -1959,8 +1963,9 @@ async def send_web_push(
                 data=json.dumps(payload, ensure_ascii=False),
                 vapid_private_key=settings.vapid_private_key,
                 vapid_claims={"sub": settings.vapid_subject},
-                ttl=60 * 60,
+                ttl=60 if str(payload.get("tag", "")).startswith("mnfg-call-") else 60 * 60,
             )
+            delivered += 1
         except WebPushException as exc:
             response = getattr(exc, "response", None)
             if response is not None and response.status_code in (404, 410):
@@ -1973,6 +1978,8 @@ async def send_web_push(
                 logger.warning("Web Push delivery failed for subscription %s", row["id"])
         except Exception:
             logger.exception("Unexpected Web Push delivery error")
+    logger.info("Web Push delivery result: recipient=%s saved=%s delivered=%s tag=%s", user_id, len(rows), delivered, payload.get("tag", ""))
+    return delivered
 
 
 @app.get("/notifications")
@@ -2006,6 +2013,21 @@ async def push_config(
 ):
     configured = bool(settings.vapid_public_key and settings.vapid_private_key)
     return {"configured": configured, "public_key": settings.vapid_public_key if configured else None}
+
+
+@app.get("/notifications/push/status")
+async def push_subscription_status(
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+):
+    async with pool.acquire() as connection:
+        count = await connection.fetchval(
+            "SELECT COUNT(*) FROM public.mnfg_push_subscriptions WHERE user_id=$1",
+            uuid.UUID(current.user_id),
+        )
+    return {"configured": bool(settings.vapid_public_key and settings.vapid_private_key),
+            "saved": bool(count), "subscription_count": int(count or 0)}
 
 
 @app.post("/notifications/push/subscriptions", status_code=201)
@@ -2380,9 +2402,10 @@ async def audio_start_call(
                 INSERT INTO public.mnfg_calls(conversation_id,caller_id,callee_id,offer)
                 VALUES($1,$2,$3,$4::jsonb) RETURNING id,status,created_at
             """,conversation,caller,callee,json.dumps(body.offer))
+            caller_name=await c.fetchval("SELECT COALESCE(NULLIF(raw_user_meta_data->>'full_name',''),'MNFG User') FROM auth.users WHERE id=$1",caller)
     await send_web_push(
         pool, get_settings(), callee,
-        {"title":"Incoming MNFG Audio Call","body":"আপনার কাছে একটি Audio Call এসেছে।","url":"audio.html","tag":"mnfg-call-"+str(call["id"])}
+        {"title":"Incoming Audio Call","body":f"{caller_name or 'MNFG User'} আপনাকে অডিও কল দিচ্ছেন।","caller_name":caller_name or "MNFG User","call_id":str(call["id"]),"url":"audio.html?call_id="+str(call["id"]),"tag":"mnfg-call-"+str(call["id"])}
     )
     return {"call":dict(call)}
 
