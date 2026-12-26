@@ -338,6 +338,18 @@
           finally{commentsLoading=false;}
         };
         commentButton.addEventListener('click',()=>{panel.hidden=!panel.hidden;if(!panel.hidden){loadComments();commentInput.focus();}});
+        document.addEventListener('click',event=>{
+          const clickedCommentButton=event.target.closest('.post-comment-toggle');
+          if(clickedCommentButton){
+            feed.querySelectorAll('.post-comments-panel:not([hidden])').forEach(openPanel=>{
+              if(openPanel!==clickedCommentButton.closest('.post-card')?.querySelector('.post-comments-panel'))openPanel.hidden=true;
+            });
+            return;
+          }
+          if(!event.target.closest('.post-comments-panel')){
+            feed.querySelectorAll('.post-comments-panel:not([hidden])').forEach(openPanel=>{openPanel.hidden=true;});
+          }
+        });
         commentForm.addEventListener('submit',async event=>{
           event.preventDefault();const content=commentInput.value;if(!content.trim()){commentInput.focus();return;}
           submitComment.disabled=true;
