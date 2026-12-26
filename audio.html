@@ -109,6 +109,93 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 #newFriendButton{position:fixed;z-index:8;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(92vw,360px);min-height:49px;border:0;border-radius:15px;background:#08783d;color:#fff;font-size:15px;font-weight:850;box-shadow:0 5px 18px #08783d44;text-shadow:none}
 #conversationListView.hidden{display:none!important}
 @media(max-width:520px){#conversationListView{min-height:calc(100dvh - 8px);padding:17px 12px 90px;border-radius:0;margin:0 -15px;border-left:0;border-right:0}.friend-row-name{font-size:15px}}
+
+/* Chat-list-only visual refresh: keep chat conversation UI and behavior untouched. */
+#chats.panel{
+  position:relative!important;
+  margin:0 -16px 0!important;
+  padding:0 16px!important;
+  width:calc(100% + 32px)!important;
+  height:100dvh!important;
+  max-height:100dvh!important;
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+  background:linear-gradient(180deg,#246bb0 0%,#12427f 42%,#071d4b 100%)!important;
+  border:0!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+}
+#conversationListView{
+  width:100%!important;
+  max-width:900px!important;
+  min-height:100dvh!important;
+  margin:0 auto!important;
+  padding:27px 14px 105px!important;
+  background:transparent!important;
+  border:0!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+  position:relative!important;
+}
+.friend-list-head{align-items:flex-start!important;margin:0 0 18px!important;gap:14px!important}
+.friend-list-title{min-width:0}
+.friend-list-head h3{margin:0!important;color:#fff!important;font-size:25px!important;font-weight:900!important;letter-spacing:.15px}
+.friend-list-title p{margin:5px 0 0!important;color:#b9d9ff!important;font-size:14px!important;font-weight:500!important}
+#friendSearchToggle{
+  width:46px!important;height:46px!important;min-width:46px!important;flex:none!important;
+  margin-top:1px!important;padding:0!important;border-radius:50%!important;
+  background:#ffffff26!important;color:#fff!important;border:1px solid #b9dcff66!important;
+  box-shadow:inset 0 1px 5px #ffffff18!important;font-size:27px!important;
+}
+.friend-search-wrap{padding:2px 0 12px!important}
+.friend-search-wrap input{
+  height:44px!important;border:1px solid #a9cefa55!important;border-radius:13px!important;
+  background:#082b5ddd!important;color:#fff!important;
+}
+.friend-search-wrap input::placeholder{color:#c3dcf7!important}
+#conversationList{display:flex!important;flex-direction:column!important;gap:11px!important;padding:4px 0 16px!important}
+#conversationList .friend-row{
+  display:flex!important;align-items:center!important;justify-content:flex-start!important;
+  gap:14px!important;width:100%!important;min-height:76px!important;padding:12px 15px!important;
+  margin:0!important;border:1px solid #8bbcf333!important;border-radius:17px!important;
+  background:linear-gradient(110deg,#123f78 0%,#0c3268 100%)!important;
+  color:#fff!important;box-shadow:0 5px 14px #03163855!important;
+  text-shadow:none!important;text-align:left!important;
+}
+#conversationList .friend-row:active{background:#1b528e!important}
+.friend-avatar-wrap{position:relative!important;width:50px!important;height:50px!important;flex:none!important}
+.friend-avatar-wrap .avatar{
+  width:50px!important;height:50px!important;min-width:50px!important;
+  border:2px solid #c2ddff55!important;background:#244f80!important;color:#fff!important;
+}
+.friend-avatar-wrap .avatar img{width:100%!important;height:100%!important;object-fit:cover!important;border-radius:50%!important}
+.friend-presence-dot{
+  position:absolute!important;right:-1px!important;bottom:-1px!important;
+  width:13px!important;height:13px!important;border:2px solid #092653!important;
+  border-radius:50%!important;background:#929eae!important;box-shadow:0 0 0 1px #b4d1f2!important;
+}
+.friend-presence-dot.online{background:#20aaff!important;box-shadow:0 0 7px #20aaffaa!important}
+.friend-row-name{min-width:0!important;overflow-wrap:anywhere!important;color:#fff!important;font-size:16px!important;font-weight:850!important}
+#conversationList .muted{color:#d2e4fb!important}
+#newFriendButton{
+  position:fixed!important;z-index:8!important;left:50%!important;
+  bottom:max(14px,env(safe-area-inset-bottom))!important;transform:translateX(-50%)!important;
+  width:min(calc(100vw - 32px),872px)!important;min-height:54px!important;
+  border:1px solid #a9d7ff66!important;border-radius:20px!important;
+  background:linear-gradient(105deg,#55b9f5 0%,#247acb 48%,#123f91 100%)!important;
+  color:#fff!important;font-size:16px!important;font-weight:900!important;
+  box-shadow:0 7px 20px #03163888!important;text-shadow:0 1px 3px #082b5b88!important;
+}
+#conversationListView.hidden{display:none!important}
+@media(max-width:520px){
+  #chats.panel{margin:0 -12px 0!important;padding:0 12px!important;width:calc(100% + 24px)!important}
+  #conversationListView{min-height:100dvh!important;padding:24px 12px 105px!important}
+  .friend-list-head h3{font-size:23px!important}
+  #conversationList .friend-row{min-height:72px!important;padding:11px 13px!important}
+  .friend-row-name{font-size:15px!important}
+  #newFriendButton{width:calc(100vw - 24px)!important;min-height:53px!important}
+}
+
 </style></head><body><main class="app">
 <div id="notice" class="status hidden"></div>
 
@@ -134,7 +221,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 <div class="setting-group push-setting"><button type="button" class="primary" id="enablePush">Enable Notifications</button><p class="muted" id="pushStatus">Notifications: checking…</p></div>
 </div></section>
 <section id="chats" class="panel"><div id="conversationListView">
-<div class="friend-list-head"><h3>চ্যাট</h3><button type="button" id="friendSearchToggle" aria-label="বন্ধুদের মধ্যে খুঁজুন" aria-expanded="false">⌕</button></div>
+<div class="friend-list-head"><div class="friend-list-title"><h3>MNFG One Line</h3><p>চ্যাট নির্বাচন করুন</p></div><button type="button" id="friendSearchToggle" aria-label="বন্ধুদের মধ্যে খুঁজুন" aria-expanded="false">⌕</button></div>
 <div id="friendSearchWrap" class="friend-search-wrap hidden"><input id="friendSearchInput" type="search" maxlength="80" placeholder="বন্ধুর নাম লিখুন" autocomplete="off"></div>
 <div id="conversationList"><p class="muted">বন্ধুদের তালিকা লোড হচ্ছে…</p></div>
 <button type="button" id="newFriendButton">নতুন বন্ধু</button>
