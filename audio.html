@@ -744,11 +744,14 @@ async function startCall(){
  try{audioContext=audioContext||new (window.AudioContext||window.webkitAudioContext)();if(audioContext.state==='suspended')audioContext.resume()}catch{}
  if(callFinishTimer){clearTimeout(callFinishTimer);callFinishTimer=null}callPollMisses=0;callPollErrors=0;incomingPollMisses=0;callConnectedAt=0;
  callStartInFlight=true;updateCallTargetButton();showCallScreen('outgoing','কল যাইতেছে...');
+ let stage='মাইক্রোফোন ও নেটওয়ার্ক প্রস্তুতি';
  try{await setupPeer();const offer=await pc.createOffer();await pc.setLocalDescription(offer);
-  const d=await api('/audio/calls',{method:'POST',body:JSON.stringify({callee_id:activeContact.id,offer:pc.localDescription.toJSON()})});if(!d?.call?.id)throw Error('সার্ভার কলের ID দেয়নি।');activeCall=d.call.id;startRingbackTone();startOutgoingCallTimeout(activeCall);
-  for(const candidate of localCandidateQueue.splice(0))await api('/audio/calls/'+activeCall,{method:'PATCH',body:JSON.stringify({candidate})});
+  stage='সার্ভারে কল তৈরি';
+  const d=await apiWithRetry('/audio/calls',{method:'POST',body:JSON.stringify({callee_id:activeContact.id,offer:pc.localDescription.toJSON()})},7,(n)=>{$('callPeerStatus').textContent='কল সার্ভারে পাঠাতে সমস্যা—আবার চেষ্টা করছি ('+n+'/6)…'});if(!d?.call?.id)throw Error('সার্ভার কলের ID দেয়নি।');activeCall=d.call.id;startRingbackTone();startOutgoingCallTimeout(activeCall);
+  stage='নেটওয়ার্ক সংযোগের তথ্য পাঠানো';
+  for(const candidate of localCandidateQueue.splice(0))await apiWithRetry('/audio/calls/'+activeCall,{method:'PATCH',body:JSON.stringify({candidate})});
   $('callPeerStatus').textContent='কল যাচ্ছে—উত্তরের অপেক্ষায়…';callPoll()
- }catch(e){cleanupCall('কল শুরু করা যায়নি: '+e.message)}
+ }catch(e){cleanupCall('কল শুরু করা যায়নি ('+stage+'): '+e.message)}
  finally{callStartInFlight=false;updateCallTargetButton()}
 }
 $('audioCall').onclick=startCall;$('startAudioCallFromHistory').onclick=startCall;$('videoCall').onclick=()=>notice('ভিডিও কল শীঘ্রই আসছে');
