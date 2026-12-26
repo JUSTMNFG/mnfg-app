@@ -349,7 +349,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 <button type="button" id="hangup" class="hidden">কল কাটুন ✕</button>
 <button type="button" id="mute" class="hidden">🔇 Mute</button>
 </div>
-<audio id="remoteAudio" autoplay playsinline></audio>
+
 <h3>কল হিস্টরি</h3>
 <div id="history"><p class="muted">Loading call history…</p></div>
 </section>
@@ -369,6 +369,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
   <h2 id="callPeerName" class="call-peer-name">MNFG Contact</h2>
   <p id="callPeerStatus" class="call-peer-status" aria-live="polite">কল যাইতেছে...</p>
   <pre id="callDiagnostics" class="call-diagnostics" aria-live="off">WebRTC diagnostics: অপেক্ষা করছে…</pre>
+  <audio id="remoteAudio" autoplay playsinline></audio>
   <button type="button" id="callCloseButton" class="call-close-button hidden">বন্ধ করুন ✕</button>
   <div id="activeCallControls" class="call-controls">
     <button type="button" id="callMuteButton" class="call-control" aria-label="মাইক বন্ধ করুন" title="মাইক বন্ধ করুন">
