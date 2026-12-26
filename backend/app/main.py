@@ -41,6 +41,7 @@ import re
 import secrets
 import uuid
 import json
+import time
 
 import phonenumbers
 from pywebpush import WebPushException, webpush
@@ -587,6 +588,9 @@ async def create_application_session(
 
 POST_IMAGES_BUCKET = "mnfg-post-images"
 POST_IMAGE_MAX_BYTES = 5 * 1024 * 1024
+# Reuse the same signed image URL during its valid lifetime. The URL is private
+# and expires after 24 hours; cache it slightly less than that.
+POST_IMAGE_SIGNED_URL_CACHE: dict[str, tuple[str, float]] = {}
 
 
 async def post_image_signed_url(
@@ -594,6 +598,14 @@ async def post_image_signed_url(
     settings: Settings,
     image_path: str,
 ) -> str:
+    cached = POST_IMAGE_SIGNED_URL_CACHE.get(image_path)
+    now = time.monotonic()
+    if cached and cached[1] > now:
+        return cached[0]
+    if len(POST_IMAGE_SIGNED_URL_CACHE) > 5000:
+        for key, value in list(POST_IMAGE_SIGNED_URL_CACHE.items()):
+            if value[1] <= now:
+                POST_IMAGE_SIGNED_URL_CACHE.pop(key, None)
     encoded_path = quote(image_path, safe="/")
     try:
         response = await http.post(
@@ -624,9 +636,9 @@ async def post_image_signed_url(
     signed = data.get("signedURL") or data.get("signedUrl")
     if not signed:
         raise HTTPException(status_code=502, detail=f"Supabase Storage did not return a signed image URL: {str(data)[:250]}")
-    if signed.startswith("http://") or signed.startswith("https://"):
-        return signed
-    return f"{settings.supabase_url}/storage/v1{signed if signed.startswith('/') else '/' + signed}"
+    final_url = signed if signed.startswith(("http://", "https://")) else f"{settings.supabase_url}/storage/v1{signed if signed.startswith('/') else '/' + signed}"
+    POST_IMAGE_SIGNED_URL_CACHE[image_path] = (final_url, time.monotonic() + 23 * 60 * 60)
+    return final_url
 
 
 async def ensure_post_images_bucket(http: httpx.AsyncClient, settings: Settings) -> None:
