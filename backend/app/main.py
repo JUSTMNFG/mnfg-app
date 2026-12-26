@@ -2353,17 +2353,21 @@ async def audio_start_call(
             # Lock both participants in a stable order so simultaneous call requests
             # cannot pass the active-call check before either request inserts its row.
             lock_ids=sorted((str(caller),str(callee)))
-            await c.execute(
-                "SELECT pg_advisory_xact_lock(hashtext($1::text), 0), pg_advisory_xact_lock(hashtext($2::text), 0)",
-                lock_ids[0],lock_ids[1],
-            )
+            for lock_id in lock_ids:
+                await c.execute("SELECT pg_advisory_xact_lock(hashtext($1::text), 0)",lock_id)
             conversation=await c.fetchval("""
                 SELECT a.conversation_id FROM public.mnfg_conversation_members a
                 JOIN public.mnfg_conversation_members b ON b.conversation_id=a.conversation_id
                 WHERE a.user_id=$1 AND b.user_id=$2 LIMIT 1
             """,caller,callee)
             if not conversation: raise HTTPException(status_code=403,detail="আগে Chat শুরু করুন।")
-            active=await c.fetchval("SELECT EXISTS(SELECT 1 FROM public.mnfg_calls WHERE status IN ('ringing','accepted') AND (caller_id=$1 OR callee_id=$1))",caller)
+            active=await c.fetchval("""
+                SELECT EXISTS(
+                    SELECT 1 FROM public.mnfg_calls
+                    WHERE status IN ('ringing','accepted')
+                      AND (caller_id=ANY($1::uuid[]) OR callee_id=ANY($1::uuid[]))
+                )
+            """,[caller,callee])
             if active: raise HTTPException(status_code=409,detail="আপনার একটি Call ইতিমধ্যে চলছে।")
             call=await c.fetchrow("""
                 INSERT INTO public.mnfg_calls(conversation_id,caller_id,callee_id,offer)
