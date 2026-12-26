@@ -2498,13 +2498,32 @@ async def audio_update_call(
                     WHERE id=$1
                 """,cid,body.status)
             if body.answer is not None:
-                if caller_side or row["status"]!="ringing": raise HTTPException(status_code=409,detail="Call answer গ্রহণ করা যাচ্ছে না।")
-                await c.execute("""
-                    UPDATE public.mnfg_calls
-                    SET answer=$2::jsonb,status='accepted',
-                        answered_at=COALESCE(answered_at,now()),updated_at=now()
-                    WHERE id=$1
-                """,cid,json.dumps(body.answer))
+                if caller_side:
+                    raise HTTPException(status_code=409,detail="Call answer গ্রহণ করা যাচ্ছে না।")
+                answer_json=json.dumps(body.answer,separators=(",",":"))
+                answer_bytes=len(answer_json.encode("utf-8"))
+                if answer_bytes>65536:
+                    raise HTTPException(status_code=413,detail="Call answer ৬৪ KB-এর বেশি।")
+                if row["status"]=="ringing":
+                    await c.execute("""
+                        UPDATE public.mnfg_calls
+                        SET answer=$2::jsonb,status='accepted',
+                            answered_at=COALESCE(answered_at,now()),updated_at=now()
+                        WHERE id=$1
+                    """,cid,answer_json)
+                    logger.info("Audio call answer stored call_id=%s payload_bytes=%s",cid,answer_bytes)
+                elif row["status"]=="accepted" and row["answer"] is not None:
+                    # A previous PATCH may have committed while its HTTP response was lost.
+                    # Accept an identical retry instead of returning 409.
+                    existing_answer=row["answer"]
+                    if isinstance(existing_answer,str):
+                        try: existing_answer=json.loads(existing_answer)
+                        except ValueError: existing_answer=None
+                    if existing_answer!=body.answer:
+                        raise HTTPException(status_code=409,detail="এই কলের Answer আগেই সংরক্ষিত হয়েছে।")
+                    logger.info("Audio call answer retry confirmed call_id=%s payload_bytes=%s",cid,answer_bytes)
+                else:
+                    raise HTTPException(status_code=409,detail="Call answer গ্রহণ করা যাচ্ছে না।")
             if body.candidate is not None:
                 column="caller_candidate" if caller_side else "callee_candidate"
                 await c.execute(f"UPDATE public.mnfg_calls SET {column}={column} || $2::jsonb,updated_at=now() WHERE id=$1",cid,json.dumps([body.candidate]))
