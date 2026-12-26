@@ -402,7 +402,7 @@ const $=id=>document.getElementById(id);
 let localAudioStream=null,callDiagnosticsTimer=null,callStatsBusy=false,callStatsPrevious=null;
 let remoteTrackEventCount=0,remoteTracks=[],remotePlayError='';
 function callAudioTracks(stream){return stream?.getAudioTracks?.()||[]}
-function sdpAudioMline(description){return description?.sdp?(/^m=audio\\s/m.test(description.sdp)?'হ্যাঁ':'না'):'অপেক্ষা'}
+function sdpAudioMline(description){return description?.sdp?(description.sdp.includes('m=audio ')?'হ্যাঁ':'না'):'অপেক্ষা'}
 function updateCallDiagnostics(extra=''){
  const root=$('callDiagnostics');if(!root)return;
  const senders=pc?.getSenders?.().filter(sender=>sender.track?.kind==='audio')||[];
