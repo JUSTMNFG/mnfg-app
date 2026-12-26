@@ -3,8 +3,8 @@
   if (window.__MNFG_CENTRAL_NOTIFICATIONS__) return;
   window.__MNFG_CENTRAL_NOTIFICATIONS__ = true;
   const API = 'https://mnfg-app.onrender.com';
-  const ICONS = { like:'👍', heart:'❤️', comment:'💬', audio_message:'✉️', audio_voice:'🎙️', audio_call:'📞', friend_request:'👤' };
-  const LABELS = { like:'Like', heart:'Heart', comment:'Comment', audio_message:'Audio Message', audio_voice:'Voice Message', audio_call:'Audio Call', friend_request:'Friend Request' };
+  const ICONS = { like:'👍', heart:'❤️', comment:'💬', audio_message:'✉️', audio_voice:'🎙️', audio_call:'📞', friend_request:'👤', home_friend_request:'👥' };
+  const LABELS = { like:'Like', heart:'Heart', comment:'Comment', audio_message:'Audio Message', audio_voice:'Voice Message', audio_call:'Audio Call', friend_request:'Friend Request', home_friend_request:'Home Friend Request' };
   const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const relative = value => {
     const ms = Date.now() - new Date(value).getTime();
