@@ -2127,6 +2127,14 @@ async def audio_get_messages(
             ORDER BY created_at ASC LIMIT 200
         """,cid,after)
         await c.execute("UPDATE public.mnfg_conversation_members SET last_read_at=now() WHERE conversation_id=$1 AND user_id=$2",cid,uuid.UUID(current.user_id))
+        await c.execute("""
+            UPDATE public.mnfg_notifications
+            SET read_at = COALESCE(read_at, NOW())
+            WHERE recipient_id=$1
+              AND notification_type IN ('audio_message','audio_voice')
+              AND metadata->>'conversation_id'=$2
+              AND read_at IS NULL
+        """, uuid.UUID(current.user_id), str(cid))
     return {"messages":[dict(x) for x in rows]}
 
 
