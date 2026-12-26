@@ -308,6 +308,23 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
  .friend-list-head .friend-list-brand h1{font-size:20px!important;letter-spacing:-.8px!important}
  .friend-list-head #friendSearchToggle{flex-basis:40px!important;width:40px!important;min-width:40px!important}
 }
+
+/* Full-screen direct audio-call experience. */
+.call-screen{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:28px 22px max(28px,env(safe-area-inset-bottom));background:radial-gradient(circle at 50% 28%,#145a50 0,#073b39 42%,#052a31 100%);color:#f4fffb;text-align:center;overflow-y:auto}
+.call-screen.hidden{display:none!important}
+.call-screen .call-peer-avatar{width:clamp(132px,38vw,190px);height:clamp(132px,38vw,190px);min-width:clamp(132px,38vw,190px);border:4px solid rgba(255,255,255,.82);box-shadow:0 12px 42px rgba(0,0,0,.28);font-size:64px;margin-bottom:22px}
+.call-screen .call-peer-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.call-peer-name{font-size:clamp(24px,6vw,32px);font-weight:850;line-height:1.25;max-width:90vw;overflow-wrap:anywhere;margin:0 0 12px}
+.call-peer-status{font-size:17px;color:#d3eee6;min-height:26px;margin:0 0 44px}
+.call-controls{display:flex;align-items:center;justify-content:center;gap:clamp(18px,7vw,34px);width:100%;margin-top:4px}
+.call-control{width:66px;height:66px;min-width:66px;border:0;border-radius:50%;display:grid;place-items:center;padding:0;background:#e8f4f0;color:#123e3b;font-size:26px;box-shadow:0 7px 18px #001c1b55;text-shadow:none}
+.call-control.active{background:#d0f4e5;color:#075e3a;outline:3px solid #7ce2b3}
+.call-control.end,.call-control.reject{background:#e53945;color:#fff;font-size:29px}
+.call-control.accept{background:#19b968;color:#fff;font-size:29px}
+.call-incoming-actions{display:flex;align-items:center;justify-content:center;gap:56px;margin-top:8px}
+.call-incoming-actions .call-control{width:72px;height:72px;min-width:72px}
+.call-control:disabled{opacity:.5}
+@media(max-width:360px){.call-screen{padding-left:14px;padding-right:14px}.call-peer-status{margin-bottom:34px}.call-control{width:60px;height:60px;min-width:60px}}
 </style></head><body><main class="app">
 <div id="notice" class="status hidden"></div>
 
@@ -338,10 +355,24 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 <div id="conversationList"><p class="muted">বন্ধুদের তালিকা লোড হচ্ছে…</p></div>
 <button type="button" id="newFriendButton">নতুন বন্ধু</button>
 </div><div id="chatArea" class="hidden"><div class="chat-head"><button type="button" id="chatBackToList" aria-label="চ্যাটের তালিকায় ফিরুন">←</button><div id="chatContactAvatar" class="avatar chat-contact-avatar" aria-hidden="true">?</div><div class="chat-head-info"><b id="chatTitle">চ্যাট</b><small>MNFG One Line</small></div><button id="audioCall" class="primary" aria-label="Audio Call">📞</button><button id="videoCall" type="button" aria-label="Video Call">📹</button><button class="home-link" id="settingsToggle" type="button" aria-label="Settings">⚙</button></div><div class="chat-shell"><div id="chatHistoryScroll" class="chat-history-scroll"><div id="messages" class="chatbox"></div><div id="voiceList" aria-hidden="true"></div></div><div id="imagePreview" class="image-preview hidden"><img id="imagePreviewThumb" alt="পাঠানোর আগে ছবির প্রিভিউ"><span id="imagePreviewName"></span><button type="button" id="cancelImage" aria-label="ছবি বাতিল করুন">✕</button></div><form id="sendForm" class="chat-composer"><input id="imageFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden><input id="messageText" maxlength="5000" placeholder="মেসেজ লিখুন…" autocomplete="off"><button type="button" id="chooseImage" class="voice-btn image-pick-btn" aria-label="ছবি পাঠান">🖼️</button><button type="button" id="recordVoice" class="voice-btn" aria-label="Record voice message">🎤</button><button type="button" id="stopVoice" class="hidden" aria-label="Stop and send voice message">✓</button><button type="submit" class="send-btn" aria-label="Send message">➤</button><span id="recordTimer" class="muted">00:00</span></form><div class="voice-inline"><button type="button" id="openVoiceTab" class="hidden">Voice</button></div></div></div></section>
+<section id="callScreen" class="call-screen hidden" role="dialog" aria-modal="true" aria-label="Audio call">
+  <div id="callAvatar" class="avatar call-peer-avatar" aria-hidden="true">?</div>
+  <h2 id="callPeerName" class="call-peer-name">MNFG Contact</h2>
+  <p id="callPeerStatus" class="call-peer-status" aria-live="polite">কল যাইতেছে...</p>
+  <div id="activeCallControls" class="call-controls">
+    <button type="button" id="callMuteButton" class="call-control" aria-label="মাইক বন্ধ করুন" title="মাইক বন্ধ করুন">🎙</button>
+    <button type="button" id="callSpeakerButton" class="call-control" aria-label="স্পিকার চালু করুন" title="স্পিকার চালু করুন">🔊</button>
+    <button type="button" id="callEndButton" class="call-control end" aria-label="কল কেটে দিন" title="কল কেটে দিন">☎</button>
+  </div>
+  <div id="incomingCallActions" class="call-incoming-actions hidden">
+    <button type="button" id="callRejectButton" class="call-control reject" aria-label="কল কেটে দিন" title="কল কেটে দিন">☎</button>
+    <button type="button" id="callAcceptButton" class="call-control accept" aria-label="কল ধরুন" title="কল ধরুন">☎</button>
+  </div>
+</section>
 <section id="voicePanelList" class="hidden"></section><section id="contacts" class="panel hidden"><div class="chat-list-head"><h3>Contacts</h3><button type="button" id="backToChats">Back to Chats</button></div><p class="muted">শুধু লোকাল ফোন নম্বর লিখুন। দেশ ও Country Code সিস্টেম নিজে শনাক্ত করবে।</p><form id="contactForm" class="row"><input id="phone" class="field" inputmode="tel" autocomplete="tel-national" placeholder="Phone number" required><button class="primary">Find</button></form><div id="contactResults"></div><h3>Saved Contacts</h3><div id="savedContacts"><p class="muted">Loading saved contacts…</p></div></section>
 </main>
 <script>
-const API='https://mnfg-app.onrender.com';let me=null,activeConversation=null,activeContact=null,activeCall=null,pc=null,muted=false,lastMessageTime=null,seenRemote=new Set(),pollTimer=null,historyTimer=null,ringTimer=null,localCandidateQueue=[],recorder=null,recordStream=null,recordChunks=[],recordStarted=0,recordTick=null,audioContext=null;
+const API='https://mnfg-app.onrender.com';let me=null,activeConversation=null,activeContact=null,activeCall=null,pendingIncomingCall=null,pc=null,muted=false,speakerOn=false,callConnectedAt=0,callTimerInterval=null,lastMessageTime=null,seenRemote=new Set(),pollTimer=null,historyTimer=null,ringTimer=null,localCandidateQueue=[],recorder=null,recordStream=null,recordChunks=[],recordStarted=0,recordTick=null,audioContext=null;
 const pref=(key,fallback)=>{try{return localStorage.getItem('mnfg-audio-'+key)??fallback}catch{return fallback}};
 const savePref=(key,value)=>{try{localStorage.setItem('mnfg-audio-'+key,value)}catch{}};
 let ringEnabled=pref('ring-enabled','true')==='true',messageToneEnabled=pref('message-enabled','true')==='true',ringTone=pref('ring-tone','classic'),messageTone=pref('message-tone','chime');const knownMessageIds=new Map();
@@ -605,31 +636,76 @@ $('contactForm').onsubmit=async e=>{
 function setCallStatus(message){$('callStatus').textContent=message;$('callStatus').classList.remove('hidden')}
 async function setupPeer(){const cfg=await api('/audio/ice');pc=new RTCPeerConnection({iceServers:cfg.iceServers});const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});stream.getTracks().forEach(t=>pc.addTrack(t,stream));pc.ontrack=e=>{$('remoteAudio').srcObject=e.streams[0]};pc.onicecandidate=e=>{if(e.candidate){const candidate=e.candidate.toJSON();if(activeCall)api('/audio/calls/'+activeCall,{method:'PATCH',body:JSON.stringify({candidate})}).catch(()=>{});else localCandidateQueue.push(candidate)}};$('hangup').classList.remove('hidden');$('mute').classList.remove('hidden');return pc}
 let callStartInFlight=false;
+function showCallScreen(mode,statusText){
+ $('callScreen').classList.remove('hidden');$('callPeerName').textContent=activeContact?.name||'MNFG Contact';
+ $('callAvatar').replaceWith(contactAvatar(activeContact?.name,activeContact?.photo,'callAvatar'));
+ $('callPeerStatus').textContent=statusText||(mode==='outgoing'?'কল যাইতেছে...':'সংযোগ হচ্ছে...');
+ $('activeCallControls').classList.toggle('hidden',mode==='incoming');$('incomingCallActions').classList.toggle('hidden',mode!=='incoming');
+ $('callMuteButton').textContent=muted?'🔇':'🎙';$('callMuteButton').classList.toggle('active',muted);$('callSpeakerButton').classList.toggle('active',speakerOn)
+}
+function setCallTimer(){
+ if(callTimerInterval)clearInterval(callTimerInterval);callConnectedAt=Date.now();
+ const render=()=>{const n=Math.max(0,Math.floor((Date.now()-callConnectedAt)/1000));const v=String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');$('callPeerStatus').textContent=v.replace(/[0-9]/g,d=>'০১২৩৪৫৬৭৮৯'[Number(d)])};
+ render();callTimerInterval=setInterval(render,1000)
+}
 async function startCall(){
- if(callStartInFlight||activeCall)return;
- if(!activeContact?.id||!activeConversation){notice('কল করার আগে একটি চ্যাট খুলুন।');return}
- callStartInFlight=true;updateCallTargetButton();showMainTab('callHistoryScreen');
- const targetName=activeContact.name||'এই Contact';
- try{
-  setCallStatus(targetName+' কে কল করা হচ্ছে…');
-  await setupPeer();
-  const offer=await pc.createOffer();await pc.setLocalDescription(offer);
-  const d=await api('/audio/calls',{method:'POST',body:JSON.stringify({callee_id:activeContact.id,offer:pc.localDescription.toJSON()})});
-  activeCall=d.call.id;
+ if(callStartInFlight||activeCall)return;if(!activeContact?.id||!activeConversation){notice('কল করার আগে একটি চ্যাট খুলুন।');return}
+ callStartInFlight=true;updateCallTargetButton();showCallScreen('outgoing','কল যাইতেছে...');
+ try{await setupPeer();const offer=await pc.createOffer();await pc.setLocalDescription(offer);
+  const d=await api('/audio/calls',{method:'POST',body:JSON.stringify({callee_id:activeContact.id,offer:pc.localDescription.toJSON()})});activeCall=d.call.id;
   for(const candidate of localCandidateQueue.splice(0))await api('/audio/calls/'+activeCall,{method:'PATCH',body:JSON.stringify({candidate})});
-  setCallStatus(targetName+' কে কল করা হচ্ছে…');callPoll();
- }catch(e){setCallStatus('কল শুরু করা যায়নি: '+e.message);cleanupCall('কল শুরু করা যায়নি')}
+  $('callPeerStatus').textContent='কল যাইতেছে...';callPoll()
+ }catch(e){notice('কল শুরু করা যায়নি: '+e.message);cleanupCall('কল শুরু করা যায়নি')}
  finally{callStartInFlight=false;updateCallTargetButton()}
 }
-$('audioCall').onclick=()=>{if(!activeContact?.id||!activeConversation){notice('আগে একটি চ্যাট খুলুন।');return}updateCallTargetButton();showMainTab('callHistoryScreen')};
-$('startAudioCallFromHistory').onclick=startCall;
-$('videoCall').onclick=()=>notice('ভিডিও কল শীঘ্রই আসছে');
-async function callPoll(){if(!activeCall)return;try{const d=await api('/audio/calls');const c=d.calls.find(x=>x.id===activeCall);if(!c)return;if(c.status==='rejected'||c.status==='ended'||c.status==='missed'){setCallStatus(c.status==='rejected'?'কল প্রত্যাখ্যান করা হয়েছে।':c.status==='missed'?'কলের উত্তর পাওয়া যায়নি।':'কল শেষ হয়েছে।');cleanupCall(c.status==='rejected'?'কল প্রত্যাখ্যান করা হয়েছে।':c.status==='missed'?'মিসড কল':'কল শেষ হয়েছে');return}if(c.answer&&pc&&pc.signalingState==='have-local-offer'){await pc.setRemoteDescription(c.answer);setCallStatus('কথা চলছে…')}const candidates=(c.callee_id===me?c.caller_candidate:c.callee_candidate)||[];for(const x of candidates){const key=JSON.stringify(x);if(!seenRemote.has(key)){seenRemote.add(key);try{await pc?.addIceCandidate(x)}catch{}}}}catch(e){setCallStatus('কল সংযোগে সমস্যা: '+e.message)}if(activeCall)setTimeout(callPoll,1200)}
-async function acceptCall(c){showMainTab('callHistoryScreen');try{activeCall=c.id;setCallStatus('ইনকামিং অডিও কল…');await setupPeer();await pc.setRemoteDescription(c.offer);const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await api('/audio/calls/'+c.id,{method:'PATCH',body:JSON.stringify({answer:pc.localDescription.toJSON()})});setCallStatus('কথা চলছে…');callPoll()}catch(e){setCallStatus('কল ধরা যায়নি: '+e.message);cleanupCall('কল ধরা যায়নি')}}
-$('hangup').onclick=async()=>{if(activeCall)try{await api('/audio/calls/'+activeCall,{method:'PATCH',body:JSON.stringify({status:'ended'})})}catch{}cleanupCall('কল কেটে দেওয়া হয়েছে')};
-$('mute').onclick=()=>{muted=!muted;pc?.getSenders().forEach(s=>{if(s.track?.kind==='audio')s.track.enabled=!muted});$('mute').textContent=muted?'🔊 Unmute':'🔇 Mute'};
-function cleanupCall(message='কল শেষ হয়েছে'){pc?.getSenders().forEach(s=>s.track?.stop());pc?.close();pc=null;activeCall=null;callStartInFlight=false;localCandidateQueue=[];seenRemote.clear();$('remoteAudio').srcObject=null;$('hangup').classList.add('hidden');$('mute').classList.add('hidden');updateCallTargetButton();setCallStatus(message);setTimeout(loadCallHistory,300)}
-async function poll(){try{await checkNewChatMessages();if(activeConversation&&$('chatArea').classList.contains('hidden')===false)await loadMessages();await loadVoiceMessages();const d=await api('/audio/calls');const incoming=d.calls.filter(c=>c.callee_id===me&&c.status==='ringing');if(incoming.length&&$('callHistoryScreen').classList.contains('hidden'))showMainTab('callHistoryScreen');$('incoming').replaceChildren();incoming.forEach(c=>{const box=document.createElement('div');box.className='callrow';const t=document.createElement('span');t.textContent='ইনকামিং অডিও কল';const b=document.createElement('button');b.className='primary';b.textContent='কল ধরুন';b.onclick=()=>{stopRingTone();acceptCall(c)};const reject=document.createElement('button');reject.textContent='কল কাটুন';reject.onclick=()=>api('/audio/calls/'+c.id,{method:'PATCH',body:JSON.stringify({status:'rejected'})}).then(()=>{stopRingTone();poll();loadCallHistory()});box.append(t,b,reject);$('incoming').append(box)});if(incoming.length)startRingTone();else stopRingTone()}catch(e){setCallStatus('কল সেবা সাময়িকভাবে পাওয়া যাচ্ছে না: '+e.message)}}
+$('audioCall').onclick=startCall;$('startAudioCallFromHistory').onclick=startCall;$('videoCall').onclick=()=>notice('ভিডিও কল শীঘ্রই আসছে');
+async function callPoll(){
+ if(!activeCall)return;
+ try{const d=await api('/audio/calls');const c=d.calls.find(x=>x.id===activeCall);if(!c)return;
+  if(['rejected','ended','missed'].includes(c.status)){cleanupCall(c.status==='rejected'?'কল প্রত্যাখ্যান করা হয়েছে।':c.status==='missed'?'কলের উত্তর পাওয়া যায়নি।':'কল শেষ হয়েছে।');return}
+  if(c.status==='accepted'&&!callConnectedAt)setCallTimer();
+  if(c.answer&&pc&&pc.signalingState==='have-local-offer')await pc.setRemoteDescription(c.answer);
+  const candidates=(c.callee_id===me?c.caller_candidate:c.callee_candidate)||[];
+  for(const x of candidates){const key=JSON.stringify(x);if(!seenRemote.has(key)){seenRemote.add(key);try{await pc?.addIceCandidate(x)}catch{}}}
+ }catch(e){$('callPeerStatus').textContent='কল সংযোগে সমস্যা: '+e.message}
+ if(activeCall)setTimeout(callPoll,1200)
+}
+async function acceptCall(c){
+ try{pendingIncomingCall=null;stopRingTone();activeCall=c.id;showCallScreen('active','সংযোগ হচ্ছে...');
+  await setupPeer();await pc.setRemoteDescription(c.offer);const answer=await pc.createAnswer();await pc.setLocalDescription(answer);
+  await api('/audio/calls/'+c.id,{method:'PATCH',body:JSON.stringify({answer:pc.localDescription.toJSON()})});setCallTimer();callPoll()
+ }catch(e){notice('কল ধরা যায়নি: '+e.message);cleanupCall('কল ধরা যায়নি')}
+}
+async function rejectIncomingCall(){
+ const c=pendingIncomingCall;if(!c)return;try{await api('/audio/calls/'+c.id,{method:'PATCH',body:JSON.stringify({status:'rejected'}))}
+ catch(e){notice('কল কাটা যায়নি: '+e.message);return}
+ pendingIncomingCall=null;stopRingTone();$('callScreen').classList.add('hidden');showMainTab('chats')
+}
+$('callAcceptButton').onclick=()=>{if(pendingIncomingCall)acceptCall(pendingIncomingCall)};$('callRejectButton').onclick=rejectIncomingCall;
+$('callEndButton').onclick=async()=>{const id=activeCall;if(id)try{await api('/audio/calls/'+id,{method:'PATCH',body:JSON.stringify({status:'ended'})})}catch(e){notice('কল শেষ করার অনুরোধ পাঠানো যায়নি: '+e.message)}cleanupCall('কল শেষ হয়েছে')};
+$('callMuteButton').onclick=()=>{muted=!muted;pc?.getSenders().forEach(x=>{if(x.track?.kind==='audio')x.track.enabled=!muted});$('callMuteButton').textContent=muted?'🔇':'🎙';$('callMuteButton').classList.toggle('active',muted);$('callMuteButton').setAttribute('aria-label',muted?'মাইক চালু করুন':'মাইক বন্ধ করুন')};
+$('callSpeakerButton').onclick=async()=>{const audio=$('remoteAudio');if(typeof audio.setSinkId!=='function'){notice('এই ব্রাউজারে স্পিকার আউটপুট বদলানোর সুবিধা নেই।');return}
+ try{if(speakerOn){await audio.setSinkId('');speakerOn=false}else{const devices=await navigator.mediaDevices.enumerateDevices();const speaker=devices.filter(x=>x.kind==='audiooutput').find(x=>/speaker|loudspeaker|বহিঃস্পিকার/i.test(x.label));if(!speaker){notice('এই ডিভাইসে আলাদা স্পিকার আউটপুট শনাক্ত করা যায়নি।');return}await audio.setSinkId(speaker.deviceId);speakerOn=true}
+ $('callSpeakerButton').classList.toggle('active',speakerOn);$('callSpeakerButton').setAttribute('aria-label',speakerOn?'স্পিকার বন্ধ করুন':'স্পিকার চালু করুন')
+ }catch(e){notice('স্পিকার সেটিং বদলানো যায়নি: '+e.message)}};
+async function showIncomingCall(c){
+ pendingIncomingCall=c;try{const d=await api('/audio/conversations');const conv=(d.conversations||[]).find(x=>String(x.other_id)===String(c.caller_id));
+  activeConversation=c.conversation_id||conv?.id||activeConversation;activeContact={id:c.caller_id,name:conv?.other_name||'MNFG User',photo:conv?.other_photo||''}
+ }catch{activeContact={id:c.caller_id,name:'MNFG User',photo:''};activeConversation=c.conversation_id||activeConversation}
+ showCallScreen('incoming','আপনাকে অডিও কল দিচ্ছে...');startRingTone()
+}
+function cleanupCall(message='কল শেষ হয়েছে'){
+ if(callTimerInterval)clearInterval(callTimerInterval);callTimerInterval=null;callConnectedAt=0;stopRingTone();pendingIncomingCall=null;speakerOn=false;muted=false;
+ pc?.getSenders().forEach(x=>x.track?.stop());pc?.close();pc=null;activeCall=null;callStartInFlight=false;localCandidateQueue=[];seenRemote.clear();$('remoteAudio').srcObject=null;
+ $('callScreen').classList.add('hidden');$('callSpeakerButton').classList.remove('active');$('callMuteButton').classList.remove('active');updateCallTargetButton();showMainTab('chats');setTimeout(loadCallHistory,300)
+}
+async function poll(){try{
+ await checkNewChatMessages();if(activeConversation&&$('chatArea').classList.contains('hidden')===false)await loadMessages();await loadVoiceMessages();
+ const d=await api('/audio/calls');const incoming=d.calls.filter(c=>c.callee_id===me&&c.status==='ringing');
+ if(!activeCall&&incoming.length){const next=incoming.find(c=>c.id===pendingIncomingCall?.id)||incoming[0];if(!pendingIncomingCall||pendingIncomingCall.id!==next.id)await showIncomingCall(next)}
+ else if(pendingIncomingCall&&!incoming.some(c=>c.id===pendingIncomingCall.id)){pendingIncomingCall=null;stopRingTone();$('callScreen').classList.add('hidden');showMainTab('chats')}
+ if(!incoming.length&&!pendingIncomingCall)stopRingTone()
+ }catch(e){if(activeCall)$('callPeerStatus').textContent='কল সেবা সাময়িকভাবে পাওয়া যাচ্ছে না: '+e.message;else notice('কল সেবা সাময়িকভাবে পাওয়া যাচ্ছে না: '+e.message)}}
 async function loadCallHistory(){try{const d=await api('/audio/call-history');const root=$('history');root.replaceChildren();const uniqueCalls=new Map();for(const c of d.calls||[])if(c.id&&!uniqueCalls.has(c.id))uniqueCalls.set(c.id,c);const calls=[...uniqueCalls.values()];if(!calls.length){root.textContent='এখনো কোনো কলের রেকর্ড নেই।';return}calls.forEach(c=>{const row=document.createElement('div');row.className='callrow';row.dataset.callId=c.id;row.style.display='block';const title=document.createElement('b');const direction=c.caller_id===me?'Outgoing':'Incoming';const state={ringing:'Ringing',accepted:'Answered',ended:c.answered_at?'Completed':'Cancelled',missed:'Missed',rejected:'Rejected'}[c.status]||c.status;title.textContent=direction+' · '+state;const person=document.createElement('div');person.className='muted';person.style.fontWeight='800';person.textContent=c.other_name||'MNFG User';const meta=document.createElement('div');meta.className='muted';const date=new Date(c.created_at);const duration=Number(c.duration_seconds||0);meta.textContent=date.toLocaleString()+' · Duration '+Math.floor(duration/60)+':'+String(duration%60).padStart(2,'0');row.append(title,person,meta);root.append(row)})}catch(e){$('history').textContent='Call History load করা যায়নি: '+e.message}}
 (async()=>{try{const d=await api('/auth/me');if(!d.profile_complete){location.replace('account-complete.html');return}me=d.user.id;syncAudioSettings();$('chatTitle').textContent='চ্যাট';setChatComposerEnabled(false);showConversationChooser();await primeMessageNotifications();await loadSavedContacts();await loadCallHistory();const deepParams=new URLSearchParams(location.search),deepConversation=deepParams.get('conversation_id');await loadConversationList();if(deepConversation){const deepData=await api('/audio/conversations?conversation_id='+encodeURIComponent(deepConversation));const target=deepData.conversations?.[0];if(target){await openExisting(target);if(deepParams.get('message_id')){await loadMessages(true,deepParams.get('message_id'));const item=document.querySelector('[data-message-id="'+CSS.escape(deepParams.get('message_id'))+'"]');item?.scrollIntoView({behavior:'smooth',block:'center'});}if(deepParams.get('voice_message_id')){await loadVoiceMessages(deepParams.get('voice_message_id'));showMainTab('chats');const item=document.querySelector('#voiceList [data-voice-message-id="'+CSS.escape(deepParams.get('voice_message_id'))+'"]');item?.scrollIntoView({behavior:'smooth',block:'center'});}}}if(deepParams.get('call_id')){showMainTab('callHistoryScreen');const callRow=document.querySelector('#history [data-call-id="'+CSS.escape(deepParams.get('call_id'))+'"]');callRow?.scrollIntoView({behavior:'smooth',block:'center'});if(callRow)callRow.style.outline='2px solid #0b8f45';}await poll();pollTimer=setInterval(poll,2200);historyTimer=setInterval(loadCallHistory,30000);setInterval(()=>{if(!$('conversationListView').classList.contains('hidden')&&!$('chats').classList.contains('hidden'))loadConversationList()},30000);if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){$('callStatus').textContent='This browser does not support WebRTC audio calling.'}}catch(e){if(e.status===401||e.status===403){location.replace('login.html');return}$('callStatus').textContent='সাময়িক সংযোগ সমস্যা হয়েছে। আপনার লগইন সেশন মুছে যায়নি। ইন্টারনেট পরীক্ষা করে পেজ Refresh করুন।';notice('Audio সার্ভারে সংযোগ করা যাচ্ছে না; আবার চেষ্টা করুন।')}})();
 </script>  <script src="central-notifications.js?v=1"></script>
