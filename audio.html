@@ -100,12 +100,11 @@ function openImageViewer(url){const wrap=document.createElement('div');wrap.clas
 function voiceCard(v){const box=document.createElement('div');box.className='bubble'+(v.sender_id===me?' mine':'');box.dataset.voiceMessageId=v.id;const who=document.createElement('b');who.textContent=v.sender_id===me?'আপনার Voice Message':'Voice Message';const player=document.createElement('audio');player.controls=true;player.preload='none';player.src=v.audio_url;player.style.display='block';player.style.width='min(260px,70vw)';player.style.marginTop='7px';const time=document.createElement('small');time.className='bubble-time';time.textContent=new Date(v.created_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});box.append(who,player,time);return box;}
 async function loadVoiceMessages(voiceMessageId=null){
  if(!activeConversation)return;
- try{const query=voiceMessageId?'?voice_message_id='+encodeURIComponent(voiceMessageId):'';const d=await api('/audio/conversations/'+activeConversation+'/voice'+query);
- const oldVoiceIds=[...$('voiceList').querySelectorAll('[data-voice-message-id]')].map(x=>x.dataset.voiceMessageId).join(',');
- $('voiceList').replaceChildren();$('voicePanelList').replaceChildren();
- if(!d.voice_messages.length){const t=document.createElement('p');t.className='muted';t.textContent='এখনো কোনো Voice Message নেই।';$('voiceList').append(t);$('voicePanelList').append(t.cloneNode(true));return}
- d.voice_messages.forEach(v=>{$('voiceList').append(voiceCard(v));$('voicePanelList').append(voiceCard(v))});
- const newVoiceIds=d.voice_messages.map(v=>String(v.id)).join(',');if(oldVoiceIds!==newVoiceIds)scrollChatToBottom();
+ try{
+  const d=await api('/audio/conversations/'+activeConversation+'/voice');
+  $('voiceList').replaceChildren();
+  d.voice_messages.forEach(v=>$('voiceList').append(voiceCard(v)));
+  if(voiceMessageId){const item=document.querySelector('#messages [data-voice-message-id="'+CSS.escape(voiceMessageId)+'"]');item?.scrollIntoView({behavior:'smooth',block:'center'});}
  }catch(e){notice(e.message)}
 }
 function stopRecordTimer(){if(recordTick)clearInterval(recordTick);recordTick=null}
