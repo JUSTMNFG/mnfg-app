@@ -1945,6 +1945,30 @@ async def send_web_push(
             logger.exception("Unexpected Web Push delivery error")
 
 
+@app.get("/notifications")
+async def list_central_notifications(current: Annotated[CurrentSession, Depends(get_completed_session)], pool: Annotated[asyncpg.Pool, Depends(get_pool)], limit: int = Query(default=100, ge=1, le=200)):
+    uid = uuid.UUID(current.user_id)
+    async with pool.acquire() as connection:
+        rows = await connection.fetch("""
+            SELECT n.id,n.notification_type,n.target_type,n.target_id,n.target_url,n.body,n.metadata,n.created_at,n.read_at,n.actor_id,
+                   COALESCE(NULLIF(u.raw_user_meta_data->>'full_name',''),'MNFG User') AS actor_name,
+                   NULLIF(u.raw_user_meta_data->>'profile_photo','') AS actor_photo
+            FROM public.mnfg_notifications n LEFT JOIN auth.users u ON u.id=n.actor_id
+            WHERE n.recipient_id=$1 ORDER BY n.created_at DESC,n.id DESC LIMIT $2
+        """, uid, limit)
+        unread = await connection.fetchval("SELECT COUNT(*) FROM public.mnfg_notifications WHERE recipient_id=$1 AND read_at IS NULL", uid)
+    return {"notifications":[{"id":str(r["id"]),"type":r["notification_type"],"target_type":r["target_type"],"target_id":str(r["target_id"]) if r["target_id"] else None,"target_url":r["target_url"],"body":r["body"] or "","metadata":r["metadata"] or {},"created_at":r["created_at"],"read_at":r["read_at"],"actor_id":str(r["actor_id"]) if r["actor_id"] else None,"actor_name":r["actor_name"],"actor_photo":r["actor_photo"]} for r in rows],"unread_count":int(unread or 0)}
+
+
+@app.post("/notifications/{notification_id}/read")
+async def mark_central_notification_read(notification_id: uuid.UUID, current: Annotated[CurrentSession, Depends(get_completed_session)], pool: Annotated[asyncpg.Pool, Depends(get_pool)]):
+    async with pool.acquire() as connection:
+        row = await connection.fetchrow("UPDATE public.mnfg_notifications SET read_at=COALESCE(read_at,NOW()) WHERE id=$1 AND recipient_id=$2 RETURNING id,read_at", notification_id, uuid.UUID(current.user_id))
+    if not row:
+        raise HTTPException(status_code=404, detail="Notification পাওয়া যায়নি।")
+    return {"id":str(row["id"]),"read_at":row["read_at"]}
+
+
 @app.get("/notifications/push/config")
 async def push_config(
     current: Annotated[CurrentSession, Depends(get_completed_session)],
