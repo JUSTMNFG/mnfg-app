@@ -25,7 +25,7 @@
       align-items: center;
       justify-content: flex-start;
       gap: 14px;
-      padding: 72px 20px calc(120px + env(safe-area-inset-bottom));
+      padding: 0 0 calc(120px + env(safe-area-inset-bottom));
       height: 100vh;
       height: 100dvh;
       min-height: 0;
@@ -33,7 +33,7 @@
       -webkit-overflow-scrolling: touch;
       background: radial-gradient(ellipse at center, rgba(255,255,255,.98) 0%, rgba(255,255,255,.9) 38%, rgba(255,255,255,.12) 100%);
     }
-    .topbar { position: absolute; top: 16px; left: 20px; right: 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .topbar { position: sticky; top: 0; z-index: 20; align-self: stretch; width: 100%; min-height: 76px; padding: 10px 20px; display: flex; align-items: center; justify-content: flex-start; gap: 12px; background: #fff; border-bottom: 1px solid rgba(7,105,52,.12); box-shadow: 0 3px 12px rgba(0,65,25,.08); }
     .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .brand svg { width: 58px; height: auto; display: block; flex: none; filter: drop-shadow(0 2px 3px rgba(0,65,25,.2)); }
     .bottom-nav { position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; display: flex; align-items: stretch; width: 100%; min-height: 58px; padding: 5px 3px calc(5px + env(safe-area-inset-bottom)); background: rgba(255,255,255,.98); border: 1px solid rgba(7,105,52,.13); border-radius: 16px 16px 0 0; box-shadow: 0 -5px 20px rgba(0,65,25,.12); box-sizing: border-box; }
@@ -88,7 +88,7 @@
     .post-image-preview[hidden]{display:none}
     .post-image-preview img{display:block;width:100%;height:clamp(140px,32vh,220px);max-width:100%;margin:auto;border-radius:8px;object-fit:cover}
     .post-image-remove{margin-top:8px;border:0;border-radius:8px;background:#fff0ef;color:#b42318;padding:7px 10px;font-size:12px;font-weight:800;cursor:pointer}
-    .post-feed-image{display:block;width:100%;max-height:560px;margin-top:12px;border-radius:12px;object-fit:contain;background:#f4f7f4}
+    .post-feed-image{display:block;width:100%;max-height:560px;margin-top:10px;border-radius:12px;object-fit:contain;background:#f4f7f4}
     .post-composer-footer{display:flex;justify-content:flex-end;align-items:center;gap:10px}
     .post-count{margin-right:auto;color:#718477;font-size:11px}
     .post-publish{border:0;border-radius:10px;background:#08783d;color:#fff;font-weight:800;padding:10px 20px;cursor:pointer}
@@ -96,7 +96,7 @@
     .feed-heading{margin:0;color:#0d6b38;font-size:17px;font-weight:900}
     .feed-list{display:flex;flex-direction:column;gap:12px}
     .post-card{padding:14px;text-align:left}
-    .post-meta{display:flex;align-items:center;gap:10px;min-width:0}
+    .post-meta{display:flex;align-items:center;gap:10px;min-width:0;margin-bottom:10px;padding:2px 1px}
     .post-avatar{width:40px;height:40px;border-radius:50%;overflow:hidden;display:grid;place-items:center;flex:none;background:#dff5e4;color:#08783d;font-size:17px;font-weight:800}
     .post-avatar img{width:100%;height:100%;object-fit:cover}
     .post-author{margin:0;color:#17452c;font-size:14px;font-weight:800;overflow-wrap:anywhere}
@@ -119,9 +119,13 @@
     .post-confirm-actions button:focus-visible{outline:2px solid #08783d;outline-offset:2px}
     .post-content{margin:13px 0 0;color:#243b2d;font-family:Inter, "Noto Sans", "Noto Sans Bengali", "Noto Sans Arabic", "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Telugu", "Noto Sans Thai", "Noto Sans CJK SC", "Noto Sans CJK TC", "Noto Sans CJK JP", "Noto Sans CJK KR", "Noto Color Emoji", "Segoe UI", Arial, sans-serif;font-size:14px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext}
 
-    .post-actions{display:flex;align-items:center;gap:18px;margin-top:12px;padding-top:10px;border-top:1px solid #edf2ee}
-    .post-action-group{display:inline-flex;align-items:center;gap:7px;min-width:0}
-    .post-like-button,.post-comment-toggle{border:0;background:transparent;color:#52685a;font:inherit;font-size:13px;font-weight:800;padding:7px 4px;cursor:pointer;border-radius:7px}
+    .post-actions{display:flex;align-items:center;gap:14px;margin-top:12px;padding-top:10px;border-top:1px solid #edf2ee}
+    .post-action-group{display:inline-flex;align-items:center;gap:6px;min-width:0}
+    .post-like-button,.post-comment-toggle{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:94px;min-height:44px;border:0;background:transparent;color:#52685a;font:inherit;font-size:13px;font-weight:800;padding:10px 12px;cursor:pointer;border-radius:10px;touch-action:manipulation}
+    .post-action-icon{width:19px;height:19px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+    .post-action-icon svg{width:19px;height:19px;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+    .post-like-button .post-action-icon{font-size:21px;line-height:1}
+    .post-like-button.is-liked .post-action-icon{color:#e11d48}
     .post-like-button.is-liked{color:#08783d;background:#e8f6ec}
     .post-like-button:disabled{opacity:.55;cursor:wait}
     .post-action-count{color:#718477;font-size:12px;font-variant-numeric:tabular-nums}
@@ -144,7 +148,7 @@
 
     .feed-state{padding:18px 12px;text-align:center;color:#718477;background:rgba(255,255,255,.8);border-radius:12px;font-size:13px}
     .feed-state.error{color:#b42318}
-    @media(max-width:480px){main{padding-left:14px;padding-right:14px}.posts-area{gap:11px}.post-composer{padding:12px}}
+    @media(max-width:480px){.topbar{min-height:70px;padding:9px 14px}.posts-area{gap:11px}.post-composer{padding:12px}}
   </style>
 </head>
 <body style="visibility:hidden">
@@ -316,7 +320,7 @@
 
         const actions=document.createElement('div');actions.className='post-actions';
         const likeGroup=document.createElement('div');likeGroup.className='post-action-group';
-        const likeButton=document.createElement('button');likeButton.type='button';likeButton.className='post-like-button'+(p.is_liked?' is-liked':'');likeButton.textContent='Like';likeButton.setAttribute('aria-pressed',p.is_liked?'true':'false');
+        const likeButton=document.createElement('button');likeButton.type='button';likeButton.className='post-like-button'+(p.is_liked?' is-liked':'');likeButton.innerHTML='<span class="post-action-icon" aria-hidden="true">♥</span><span>Like</span>';likeButton.setAttribute('aria-label','Like');likeButton.setAttribute('aria-pressed',p.is_liked?'true':'false');
         const likeCount=document.createElement('span');likeCount.className='post-action-count';likeCount.textContent=String(p.like_count||0);
         likeButton.addEventListener('click',async()=>{
           if(likeButton.disabled)return;likeButton.disabled=true;
@@ -332,7 +336,7 @@
         likeGroup.append(likeButton,likeCount);
 
         const commentGroup=document.createElement('div');commentGroup.className='post-action-group';
-        const commentButton=document.createElement('button');commentButton.type='button';commentButton.className='post-comment-toggle';commentButton.textContent='Comment';
+        const commentButton=document.createElement('button');commentButton.type='button';commentButton.className='post-comment-toggle';commentButton.innerHTML='<span class="post-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-5.5A7.5 7.5 0 1 1 20 11.5Z"/></svg></span><span>Comment</span>';commentButton.setAttribute('aria-label','Comment');
         const commentCount=document.createElement('span');commentCount.className='post-action-count';commentCount.textContent=String(p.comment_count||0);
         commentGroup.append(commentButton,commentCount);actions.append(likeGroup,commentGroup);card.append(actions);
 
