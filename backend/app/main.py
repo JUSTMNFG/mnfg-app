@@ -1957,7 +1957,7 @@ async def list_central_notifications(current: Annotated[CurrentSession, Depends(
             WHERE n.recipient_id=$1 ORDER BY n.created_at DESC,n.id DESC LIMIT $2
         """, uid, limit)
         unread = await connection.fetchval("SELECT COUNT(*) FROM public.mnfg_notifications WHERE recipient_id=$1 AND read_at IS NULL", uid)
-    return {"notifications":[{"id":str(r["id"]),"type":r["notification_type"],"target_type":r["target_type"],"target_id":str(r["target_id"]) if r["target_id"] else None,"target_url":r["target_url"],"body":r["body"] or "","metadata":r["metadata"] or {},"created_at":r["created_at"],"read_at":r["read_at"],"actor_id":str(r["actor_id"]) if r["actor_id"] else None,"actor_name":r["actor_name"],"actor_photo":r["actor_photo"]} for r in rows],"unread_count":int(unread or 0)}
+    return {"notifications":[{"id":str(r["id"]),"type":r["notification_type"],"target_type":r["target_type"],"target_id":str(r["target_id"]) if r["target_id"] else None,"target_url":r["target_url"],"body":r["body"] or "","metadata":(json.loads(r["metadata"]) if isinstance(r["metadata"],str) else (r["metadata"] or {})),"created_at":r["created_at"],"read_at":r["read_at"],"actor_id":str(r["actor_id"]) if r["actor_id"] else None,"actor_name":r["actor_name"],"actor_photo":r["actor_photo"]} for r in rows],"unread_count":int(unread or 0)}
 
 
 @app.post("/notifications/{notification_id}/read")
