@@ -1779,13 +1779,20 @@ async def list_home_friends(
             """
             SELECT
                 CASE WHEN f.pair_low = $1 THEN f.pair_high ELSE f.pair_low END AS friend_id,
-                f.created_at,
-                u.raw_user_meta_data
+                u.raw_user_meta_data,
+                EXISTS (
+                    SELECT 1
+                    FROM public.mnfg_auth_sessions s
+                    WHERE s.user_id = CASE WHEN f.pair_low = $1 THEN f.pair_high ELSE f.pair_low END
+                      AND s.revoked_at IS NULL
+                      AND s.last_seen_at >= NOW() - INTERVAL '90 seconds'
+                ) AS online
             FROM public.mnfg_home_friendships f
             JOIN auth.users u
               ON u.id = CASE WHEN f.pair_low = $1 THEN f.pair_high ELSE f.pair_low END
             WHERE f.pair_low = $1 OR f.pair_high = $1
-            ORDER BY f.created_at DESC
+            ORDER BY f.created_at ASC,
+                     CASE WHEN f.pair_low = $1 THEN f.pair_high ELSE f.pair_low END ASC
             """,
             user_id,
         )
@@ -1801,7 +1808,7 @@ async def list_home_friends(
             "id": str(row["friend_id"]),
             "full_name": metadata.get("full_name") or "MNFG User",
             "profile_photo": metadata.get("profile_photo") or "",
-            "created_at": row["created_at"].isoformat(),
+            "online": bool(row["online"]),
         })
     return {"friends": friends}
 
