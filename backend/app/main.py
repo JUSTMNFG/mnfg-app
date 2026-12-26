@@ -1945,6 +1945,30 @@ async def send_web_push(
             logger.exception("Unexpected Web Push delivery error")
 
 
+@app.get("/notifications")
+async def list_central_notifications(current: Annotated[CurrentSession, Depends(get_completed_session)], pool: Annotated[asyncpg.Pool, Depends(get_pool)], limit: int = Query(default=100, ge=1, le=200)):
+    uid = uuid.UUID(current.user_id)
+    async with pool.acquire() as connection:
+        rows = await connection.fetch("""
+            SELECT n.id,n.notification_type,n.target_type,n.target_id,n.target_url,n.body,n.metadata,n.created_at,n.read_at,n.actor_id,
+                   COALESCE(NULLIF(u.raw_user_meta_data->>'full_name',''),'MNFG User') AS actor_name,
+                   NULLIF(u.raw_user_meta_data->>'profile_photo','') AS actor_photo
+            FROM public.mnfg_notifications n LEFT JOIN auth.users u ON u.id=n.actor_id
+            WHERE n.recipient_id=$1 ORDER BY n.created_at DESC,n.id DESC LIMIT $2
+        """, uid, limit)
+        unread = await connection.fetchval("SELECT COUNT(*) FROM public.mnfg_notifications WHERE recipient_id=$1 AND read_at IS NULL", uid)
+    return {"notifications":[{"id":str(r["id"]),"type":r["notification_type"],"target_type":r["target_type"],"target_id":str(r["target_id"]) if r["target_id"] else None,"target_url":r["target_url"],"body":r["body"] or "","metadata":(json.loads(r["metadata"]) if isinstance(r["metadata"],str) else (r["metadata"] or {})),"created_at":r["created_at"],"read_at":r["read_at"],"actor_id":str(r["actor_id"]) if r["actor_id"] else None,"actor_name":r["actor_name"],"actor_photo":r["actor_photo"]} for r in rows],"unread_count":int(unread or 0)}
+
+
+@app.post("/notifications/{notification_id}/read")
+async def mark_central_notification_read(notification_id: uuid.UUID, current: Annotated[CurrentSession, Depends(get_completed_session)], pool: Annotated[asyncpg.Pool, Depends(get_pool)]):
+    async with pool.acquire() as connection:
+        row = await connection.fetchrow("UPDATE public.mnfg_notifications SET read_at=COALESCE(read_at,NOW()) WHERE id=$1 AND recipient_id=$2 RETURNING id,read_at", notification_id, uuid.UUID(current.user_id))
+    if not row:
+        raise HTTPException(status_code=404, detail="Notification পাওয়া যায়নি।")
+    return {"id":str(row["id"]),"read_at":row["read_at"]}
+
+
 @app.get("/notifications/push/config")
 async def push_config(
     current: Annotated[CurrentSession, Depends(get_completed_session)],
@@ -2024,6 +2048,7 @@ async def audio_member(connection: asyncpg.Connection, conversation_id: uuid.UUI
 async def audio_conversations(
     current: Annotated[CurrentSession, Depends(get_completed_session)],
     pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+    conversation_id: str | None = None,
 ):
     uid = uuid.UUID(current.user_id)
     async with pool.acquire() as c:
@@ -2041,9 +2066,10 @@ async def audio_conversations(
             JOIN public.mnfg_conversation_members mine ON mine.conversation_id=v.id AND mine.user_id=$1
             JOIN public.mnfg_conversation_members theirs ON theirs.conversation_id=v.id AND theirs.user_id<>$1
             JOIN auth.users u ON u.id=theirs.user_id
+            WHERE ($2::text IS NULL OR v.id::text=$2)
             ORDER BY COALESCE((SELECT max(m.created_at) FROM public.mnfg_messages m WHERE m.conversation_id=v.id),v.updated_at) DESC
             LIMIT 100
-        """, uid)
+        """, uid, conversation_id)
     return {"conversations":[dict(x) for x in rows]}
 
 
@@ -2091,18 +2117,27 @@ async def audio_get_messages(
     current: Annotated[CurrentSession, Depends(get_completed_session)],
     pool: Annotated[asyncpg.Pool, Depends(get_pool)],
     after: str | None = None,
+    message_id: str | None = None,
 ):
     try: cid=uuid.UUID(conversation_id)
     except ValueError: raise HTTPException(status_code=404,detail="Chat পাওয়া যায়নি।")
+    try: message_uuid=uuid.UUID(message_id) if message_id else None
+    except ValueError: raise HTTPException(status_code=404,detail="Message পাওয়া যায়নি।")
     async with pool.acquire() as c:
         if not await audio_member(c,cid,uuid.UUID(current.user_id)):
             raise HTTPException(status_code=404,detail="Chat পাওয়া যায়নি।")
         rows=await c.fetch("""
             SELECT id,sender_id,body,created_at FROM public.mnfg_messages
-            WHERE conversation_id=$1 AND ($2::timestamptz IS NULL OR created_at>$2::timestamptz)
+            WHERE conversation_id=$1 AND ($2::timestamptz IS NULL OR created_at>$2)
+              AND ($3::uuid IS NULL OR id=$3)
             ORDER BY created_at ASC LIMIT 200
-        """,cid,after)
+        """,cid,after,message_uuid)
         await c.execute("UPDATE public.mnfg_conversation_members SET last_read_at=now() WHERE conversation_id=$1 AND user_id=$2",cid,uuid.UUID(current.user_id))
+        await c.execute("""
+            UPDATE public.mnfg_notifications SET read_at=COALESCE(read_at,NOW())
+            WHERE recipient_id=$1 AND notification_type IN ('audio_message','audio_voice')
+              AND metadata->>'conversation_id'=$2 AND read_at IS NULL
+        """,uuid.UUID(current.user_id),str(cid))
     return {"messages":[dict(x) for x in rows]}
 
 
@@ -2426,11 +2461,13 @@ async def audio_list_voice_messages(
     pool: Annotated[asyncpg.Pool, Depends(get_pool)],
     settings: Annotated[Settings, Depends(get_app_settings)],
     http: Annotated[httpx.AsyncClient, Depends(get_http)],
+    voice_message_id: str | None = None,
 ):
     try:
         cid = uuid.UUID(conversation_id)
+        voice_uuid = uuid.UUID(voice_message_id) if voice_message_id else None
     except ValueError:
-        raise HTTPException(status_code=404, detail="Chat পাওয়া যায়নি।")
+        raise HTTPException(status_code=404, detail="Chat বা Voice Message পাওয়া যায়নি।")
     async with pool.acquire() as connection:
         if not await audio_member(connection, cid, uuid.UUID(current.user_id)):
             raise HTTPException(status_code=404, detail="Chat পাওয়া যায়নি।")
@@ -2438,10 +2475,9 @@ async def audio_list_voice_messages(
             SELECT id,conversation_id,sender_id,storage_path,mime_type,
                    duration_ms,file_size_bytes,created_at
             FROM public.mnfg_voice_messages
-            WHERE conversation_id=$1
-            ORDER BY created_at ASC
-            LIMIT 100
-        """, cid)
+            WHERE conversation_id=$1 AND ($2::uuid IS NULL OR id=$2)
+            ORDER BY created_at ASC LIMIT 100
+        """, cid, voice_uuid)
     messages = []
     for row in rows:
         item = dict(row)
@@ -2450,8 +2486,6 @@ async def audio_list_voice_messages(
     return {"voice_messages": messages}
 
 
-
-# ---------------------------------------------------------------------------
 # MNFG text-only posts API
 # ---------------------------------------------------------------------------
 
@@ -2579,7 +2613,12 @@ async def get_posts_feed(
     http: Annotated[httpx.AsyncClient, Depends(get_http)],
     limit: int = Query(default=20, ge=1, le=50),
     offset: int = Query(default=0, ge=0),
+    post_id: str | None = None,
 ):
+    try:
+        target_post_id = uuid.UUID(post_id) if post_id else None
+    except ValueError:
+        raise HTTPException(status_code=404, detail="পোস্ট পাওয়া যায়নি।")
     async with pool.acquire() as connection:
         rows = await connection.fetch(
             """
@@ -2604,12 +2643,14 @@ async def get_posts_feed(
                 (SELECT COUNT(*) FROM public.mnfg_post_comments AS c WHERE c.post_id = p.id)::BIGINT AS comment_count
             FROM public.mnfg_posts AS p
             JOIN auth.users AS u ON u.id = p.user_id
+            WHERE ($4::uuid IS NULL OR p.id = $4)
             ORDER BY p.created_at DESC, p.id DESC
             LIMIT $1 OFFSET $2
             """,
             limit + 1,
             offset,
             uuid.UUID(current.user_id),
+            target_post_id,
         )
 
     has_more = len(rows) > limit

@@ -197,9 +197,6 @@
       <span class="nav-icon">⌂</span><span class="nav-label" data-i18n="home">Home</span>
     </a>
     <div class="nav-scroll" id="middleNavigation" aria-label="More navigation"></div>
-    <a class="nav-fixed nav-notifications" href="notifications.html">
-      <span class="nav-icon">🔔</span><span class="nav-label">Notification</span><span class="nav-badge" id="notificationBadge" hidden>0</span>
-    </a>
   </nav>
   <script>
     const MNFG_HOME_NAV_ITEMS = [
@@ -230,21 +227,7 @@
       middleNavigation.appendChild(link);
     });
 
-    // Home notification badge counts unread Audio messages only; Home Friends requests are managed separately on home-contacts.html.
-    (async function updateNotificationBadge() {
-      const badge = document.getElementById("notificationBadge");
-      const pref = key => { try { const v=localStorage.getItem("mnfg_settings_notification_"+key); return v===null?true:v==="true"; } catch (_) { return true; } };
-      try {
-        const auth=await fetch("https://mnfg-app.onrender.com/auth/me",{credentials:"include",headers:{Accept:"application/json"},cache:"no-store"});
-        if(!auth.ok)return;
-        const me=await auth.json(); let total=0;
-        if(pref("messages")){
-          const r=await fetch("https://mnfg-app.onrender.com/audio/conversations",{credentials:"include",headers:{Accept:"application/json"},cache:"no-store"});
-          if(r.ok){const d=await r.json();total+=(d.conversations||[]).filter(x=>x.last_message&&x.last_message_sender_id!==me?.user?.id&&(!x.last_read_at||new Date(x.last_message_at)>new Date(x.last_read_at))).length;}
-        }
-        if(total>0){badge.textContent=total>99?"99+":String(total);badge.hidden=false;}
-      }catch(_){}
-    })();  </script>
+ </script>
   <script>(async()=>{try{const r=await fetch('https://mnfg-app.onrender.com/auth/me',{credentials:'include',headers:{Accept:'application/json'}});if(!r.ok){location.replace('login.html');return;}const d=await r.json();if(!d.profile_complete){location.replace('account-complete.html');return;}const profileResponse=await fetch('https://mnfg-app.onrender.com/account/me',{credentials:'include',headers:{Accept:'application/json'}});if(!profileResponse.ok)throw Error('Profile load failed');const profileData=await profileResponse.json(),profile=profileData.profile||{};const composerAvatar=document.getElementById('postComposerAvatar');if(composerAvatar){if(profile.profile_photo){const composerImage=document.createElement('img');composerImage.src=profile.profile_photo;composerImage.alt='';composerAvatar.replaceChildren(composerImage)}else composerAvatar.textContent=(profile.full_name||'C').trim().charAt(0).toUpperCase()||'C';}document.body.style.visibility='visible';window.MNFGI18N?.apply();}catch(_){location.replace('login.html');}})();</script>
   <script>
   (() => {
@@ -319,7 +302,7 @@
       if(!posts.length){showState('empty','postEmpty');return;}
       state='ready';feed.replaceChildren();
       posts.forEach(p=>{
-        const card=document.createElement('article');card.className='post-card';
+        const card=document.createElement('article');card.className='post-card';card.dataset.postId=p.id;
         const meta=document.createElement('div');meta.className='post-meta';
         const avatar=document.createElement('div');avatar.className='post-avatar';
         const authorName=typeof p.author_name==='string'&&p.author_name.trim()?p.author_name.trim():'Customer';
@@ -433,7 +416,7 @@
         feed.append(card);
       });
     };
-    const load=async()=>{showState('loading','postLoading');try{const r=await fetch(api+'/posts/feed?limit=50&offset=0',{credentials:'include',headers:{Accept:'application/json'}});if(r.status===401){location.replace('login.html');return;}if(!r.ok)throw Error();const d=await r.json();posts=Array.isArray(d.posts)?d.posts:[];render();}catch(_){showState('error','postLoadError');}};
+    const load=async()=>{showState('loading','postLoading');try{const params=new URLSearchParams(location.search),target=params.get('post_id');const feedUrl=api+'/posts/feed?limit=50&offset=0'+(target?'&post_id='+encodeURIComponent(target):'');const r=await fetch(feedUrl,{credentials:'include',headers:{Accept:'application/json'}});if(r.status===401){location.replace('login.html');return;}if(!r.ok)throw Error();const d=await r.json();posts=Array.isArray(d.posts)?d.posts:[];render();if(!window.__mnfgNotificationPostHandled){if(target){window.__mnfgNotificationPostHandled=true;const card=[...feed.querySelectorAll('.post-card')].find(x=>x.dataset.postId===target);if(card){card.scrollIntoView({behavior:'smooth',block:'center'});if(params.get('open_comments')==='1'){const toggle=card.querySelector('.post-comment-toggle');if(toggle&&!card.querySelector('.post-comments-panel:not([hidden])'))toggle.click();}}}}}catch(_){showState('error','postLoadError');}};
     const confirmBackdrop=document.createElement('div');confirmBackdrop.className='post-confirm-backdrop';confirmBackdrop.hidden=true;
     confirmBackdrop.innerHTML='<section class="post-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="postConfirmTitle"><h2 class="post-confirm-title" id="postConfirmTitle"></h2><div class="post-confirm-actions"><button type="button" class="post-confirm-cancel"></button><button type="button" class="post-confirm-delete"></button></div></section>';
     document.body.append(confirmBackdrop);
@@ -508,5 +491,6 @@
     publish.disabled=true;load();
   })();
   </script>
+  <script src="central-notifications.js?v=1"></script>
 </body>
 </html>

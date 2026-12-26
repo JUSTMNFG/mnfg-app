@@ -44,27 +44,7 @@
       <a class="back" href="home.html" aria-label="Back to Home">‹</a>
       <div><h1>Notifications</h1><p class="sub">Friend requests, messages and account activity</p></div>
     </header>
-    <section class="section">
-      <div class="section-head">Friend Requests <span class="section-count" id="friendCount">0</span></div>
-      <div class="empty" id="friendEmpty">No friend requests yet.</div>
-      <div id="friendList"></div>
-      <div id="friendHidden" class="empty" hidden>Friend Request notifications are turned off in Settings.</div>
-    </section>
-    <section class="section">
-      <div class="section-head">Messages <span class="section-count" id="messageCount">0</span></div>
-      <div id="messageList"><div class="state">Loading messages…</div></div>
-      <div id="messageHidden" class="empty" hidden>Message notifications are turned off in Settings.</div>
-    </section>
-    <section class="section">
-      <div class="section-head">Account Updates</div>
-      <div class="empty" id="accountEmpty">No account updates.</div>
-      <div class="empty" id="accountHidden" hidden>Account Update notifications are turned off in Settings.</div>
-    </section>
-    <section class="section">
-      <div class="section-head">Security Alerts</div>
-      <div class="empty" id="securityEmpty">No security alerts.</div>
-      <div class="empty" id="securityHidden" hidden>Security Alert notifications are turned off in Settings.</div>
-    </section>
+    <section class="section"><div class="section-head">সব নোটিফিকেশন</div><div id="centralNotificationPageList"><div class="state">নোটিফিকেশন লোড হচ্ছে…</div></div></section>
   </main>
   <nav class="bottom-nav" aria-label="Main navigation">
     <a class="nav-fixed" href="home.html"><span class="nav-icon">⌂</span><span class="nav-label">Home</span></a>
@@ -75,56 +55,7 @@
       <a class="nav-item" href="tourist.html"><span class="nav-icon">📍</span><span class="nav-label">Tourist</span></a>
       <a class="nav-item" href="settings.html"><span class="nav-icon">⚙️</span><span class="nav-label">Settings</span></a>
     </div>
-    <a class="nav-fixed" href="notifications.html" aria-current="page"><span class="nav-icon">🔔</span><span class="nav-label">Notification</span><span class="nav-badge" id="notificationBadge" hidden>0</span></a>
   </nav>
-  <script>
-    const API = "https://mnfg-app.onrender.com";
-    const enabled = key => {
-      try { const value=localStorage.getItem("mnfg_settings_notification_"+key); return value===null ? true : value==="true"; }
-      catch (_) { return true; }
-    };
-    const timeText = value => {
-      if(!value) return "";
-      const date=new Date(value);
-      if(Number.isNaN(date.getTime())) return "";
-      return new Intl.DateTimeFormat(undefined,{dateStyle:"short",timeStyle:"short"}).format(date);
-    };
-    const esc = value => String(value ?? "").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
-    (async function loadNotifications(){
-      const messageList=document.getElementById("messageList"), friendList=document.getElementById("friendList");
-      const prefs={friend_requests:enabled("friend_requests"),messages:enabled("messages"),account_updates:enabled("account_updates"),security_alerts:enabled("security_alerts")};
-      document.getElementById("friendEmpty").hidden=!prefs.friend_requests;document.getElementById("friendHidden").hidden=prefs.friend_requests;friendList.hidden=!prefs.friend_requests;
-      document.getElementById("messageHidden").hidden=prefs.messages;messageList.hidden=!prefs.messages;
-      document.getElementById("accountEmpty").hidden=!prefs.account_updates;document.getElementById("accountHidden").hidden=prefs.account_updates;
-      document.getElementById("securityEmpty").hidden=!prefs.security_alerts;document.getElementById("securityHidden").hidden=prefs.security_alerts;
-      const badge=document.getElementById("notificationBadge");let total=0;
-      try{
-        const auth=await fetch(API+"/auth/me",{credentials:"include",headers:{Accept:"application/json"},cache:"no-store"});
-        if(!auth.ok){location.replace("login.html");return;}const me=await auth.json();
-        if(prefs.friend_requests){
-          const r=await fetch(API+"/friends/requests/incoming",{credentials:"include",headers:{Accept:"application/json"},cache:"no-store"});
-          if(!r.ok)throw Error("Could not load Friend Requests (HTTP "+r.status+").");
-          const d=await r.json(),requests=d.requests||[];document.getElementById("friendCount").textContent=String(requests.length);total+=requests.length;
-          if(!requests.length){document.getElementById("friendEmpty").hidden=false;friendList.innerHTML="";}
-          else{
-            document.getElementById("friendEmpty").hidden=true;
-            friendList.innerHTML=requests.map(x=>{
-              const avatar=x.sender_photo?'<img src="'+esc(x.sender_photo)+'" alt="" style="width:38px;height:38px;border-radius:50%;object-fit:cover">':'<span class="notice-icon">👤</span>';
-              return '<div class="notice"><span>'+avatar+'</span><span class="notice-copy"><span class="notice-meta"><span class="notice-title">'+esc(x.sender_name)+'</span><span class="notice-time">'+esc(timeText(x.created_at))+'</span></span><span class="notice-body">Sent you a friend request</span><span style="display:flex;gap:8px;margin-top:8px"><button type="button" data-accept="'+esc(x.id)+'" style="border:0;border-radius:9px;padding:8px 13px;background:#0d6b38;color:#fff;font-weight:700">Accept</button><button type="button" data-reject="'+esc(x.id)+'" style="border:1px solid #d9e6dd;border-radius:9px;padding:8px 13px;background:#fff;color:#4e6658;font-weight:700">Reject</button></span></span></div>';
-            }).join("");
-            friendList.querySelectorAll("[data-accept]").forEach(b=>b.addEventListener("click",async()=>{b.disabled=true;try{const r=await fetch(API+"/friends/requests/"+encodeURIComponent(b.dataset.accept)+"/accept",{method:"POST",credentials:"include",headers:{Accept:"application/json"}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.detail||"Accept failed");await loadNotifications();}catch(e){b.disabled=false;alert(e.message);}}));
-            friendList.querySelectorAll("[data-reject]").forEach(b=>b.addEventListener("click",async()=>{b.disabled=true;try{const r=await fetch(API+"/friends/requests/"+encodeURIComponent(b.dataset.reject),{method:"DELETE",credentials:"include",headers:{Accept:"application/json"}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.detail||"Reject failed");await loadNotifications();}catch(e){b.disabled=false;alert(e.message);}}));
-          }
-        }else{document.getElementById("friendCount").textContent="0";friendList.innerHTML="";}
-        if(prefs.messages){
-          const r=await fetch(API+"/audio/conversations",{credentials:"include",headers:{Accept:"application/json"},cache:"no-store"});if(!r.ok)throw Error("Could not load messages (HTTP "+r.status+").");
-          const d=await r.json(),items=(d.conversations||[]).filter(x=>x.last_message);
-          const unread=items.filter(x=>x.last_message_sender_id!==me?.user?.id&&(!x.last_read_at||new Date(x.last_message_at)>new Date(x.last_read_at)));total+=unread.length;document.getElementById("messageCount").textContent=String(unread.length);
-          if(!items.length)messageList.innerHTML='<div class="state">No messages yet.</div>';
-          else{items.sort((x,y)=>new Date(y.last_message_at||y.updated_at)-new Date(x.last_message_at||x.updated_at));messageList.innerHTML=items.map(x=>{const u=x.last_message_sender_id!==me?.user?.id&&(!x.last_read_at||new Date(x.last_message_at)>new Date(x.last_read_at));const name=x.is_group?(x.title||"Group Chat"):(x.other_name||"MNFG User");return '<a class="notice" href="audio.html" aria-label="Open Audio chat"><span class="notice-icon">💬</span><span class="notice-copy"><span class="notice-meta"><span class="notice-title">'+esc(name)+'</span><span class="notice-time">'+esc(timeText(x.last_message_at))+'</span></span><span class="notice-body">'+esc(x.last_message)+'</span></span>'+(u?'<span class="unread-dot" aria-label="Unread"></span>':'')+'</a>';}).join("");}
-        }else document.getElementById("messageCount").textContent="0";
-        if(total>0){badge.textContent=total>99?"99+":String(total);badge.hidden=false;}else badge.hidden=true;
-      }catch(e){if(prefs.friend_requests)friendList.innerHTML='<div class="state">'+esc(e.message||"Could not load Friend Requests.")+'</div>';if(prefs.messages)messageList.innerHTML='<div class="state">'+esc(e.message||"Could not load notifications.")+'</div>';}
-    })();  </script>
+  <script src="central-notifications.js?v=1"></script>
 </body>
 </html>
