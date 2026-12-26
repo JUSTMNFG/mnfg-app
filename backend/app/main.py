@@ -629,7 +629,7 @@ async def ensure_post_images_bucket(http: httpx.AsyncClient, settings: Settings)
         "name": POST_IMAGES_BUCKET,
         "public": False,
         "file_size_limit": POST_IMAGE_MAX_BYTES,
-        "allowed_mime_types": ["image/webp"],
+        "allowed_mime_types": ["image/webp", "image/jpeg", "image/png", "image/gif"],
     }
 
     try:
