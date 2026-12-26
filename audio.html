@@ -55,7 +55,7 @@ body{margin:0;background-color:var(--paper);background-image:radial-gradient(cir
 <div id="notice" class="status hidden"></div>
 
 <section id="callHistoryScreen" class="panel hidden"><button type="button" id="backToCalls" class="history-back">‹ Calls</button><h3>কল হিস্টরি</h3><div id="history"><p class="muted">Loading call history…</p></div></section>
-<section id="settingsPanel" class="panel hidden"><h3>Audio & Notification Settings</h3><div class="settings-content">
+<section id="settingsPanel" class="panel hidden"><button type="button" id="settingsBack" class="history-back">‹ Chat</button><h3>Audio & Notification Settings</h3><div class="settings-content">
 <div class="setting-group"><label class="setting-label"><input type="checkbox" id="ringEnabled"> Call Ringtone চালু</label><select id="ringTone" class="field"><option value="classic">Classic Ring</option><option value="pulse">Pulse</option><option value="soft">Soft Bell</option></select><button type="button" id="previewRing">▶ Preview Ringtone</button></div>
 <div class="setting-group"><label class="setting-label"><input type="checkbox" id="messageToneEnabled"> Message Tone চালু</label><select id="messageTone" class="field"><option value="chime">Chime</option><option value="pop">Pop</option><option value="bell">Bell</option></select><button type="button" id="previewMessage">▶ Preview Message Tone</button></div>
 <div class="setting-group push-setting"><button type="button" class="primary" id="enablePush">Enable Notifications</button><p class="muted" id="pushStatus">Notifications: checking…</p></div>
@@ -84,6 +84,7 @@ async function enablePushNotifications(){const status=$('pushStatus');try{if(!('
 $('enablePush').onclick=enablePushNotifications;
 function showMainTab(tab){if(tab==='settingsPanel'){$('settingsPanel').classList.remove('hidden');$('chats').classList.add('hidden');return}if(tab==='callHistoryScreen'){$('chats').classList.add('hidden');$('callHistoryScreen').classList.remove('hidden');loadCallHistory();return}$('settingsPanel').classList.add('hidden');$('callHistoryScreen').classList.add('hidden');$('chats').classList.remove('hidden');$('chatArea').classList.remove('hidden')}
 $('settingsToggle').onclick=()=>showMainTab($('settingsPanel').classList.contains('hidden')?'settingsPanel':'chats');
+$('settingsBack').onclick=()=>showMainTab('chats');
 $('backToCalls').onclick=()=>showMainTab('calls');
 function personNode(p,action){const el=document.createElement('div');el.className='person';const info=document.createElement('div');info.className='personinfo';const name=document.createElement('b');name.textContent=p.other_name||p.full_name||'MNFG Contact';info.append(name);const btn=document.createElement('button');btn.textContent=action;btn.onclick=()=>openChat(p.other_id||p.id,name.textContent);el.append(info,btn);return el}
 let chatDirectory=[];
