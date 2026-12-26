@@ -129,7 +129,11 @@
     .post-comments-panel[hidden]{display:none}
     .post-comments-list{display:flex;flex-direction:column;gap:12px;min-width:0;width:100%}
     .post-comment{min-width:0;width:100%;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
-    .post-comment-author{margin:0 0 3px;color:#17452c;font-size:12px;font-weight:800;overflow-wrap:anywhere}
+    .post-comment-header{display:flex;align-items:center;gap:8px;min-width:0;margin-bottom:3px}
+    .post-comment-author{margin:0;color:#17452c;font-size:12px;font-weight:800;overflow-wrap:anywhere;flex:1;min-width:0}
+    .post-comment-delete{flex:none;border:0;border-radius:6px;background:transparent;color:#b42318;padding:3px 6px;font:inherit;font-size:10px;font-weight:800;cursor:pointer}
+    .post-comment-delete:hover,.post-comment-delete:focus-visible{background:#fff0ef;outline:none}
+    .post-comment-delete:disabled{opacity:.55;cursor:wait}
     .post-comment-text{margin:0;color:#243b2d;font-size:13px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;max-width:100%}
     .post-comments-empty,.post-comments-status{margin:0;color:#718477;font-size:12px}
     .post-comment-form{display:flex;flex-direction:column;align-items:stretch;gap:8px;margin-top:12px;min-width:0;width:100%}
@@ -272,11 +276,18 @@
       try{return new Intl.RelativeTimeFormat(window.MNFGI18N?.getLanguage()||'en',{numeric:'auto'}).format(value,unit);}
       catch(_){return new Intl.RelativeTimeFormat('en',{numeric:'auto'}).format(value,unit);}
     };
-    const renderComment=(comment)=>{
+    const renderComment=(comment,onDelete)=>{
       const item=document.createElement('article');item.className='post-comment';
+      const header=document.createElement('div');header.className='post-comment-header';
       const author=document.createElement('p');author.className='post-comment-author';author.textContent=comment.author_name||'Customer';
+      header.append(author);
+      if(comment.is_own){
+        const deleteButton=document.createElement('button');deleteButton.type='button';deleteButton.className='post-comment-delete';deleteButton.textContent='Delete';deleteButton.setAttribute('aria-label','Delete your comment');
+        deleteButton.addEventListener('click',()=>onDelete(comment,item,deleteButton));
+        header.append(deleteButton);
+      }
       const text=document.createElement('p');text.className='post-comment-text';text.dir='auto';text.textContent=comment.content||'';
-      item.append(author,text);return item;
+      item.append(header,text);return item;
     };
     const render=()=>{
       if(!posts.length){showState('empty','postEmpty');return;}
@@ -334,6 +345,18 @@
         commentInput.addEventListener('input',resizeComment);
         commentForm.append(commentInput,submitComment);panel.append(commentsList,commentForm);card.append(panel);
         let commentsLoaded=false,commentsLoading=false;
+        const deleteComment=async(comment,item,button)=>{
+          if(!window.confirm('আপনি কি সত্যিই এই কমেন্টটি ডিলিট করতে চান?'))return;
+          button.disabled=true;
+          try{
+            const response=await fetch(api+'/posts/'+encodeURIComponent(p.id)+'/comments/'+encodeURIComponent(comment.id),{method:'DELETE',credentials:'include',headers:{Accept:'application/json'}});
+            if(response.status===401){location.replace('login.html');return;}
+            if(!response.ok)throw Error();
+            const result=await response.json();item.remove();
+            p.comment_count=Number(result.comment_count);commentCount.textContent=String(p.comment_count);
+            if(!commentsList.querySelector('.post-comment')){const empty=document.createElement('p');empty.className='post-comments-empty';empty.textContent='No comments yet.';commentsList.append(empty);}
+          }catch(_){button.disabled=false;alert('কমেন্ট ডিলিট করা যায়নি। আবার চেষ্টা করুন।');}
+        };
         const loadComments=async()=>{
           if(commentsLoaded||commentsLoading)return;commentsLoading=true;commentsList.replaceChildren();
           const status=document.createElement('p');status.className='post-comments-status';status.textContent='Loading comments...';commentsList.append(status);
@@ -342,7 +365,7 @@
             if(response.status===401){location.replace('login.html');return;}
             if(!response.ok)throw Error();
             const result=await response.json();commentsList.replaceChildren();
-            (result.comments||[]).forEach(comment=>commentsList.append(renderComment(comment)));
+            (result.comments||[]).forEach(comment=>commentsList.append(renderComment(comment,deleteComment)));
             if(!(result.comments||[]).length){const empty=document.createElement('p');empty.className='post-comments-empty';empty.textContent='No comments yet.';commentsList.append(empty);}
             commentsLoaded=true;
           }catch(_){commentsList.replaceChildren();const error=document.createElement('p');error.className='post-comments-status';error.textContent='Comments load করা যায়নি। আবার চেষ্টা করুন।';commentsList.append(error);}
@@ -358,7 +381,7 @@
             if(!response.ok)throw Error();
             const result=await response.json();const comment=result.comment;
             const empty=commentsList.querySelector('.post-comments-empty');empty?.remove();
-            commentsList.append(renderComment(comment));commentsLoaded=true;
+            commentsList.append(renderComment({...comment,is_own:true},deleteComment));commentsLoaded=true;
             p.comment_count=Number(result.comment_count)||((p.comment_count||0)+1);commentCount.textContent=String(p.comment_count);
             commentInput.value='';resizeComment();panel.hidden=true;
           }catch(_){alert('Comment পাঠানো যায়নি। আবার চেষ্টা করুন।');}
