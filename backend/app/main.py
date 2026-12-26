@@ -778,6 +778,30 @@ app.add_middleware(
 )
 
 
+@app.middleware("http")
+async def log_audio_cors_diagnostics(request: Request, call_next):
+    path = request.url.path
+    if path.startswith("/audio/"):
+        origin = request.headers.get("origin", "-")
+        method = request.method
+        content_length = request.headers.get("content-length", "-")
+        logger.info("AUDIO_HTTP_IN method=%s path=%s origin=%s content_length=%s", method, path, origin, content_length)
+        try:
+            response = await call_next(request)
+        except Exception:
+            logger.exception("AUDIO_HTTP_EXCEPTION method=%s path=%s origin=%s", method, path, origin)
+            raise
+        logger.info(
+            "AUDIO_HTTP_OUT method=%s path=%s status=%s allow_origin=%s allow_methods=%s allow_headers=%s",
+            method, path, response.status_code,
+            response.headers.get("access-control-allow-origin", "-"),
+            response.headers.get("access-control-allow-methods", "-"),
+            response.headers.get("access-control-allow-headers", "-"),
+        )
+        return response
+    return await call_next(request)
+
+
 # ---------------------------------------------------------------------------
 # Public endpoints
 # ---------------------------------------------------------------------------
@@ -2371,9 +2395,14 @@ async def audio_ice_servers(
 @app.post("/audio/calls",status_code=201)
 async def audio_start_call(
     body: CallCreateRequest,
+    request: Request,
     current: Annotated[CurrentSession, Depends(get_completed_session)],
     pool: Annotated[asyncpg.Pool, Depends(get_pool)],
 ):
+    content_length = request.headers.get("content-length")
+    if content_length and content_length.isdigit() and int(content_length) > 65536:
+        logger.warning("AUDIO_CALL_CREATE_REJECTED reason=body_too_large content_length=%s", content_length)
+        raise HTTPException(status_code=413, detail="কলের SDP অনুরোধ ৬৪ KB সীমা অতিক্রম করেছে।")
     try: callee=uuid.UUID(body.callee_id)
     except ValueError: raise HTTPException(status_code=422,detail="Invalid contact.")
     caller=uuid.UUID(current.user_id)
