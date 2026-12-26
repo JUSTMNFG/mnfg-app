@@ -24,6 +24,8 @@ jobs:
           node-version: "22"
       - name: Check shared notification JavaScript syntax
         run: node --check central-notifications.js
+      - name: Check Service Worker JavaScript syntax
+        run: node --check sw.js
       - name: Check Audio page JavaScript syntax
         run: |
           python - <<'PY'
