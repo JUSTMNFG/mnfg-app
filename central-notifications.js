@@ -51,7 +51,7 @@
   document.body.append(panel);
   const badge=bell.querySelector('.mnfg-central-badge'),panelList=panel.querySelector('.mnfg-central-panel-list'),countLabel=panel.querySelector('.mnfg-central-panel-count');
   const pageList=document.getElementById('centralNotificationPageList');
-  let current=[],busy=false;
+  let current=[],busy=false,serverUnreadCount=0;
   const safeTarget=value=>{try{const u=new URL(value,location.href);return u.origin===location.origin?u.href:'notifications.html'}catch{return 'notifications.html'}};
   const makeRow=(item)=>{
     const entry=document.createElement('div');entry.className='mnfg-central-entry';
@@ -64,14 +64,15 @@
     copy.append(title,body,time);row.append(icon,copy);
     if(!item.read_at){const dot=document.createElement('span');dot.className='mnfg-central-dot';dot.setAttribute('aria-label','Unread');row.append(dot);}
     row.addEventListener('click',()=>openItem(item));entry.append(row);
-    if(item.type==='friend_request'&&item.metadata?.request_id){
+    if(['friend_request','home_friend_request'].includes(item.type)&&item.metadata?.request_id){
       const actions=document.createElement('div');actions.className='mnfg-central-actions';
       const accept=document.createElement('button');accept.type='button';accept.textContent='Accept';
       const reject=document.createElement('button');reject.type='button';reject.textContent='Reject';
       const act=async(action,button)=>{
         button.disabled=true;
         try{
-          const response=await fetch(API+'/friends/requests/'+encodeURIComponent(item.metadata.request_id)+(action==='accept'?'/accept':''),{method:action==='accept'?'POST':'DELETE',credentials:'include',headers:{Accept:'application/json'}});
+          const requestPath=item.type==='home_friend_request'?'/home-friends/requests/':'/friends/requests/';
+          const response=await fetch(API+requestPath+encodeURIComponent(item.metadata.request_id)+(action==='accept'?'/accept':''),{method:action==='accept'?'POST':'DELETE',credentials:'include',headers:{Accept:'application/json'}});
           const data=await response.json().catch(()=>({}));
           if(!response.ok)throw Error(data.detail||'Friend Request update failed');
           await refresh();
@@ -84,7 +85,7 @@
     return entry;
   };
   const render=()=>{
-    const unread=current.filter(x=>!x.read_at).length;
+    const unread=serverUnreadCount;
     badge.hidden=unread===0;badge.textContent=unread>99?'99+':String(unread);
     countLabel.textContent=unread+' unread';
     panelList.replaceChildren();
@@ -103,7 +104,7 @@
       const r=await fetch(API+'/notifications?limit=200',{credentials:'include',headers:{Accept:'application/json'},cache:'no-store'});
       if(r.status===401){busy=false;return;}
       if(!r.ok)throw Error('Notification load failed');
-      const data=await r.json();current=Array.isArray(data.notifications)?data.notifications:[];
+      const data=await r.json();current=Array.isArray(data.notifications)?data.notifications:[];serverUnreadCount=Number(data.unread_count)||0;
       render();
     }catch(_){}finally{busy=false;}
   }
@@ -112,7 +113,7 @@
     panel.hidden=true;bell.setAttribute('aria-expanded','false');
     if(!item.read_at){
       try{await fetch(API+'/notifications/'+encodeURIComponent(item.id)+'/read',{method:'POST',credentials:'include',headers:{Accept:'application/json'}});}catch(_){}
-      item.read_at=new Date().toISOString();render();
+      item.read_at=new Date().toISOString();serverUnreadCount=Math.max(0,serverUnreadCount-1);render();
     }
     location.href=target;
   }
