@@ -689,7 +689,7 @@ $('callSpeakerButton').onclick=async()=>{const audio=$('remoteAudio');if(typeof 
  $('callSpeakerButton').classList.toggle('active',speakerOn);$('callSpeakerButton').setAttribute('aria-label',speakerOn?'স্পিকার বন্ধ করুন':'স্পিকার চালু করুন')
  }catch(e){notice('স্পিকার সেটিং বদলানো যায়নি: '+e.message)}};
 async function showIncomingCall(c){
- pendingIncomingCall=c;try{const d=await api('/audio/conversations');const conv=(d.conversations||[]).find(x=>String(x.other_id)===String(c.caller_id));
+ pendingIncomingCall=c;try{const d=await api('/audio/conversations?conversation_id='+encodeURIComponent(c.conversation_id));const conv=d.conversations?.[0];
   activeConversation=c.conversation_id||conv?.id||activeConversation;activeContact={id:c.caller_id,name:conv?.other_name||'MNFG User',photo:conv?.other_photo||''}
  }catch{activeContact={id:c.caller_id,name:'MNFG User',photo:''};activeConversation=c.conversation_id||activeConversation}
  showCallScreen('incoming','আপনাকে অডিও কল দিচ্ছে...');startRingTone()
