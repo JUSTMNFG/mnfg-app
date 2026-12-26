@@ -677,7 +677,7 @@ async function acceptCall(c){
  }catch(e){notice('কল ধরা যায়নি: '+e.message);cleanupCall('কল ধরা যায়নি')}
 }
 async function rejectIncomingCall(){
- const c=pendingIncomingCall;if(!c)return;try{await api('/audio/calls/'+c.id,{method:'PATCH',body:JSON.stringify({status:'rejected'}))}
+ const c=pendingIncomingCall;if(!c)return;try{await api('/audio/calls/'+c.id,{method:'PATCH',body:JSON.stringify({status:'rejected'})})}
  catch(e){notice('কল কাটা যায়নি: '+e.message);return}
  pendingIncomingCall=null;stopRingTone();$('callScreen').classList.add('hidden');showMainTab('chats')
 }
