@@ -98,4 +98,5 @@ el('saveName').addEventListener('click',async()=>{const name=el('editFullName').
 el('changePhoto').addEventListener('click',()=>el('photoInput').click());
 el('photoInput').addEventListener('change',async()=>{const file=el('photoInput').files?.[0];if(!file)return;el('changePhoto').disabled=true;el('profileStatus').textContent='Updating profile photo...';try{const photo=await compressPhoto(file);const r=await fetch(API+'/account/profile-photo',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({profile_photo:photo})});const d=await r.json().catch(()=>({}));if(!r.ok||d.updated!==true)throw Error(d.detail||'Profile photo update failed.');profilePhoto=photo;const img=document.createElement('img');img.src=photo;img.alt='Profile photo';el('profileAvatar').replaceChildren(img);el('profileStatus').textContent='Profile photo updated.'}catch(e){el('profileStatus').textContent=e.message||'Could not update photo.'}finally{el('changePhoto').disabled=false;el('photoInput').value=''}}});
 window.MNFGI18N?.apply();
-</script></body></html>
+</script>  <script src="central-notifications.js?v=1"></script>
+</body></html>
