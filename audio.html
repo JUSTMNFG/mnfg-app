@@ -89,6 +89,25 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 #chatArea .chat-head .chat-contact-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
 /* Chat header back arrow: keep the full tap target, remove its button chrome. */
 #chatArea .chat-head #chatBackToList{flex:0 0 43px!important;width:43px!important;min-width:43px!important;height:43px!important;padding:0!important;margin-right:-4px!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;color:#efffff!important;font-size:27px!important;line-height:1!important;text-shadow:none!important}
+/* Accepted-friends chat list with live presence dots. */
+#conversationListView{max-width:900px;margin:0 auto;min-height:calc(100dvh - 24px);padding:18px 14px 92px;background:#fffdf0ef;border:1px solid #b8dedb;border-radius:18px;box-shadow:0 5px 20px #1232;position:relative}
+.friend-list-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px}
+.friend-list-head h3{margin:0;font-size:21px;color:#123b40}
+#friendSearchToggle{width:42px;height:42px;flex:none;padding:0;border-radius:50%;font-size:25px;line-height:1;background:#eaf6f2;color:#08783d;border:1px solid #cfe2d4;box-shadow:none;text-shadow:none}
+.friend-search-wrap{padding:4px 0 10px}
+.friend-search-wrap input{width:100%;height:43px;padding:0 13px;border:1px solid #cfe2d4;border-radius:12px;background:#fffefa;color:#123b40;font:inherit;font-size:14px;outline:none}
+#conversationList{display:flex;flex-direction:column;padding:2px 0 12px}
+#conversationList .friend-row{display:flex;align-items:center;justify-content:flex-start;gap:13px;width:100%;min-height:68px;padding:10px 4px;margin:0;border:0;border-bottom:1px solid #e5eee8;border-radius:0;background:transparent;color:#183d43;box-shadow:none;text-shadow:none;text-align:left}
+#conversationList .friend-row:active{background:#edf7f0}
+.friend-avatar-wrap{position:relative;width:48px;height:48px;flex:none}
+.friend-avatar-wrap .avatar{width:48px;height:48px;min-width:48px;border:0;font-size:18px}
+.friend-avatar-wrap .avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.friend-presence-dot{position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border:2px solid #fffdf0;border-radius:50%;background:#929b95;box-shadow:0 0 0 1px #ffffff}
+.friend-presence-dot.online{background:#16d66b;box-shadow:0 0 7px #16d66b99}
+.friend-row-name{min-width:0;overflow-wrap:anywhere;color:#173d2a;font-size:16px;font-weight:800}
+#newFriendButton{position:fixed;z-index:8;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(92vw,360px);min-height:49px;border:0;border-radius:15px;background:#08783d;color:#fff;font-size:15px;font-weight:850;box-shadow:0 5px 18px #08783d44;text-shadow:none}
+#conversationListView.hidden{display:none!important}
+@media(max-width:520px){#conversationListView{min-height:calc(100dvh - 8px);padding:17px 12px 90px;border-radius:0;margin:0 -15px;border-left:0;border-right:0}.friend-row-name{font-size:15px}}
 </style></head><body><main class="app">
 <div id="notice" class="status hidden"></div>
 
@@ -113,7 +132,12 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 <div class="setting-group"><label class="setting-label"><input type="checkbox" id="messageToneEnabled"> Message Tone চালু</label><select id="messageTone" class="field"><option value="chime">Chime</option><option value="pop">Pop</option><option value="bell">Bell</option></select><button type="button" id="previewMessage">▶ Preview Message Tone</button></div>
 <div class="setting-group push-setting"><button type="button" class="primary" id="enablePush">Enable Notifications</button><p class="muted" id="pushStatus">Notifications: checking…</p></div>
 </div></section>
-<section id="chats" class="panel"><div id="conversationListView"><h3>আপনার চ্যাটসমূহ</h3><p class="muted">যার সাথে কথা বলতে চান, তার নাম নির্বাচন করুন।</p><div id="conversationList"><p class="muted">চ্যাটের তালিকা লোড হচ্ছে…</p></div></div><div id="chatArea" class="hidden"><div class="chat-head"><button type="button" id="chatBackToList" aria-label="চ্যাটের তালিকায় ফিরুন">←</button><div id="chatContactAvatar" class="avatar chat-contact-avatar" aria-hidden="true">?</div><div class="chat-head-info"><b id="chatTitle">চ্যাট</b><small>MNFG One Line</small></div><button id="audioCall" class="primary" aria-label="Audio Call">📞</button><button id="videoCall" type="button" aria-label="Video Call">📹</button><button class="home-link" id="settingsToggle" type="button" aria-label="Settings">⚙</button></div><div class="chat-shell"><div id="chatHistoryScroll" class="chat-history-scroll"><div id="messages" class="chatbox"></div><div id="voiceList" aria-hidden="true"></div></div><div id="imagePreview" class="image-preview hidden"><img id="imagePreviewThumb" alt="পাঠানোর আগে ছবির প্রিভিউ"><span id="imagePreviewName"></span><button type="button" id="cancelImage" aria-label="ছবি বাতিল করুন">✕</button></div><form id="sendForm" class="chat-composer"><input id="imageFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden><input id="messageText" maxlength="5000" placeholder="মেসেজ লিখুন…" autocomplete="off"><button type="button" id="chooseImage" class="voice-btn image-pick-btn" aria-label="ছবি পাঠান">🖼️</button><button type="button" id="recordVoice" class="voice-btn" aria-label="Record voice message">🎤</button><button type="button" id="stopVoice" class="hidden" aria-label="Stop and send voice message">✓</button><button type="submit" class="send-btn" aria-label="Send message">➤</button><span id="recordTimer" class="muted">00:00</span></form><div class="voice-inline"><button type="button" id="openVoiceTab" class="hidden">Voice</button></div></div></div></section>
+<section id="chats" class="panel"><div id="conversationListView">
+<div class="friend-list-head"><h3>চ্যাট</h3><button type="button" id="friendSearchToggle" aria-label="বন্ধুদের মধ্যে খুঁজুন" aria-expanded="false">⌕</button></div>
+<div id="friendSearchWrap" class="friend-search-wrap hidden"><input id="friendSearchInput" type="search" maxlength="80" placeholder="বন্ধুর নাম লিখুন" autocomplete="off"></div>
+<div id="conversationList"><p class="muted">বন্ধুদের তালিকা লোড হচ্ছে…</p></div>
+<button type="button" id="newFriendButton">নতুন বন্ধু</button>
+</div><div id="chatArea" class="hidden"><div class="chat-head"><button type="button" id="chatBackToList" aria-label="চ্যাটের তালিকায় ফিরুন">←</button><div id="chatContactAvatar" class="avatar chat-contact-avatar" aria-hidden="true">?</div><div class="chat-head-info"><b id="chatTitle">চ্যাট</b><small>MNFG One Line</small></div><button id="audioCall" class="primary" aria-label="Audio Call">📞</button><button id="videoCall" type="button" aria-label="Video Call">📹</button><button class="home-link" id="settingsToggle" type="button" aria-label="Settings">⚙</button></div><div class="chat-shell"><div id="chatHistoryScroll" class="chat-history-scroll"><div id="messages" class="chatbox"></div><div id="voiceList" aria-hidden="true"></div></div><div id="imagePreview" class="image-preview hidden"><img id="imagePreviewThumb" alt="পাঠানোর আগে ছবির প্রিভিউ"><span id="imagePreviewName"></span><button type="button" id="cancelImage" aria-label="ছবি বাতিল করুন">✕</button></div><form id="sendForm" class="chat-composer"><input id="imageFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden><input id="messageText" maxlength="5000" placeholder="মেসেজ লিখুন…" autocomplete="off"><button type="button" id="chooseImage" class="voice-btn image-pick-btn" aria-label="ছবি পাঠান">🖼️</button><button type="button" id="recordVoice" class="voice-btn" aria-label="Record voice message">🎤</button><button type="button" id="stopVoice" class="hidden" aria-label="Stop and send voice message">✓</button><button type="submit" class="send-btn" aria-label="Send message">➤</button><span id="recordTimer" class="muted">00:00</span></form><div class="voice-inline"><button type="button" id="openVoiceTab" class="hidden">Voice</button></div></div></div></section>
 <section id="voicePanelList" class="hidden"></section><section id="contacts" class="panel hidden"><div class="chat-list-head"><h3>Contacts</h3><button type="button" id="backToChats">Back to Chats</button></div><p class="muted">শুধু লোকাল ফোন নম্বর লিখুন। দেশ ও Country Code সিস্টেম নিজে শনাক্ত করবে।</p><form id="contactForm" class="row"><input id="phone" class="field" inputmode="tel" autocomplete="tel-national" placeholder="Phone number" required><button class="primary">Find</button></form><div id="contactResults"></div><h3>Saved Contacts</h3><div id="savedContacts"><p class="muted">Loading saved contacts…</p></div></section>
 </main>
 <script>
@@ -195,29 +219,55 @@ async function openChat(id,name){
   await loadMessages(true);await loadVoiceMessages();await loadConversationList({autoOpen:false})
  }catch(e){notice(e.message)}
 }
-async function loadConversationList({autoOpen=false}={}){
- const root=$('conversationList');root.replaceChildren();
+function applyFriendSearch(){
+ const query=String($('friendSearchInput')?.value||'').trim().toLocaleLowerCase();
+ document.querySelectorAll('#conversationList .friend-row').forEach(row=>{
+  row.hidden=!!query&&!row.dataset.friendName.includes(query);
+ });
+}
+$('friendSearchToggle').onclick=()=>{
+ const wrap=$('friendSearchWrap'),opening=wrap.classList.contains('hidden');
+ wrap.classList.toggle('hidden',!opening);
+ $('friendSearchToggle').setAttribute('aria-expanded',String(opening));
+ if(opening){$('friendSearchInput').focus()}else{$('friendSearchInput').value='';applyFriendSearch()}
+};
+$('friendSearchInput').addEventListener('input',applyFriendSearch);
+$('newFriendButton').onclick=()=>{location.href='home-contacts.html'};
+async function loadConversationList(){
+ const root=$('conversationList');
  try{
-  const d=await api('/audio/conversations');const conversations=Array.isArray(d.conversations)?d.conversations:[];
-  if(!conversations.length){
-   const empty=document.createElement('p');empty.className='muted';
-   empty.textContent='এখনো কোনো চ্যাট নেই। কারও সাথে চ্যাট শুরু হলে এখানে তার নাম দেখা যাবে।';
-   root.append(empty);showConversationChooser();return conversations
+  const d=await api('/home-friends/list');
+  const friends=Array.isArray(d.friends)?d.friends:[];
+  root.replaceChildren();
+  if(!friends.length){
+   const empty=document.createElement('p');empty.className='muted';empty.textContent='এখনো কোনো বন্ধু নাই';
+   empty.style.padding='24px 8px';empty.style.textAlign='center';root.append(empty);
+   if(!activeConversation)showConversationChooser();
+   return friends;
   }
-  conversations.forEach(c=>{
-   const button=document.createElement('button');button.type='button';button.className='conversation-choice';
-   const identity=document.createElement('div');identity.className='conversation-identity';
-   const name=document.createElement('b');name.textContent=c.other_name||'MNFG Contact';
-   identity.append(contactAvatar(name.textContent,c.other_photo||''),name);
-   const action=document.createElement('span');action.textContent='চ্যাট খুলুন  ›';
-   button.append(identity,action);button.onclick=()=>openExisting(c);root.append(button)
+  friends.forEach(friend=>{
+   const name=String(friend.full_name||'MNFG User');
+   const button=document.createElement('button');button.type='button';button.className='friend-row';
+   button.dataset.friendName=name.toLocaleLowerCase();
+   const avatarWrap=document.createElement('span');avatarWrap.className='friend-avatar-wrap';
+   avatarWrap.append(contactAvatar(name,friend.profile_photo||''));
+   const dot=document.createElement('span');dot.className='friend-presence-dot'+(friend.online===true?' online':'');
+   dot.setAttribute('aria-label',friend.online===true?'Online':'Offline');
+   avatarWrap.append(dot);
+   const label=document.createElement('span');label.className='friend-row-name';label.textContent=name;
+   button.append(avatarWrap,label);
+   button.onclick=()=>openChat(friend.id,name);
+   root.append(button);
   });
-  if(autoOpen&&conversations.length===1)await openExisting(conversations[0]);
-  else if(!activeConversation)showConversationChooser();
-  return conversations
+  applyFriendSearch();
+  if(!activeConversation)showConversationChooser();
+  return friends;
  }catch(e){
-  const error=document.createElement('p');error.className='muted';error.textContent='চ্যাটের তালিকা আনা যায়নি: '+e.message;
-  root.append(error);showConversationChooser();return []
+  root.replaceChildren();
+  const error=document.createElement('p');error.className='muted';error.textContent='বন্ধুদের তালিকা আনা যায়নি: '+e.message;
+  root.append(error);
+  if(!activeConversation)showConversationChooser();
+  return [];
  }
 }
 $('openVoiceTab').onclick=()=>{};
@@ -371,6 +421,6 @@ $('mute').onclick=()=>{muted=!muted;pc?.getSenders().forEach(s=>{if(s.track?.kin
 function cleanupCall(message='কল শেষ হয়েছে'){pc?.getSenders().forEach(s=>s.track?.stop());pc?.close();pc=null;activeCall=null;callStartInFlight=false;localCandidateQueue=[];seenRemote.clear();$('remoteAudio').srcObject=null;$('hangup').classList.add('hidden');$('mute').classList.add('hidden');updateCallTargetButton();setCallStatus(message);setTimeout(loadCallHistory,300)}
 async function poll(){try{await checkNewChatMessages();if(activeConversation&&$('chatArea').classList.contains('hidden')===false)await loadMessages();await loadVoiceMessages();const d=await api('/audio/calls');const incoming=d.calls.filter(c=>c.callee_id===me&&c.status==='ringing');if(incoming.length&&$('callHistoryScreen').classList.contains('hidden'))showMainTab('callHistoryScreen');$('incoming').replaceChildren();incoming.forEach(c=>{const box=document.createElement('div');box.className='callrow';const t=document.createElement('span');t.textContent='ইনকামিং অডিও কল';const b=document.createElement('button');b.className='primary';b.textContent='কল ধরুন';b.onclick=()=>{stopRingTone();acceptCall(c)};const reject=document.createElement('button');reject.textContent='কল কাটুন';reject.onclick=()=>api('/audio/calls/'+c.id,{method:'PATCH',body:JSON.stringify({status:'rejected'})}).then(()=>{stopRingTone();poll();loadCallHistory()});box.append(t,b,reject);$('incoming').append(box)});if(incoming.length)startRingTone();else stopRingTone()}catch(e){setCallStatus('কল সেবা সাময়িকভাবে পাওয়া যাচ্ছে না: '+e.message)}}
 async function loadCallHistory(){try{const d=await api('/audio/call-history');const root=$('history');root.replaceChildren();const uniqueCalls=new Map();for(const c of d.calls||[])if(c.id&&!uniqueCalls.has(c.id))uniqueCalls.set(c.id,c);const calls=[...uniqueCalls.values()];if(!calls.length){root.textContent='এখনো কোনো কলের রেকর্ড নেই।';return}calls.forEach(c=>{const row=document.createElement('div');row.className='callrow';row.dataset.callId=c.id;row.style.display='block';const title=document.createElement('b');const direction=c.caller_id===me?'Outgoing':'Incoming';const state={ringing:'Ringing',accepted:'Answered',ended:c.answered_at?'Completed':'Cancelled',missed:'Missed',rejected:'Rejected'}[c.status]||c.status;title.textContent=direction+' · '+state;const person=document.createElement('div');person.className='muted';person.style.fontWeight='800';person.textContent=c.other_name||'MNFG User';const meta=document.createElement('div');meta.className='muted';const date=new Date(c.created_at);const duration=Number(c.duration_seconds||0);meta.textContent=date.toLocaleString()+' · Duration '+Math.floor(duration/60)+':'+String(duration%60).padStart(2,'0');row.append(title,person,meta);root.append(row)})}catch(e){$('history').textContent='Call History load করা যায়নি: '+e.message}}
-(async()=>{try{const d=await api('/auth/me');if(!d.profile_complete){location.replace('account-complete.html');return}me=d.user.id;syncAudioSettings();$('chatTitle').textContent='চ্যাট';setChatComposerEnabled(false);showConversationChooser();await primeMessageNotifications();await loadSavedContacts();await loadCallHistory();const deepParams=new URLSearchParams(location.search),deepConversation=deepParams.get('conversation_id');const conversations=await loadConversationList({autoOpen:false});if(deepConversation){const target=conversations.find(x=>x.id===deepConversation);if(target){await openExisting(target);if(deepParams.get('message_id')){await loadMessages(true,deepParams.get('message_id'));const item=document.querySelector('[data-message-id="'+CSS.escape(deepParams.get('message_id'))+'"]');item?.scrollIntoView({behavior:'smooth',block:'center'});}if(deepParams.get('voice_message_id')){await loadVoiceMessages(deepParams.get('voice_message_id'));showMainTab('chats');const item=document.querySelector('#voiceList [data-voice-message-id="'+CSS.escape(deepParams.get('voice_message_id'))+'"]');item?.scrollIntoView({behavior:'smooth',block:'center'});}}}if(!activeConversation&&conversations.length===1)await openExisting(conversations[0]);if(deepParams.get('call_id')){showMainTab('callHistoryScreen');const callRow=document.querySelector('#history [data-call-id="'+CSS.escape(deepParams.get('call_id'))+'"]');callRow?.scrollIntoView({behavior:'smooth',block:'center'});if(callRow)callRow.style.outline='2px solid #0b8f45';}await poll();pollTimer=setInterval(poll,2200);historyTimer=setInterval(loadCallHistory,30000);if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){$('callStatus').textContent='This browser does not support WebRTC audio calling.'}}catch(e){if(e.status===401||e.status===403){location.replace('login.html');return}$('callStatus').textContent='সাময়িক সংযোগ সমস্যা হয়েছে। আপনার লগইন সেশন মুছে যায়নি। ইন্টারনেট পরীক্ষা করে পেজ Refresh করুন।';notice('Audio সার্ভারে সংযোগ করা যাচ্ছে না; আবার চেষ্টা করুন।')}})();
+(async()=>{try{const d=await api('/auth/me');if(!d.profile_complete){location.replace('account-complete.html');return}me=d.user.id;syncAudioSettings();$('chatTitle').textContent='চ্যাট';setChatComposerEnabled(false);showConversationChooser();await primeMessageNotifications();await loadSavedContacts();await loadCallHistory();const deepParams=new URLSearchParams(location.search),deepConversation=deepParams.get('conversation_id');await loadConversationList();if(deepConversation){const deepData=await api('/audio/conversations?conversation_id='+encodeURIComponent(deepConversation));const target=deepData.conversations?.[0];if(target){await openExisting(target);if(deepParams.get('message_id')){await loadMessages(true,deepParams.get('message_id'));const item=document.querySelector('[data-message-id="'+CSS.escape(deepParams.get('message_id'))+'"]');item?.scrollIntoView({behavior:'smooth',block:'center'});}if(deepParams.get('voice_message_id')){await loadVoiceMessages(deepParams.get('voice_message_id'));showMainTab('chats');const item=document.querySelector('#voiceList [data-voice-message-id="'+CSS.escape(deepParams.get('voice_message_id'))+'"]');item?.scrollIntoView({behavior:'smooth',block:'center'});}}}if(deepParams.get('call_id')){showMainTab('callHistoryScreen');const callRow=document.querySelector('#history [data-call-id="'+CSS.escape(deepParams.get('call_id'))+'"]');callRow?.scrollIntoView({behavior:'smooth',block:'center'});if(callRow)callRow.style.outline='2px solid #0b8f45';}await poll();pollTimer=setInterval(poll,2200);historyTimer=setInterval(loadCallHistory,30000);setInterval(()=>{if(!$('conversationListView').classList.contains('hidden')&&!$('chats').classList.contains('hidden'))loadConversationList()},30000);if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){$('callStatus').textContent='This browser does not support WebRTC audio calling.'}}catch(e){if(e.status===401||e.status===403){location.replace('login.html');return}$('callStatus').textContent='সাময়িক সংযোগ সমস্যা হয়েছে। আপনার লগইন সেশন মুছে যায়নি। ইন্টারনেট পরীক্ষা করে পেজ Refresh করুন।';notice('Audio সার্ভারে সংযোগ করা যাচ্ছে না; আবার চেষ্টা করুন।')}})();
 </script>  <script src="central-notifications.js?v=1"></script>
 </body></html>
