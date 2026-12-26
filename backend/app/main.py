@@ -666,10 +666,11 @@ async def ensure_post_images_bucket(http: httpx.AsyncClient, settings: Settings)
             return
 
         bucket = current.json()
+        allowed_image_types = ["image/webp", "image/jpeg", "image/png", "image/gif"]
         if (
             bucket.get("public") is not False
             or bucket.get("file_size_limit") != POST_IMAGE_MAX_BYTES
-            or bucket.get("allowed_mime_types") != ["image/webp"]
+            or set(bucket.get("allowed_mime_types") or []) != set(allowed_image_types)
         ):
             updated = await http.put(
                 bucket_url,
@@ -677,7 +678,7 @@ async def ensure_post_images_bucket(http: httpx.AsyncClient, settings: Settings)
                 json={
                     "public": False,
                     "file_size_limit": POST_IMAGE_MAX_BYTES,
-                    "allowed_mime_types": ["image/webp"],
+                    "allowed_mime_types": allowed_image_types,
                 },
             )
             if updated.is_error:
@@ -2250,8 +2251,26 @@ async def audio_upload_image_message(
     except httpx.HTTPError:
         raise HTTPException(status_code=503,detail="ছবি Storage-এ পাঠানো যাচ্ছে না।")
     if response.is_error:
-        logger.error("Audio image upload failed: %s",response.status_code)
-        raise HTTPException(status_code=502,detail="ছবি পাঠানো যায়নি।")
+        try:
+            storage_error = response.json()
+            storage_reason = (
+                storage_error.get("message")
+                or storage_error.get("error_description")
+                or storage_error.get("error")
+                or response.text
+            )
+        except ValueError:
+            storage_reason = response.text
+        storage_reason = str(storage_reason or response.reason_phrase).strip()[:350]
+        logger.error(
+            "Audio image upload failed: Storage HTTP %s: %s",
+            response.status_code,
+            storage_reason,
+        )
+        raise HTTPException(
+            status_code=502,
+            detail=f"Supabase Storage error (HTTP {response.status_code}): {storage_reason or 'No error detail returned'}",
+        )
     try:
         async with pool.acquire() as connection:
             async with connection.transaction():
