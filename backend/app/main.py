@@ -769,37 +769,9 @@ cors_origins = [
     ).split(",")
     if item.strip()
 ]
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=cors_origins,
-    allow_credentials=True,
-    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type", "Authorization"],
-)
-
-
-@app.middleware("http")
-async def log_audio_cors_diagnostics(request: Request, call_next):
-    path = request.url.path
-    if path.startswith("/audio/"):
-        origin = request.headers.get("origin", "-")
-        method = request.method
-        content_length = request.headers.get("content-length", "-")
-        logger.info("AUDIO_HTTP_IN method=%s path=%s origin=%s content_length=%s", method, path, origin, content_length)
-        try:
-            response = await call_next(request)
-        except Exception:
-            logger.exception("AUDIO_HTTP_EXCEPTION method=%s path=%s origin=%s", method, path, origin)
-            raise
-        logger.info(
-            "AUDIO_HTTP_OUT method=%s path=%s status=%s allow_origin=%s allow_methods=%s allow_headers=%s",
-            method, path, response.status_code,
-            response.headers.get("access-control-allow-origin", "-"),
-            response.headers.get("access-control-allow-methods", "-"),
-            response.headers.get("access-control-allow-headers", "-"),
-        )
-        return response
-    return await call_next(request)
+# Keep the configured origins here; the outer ASGI wrapper below applies CORS
+# around FastAPI's ServerErrorMiddleware too, so even unhandled 500 responses
+# retain CORS headers instead of becoming opaque browser "Failed to fetch" errors.
 
 
 # ---------------------------------------------------------------------------
@@ -3278,3 +3250,51 @@ async def delete_post(
             logger.warning("Deleted post image cleanup request failed")
 
     return {"deleted": True, "post_id": str(deleted["id"])}
+
+
+class AudioRequestDiagnosticsMiddleware:
+    """Log audio preflights and responses without recording cookies or bodies."""
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") != "http" or not scope.get("path", "").startswith("/audio/"):
+            await self.app(scope, receive, send)
+            return
+
+        headers = {key.decode("latin1").lower(): value.decode("latin1") for key, value in scope.get("headers", [])}
+        method = scope.get("method", "?")
+        path = scope.get("path", "?")
+        origin = headers.get("origin", "-")
+        content_length = headers.get("content-length", "-")
+        logger.info("AUDIO_HTTP_IN method=%s path=%s origin=%s content_length=%s", method, path, origin, content_length)
+
+        async def send_with_diagnostics(message):
+            if message.get("type") == "http.response.start":
+                response_headers = {key.decode("latin1").lower(): value.decode("latin1") for key, value in message.get("headers", [])}
+                logger.info(
+                    "AUDIO_HTTP_OUT method=%s path=%s status=%s allow_origin=%s allow_methods=%s allow_headers=%s",
+                    method, path, message.get("status"),
+                    response_headers.get("access-control-allow-origin", "-"),
+                    response_headers.get("access-control-allow-methods", "-"),
+                    response_headers.get("access-control-allow-headers", "-"),
+                )
+            await send(message)
+
+        try:
+            await self.app(scope, receive, send_with_diagnostics)
+        except Exception:
+            logger.exception("AUDIO_HTTP_EXCEPTION method=%s path=%s origin=%s", method, path, origin)
+            raise
+
+
+# Wrap the entire FastAPI app: CORSMiddleware must be outside Starlette's
+# ServerErrorMiddleware to add CORS headers to unhandled 500 responses.
+_fastapi_app = app
+app = AudioRequestDiagnosticsMiddleware(CORSMiddleware(
+    _fastapi_app,
+    allow_origins=cors_origins,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization"],
+))
