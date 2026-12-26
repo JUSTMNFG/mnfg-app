@@ -105,3 +105,34 @@ INSERT INTO public.mnfg_notifications(recipient_id,actor_id,notification_type,ta
 SELECT recipient_id,sender_id,'friend_request','friend_request',id,'home-contacts.html?request_id='||id::text,'আপনাকে Friend Request পাঠিয়েছেন',jsonb_build_object('request_id',id),created_at
 FROM public.mnfg_friend_requests;
 COMMIT;
+CREATE INDEX IF NOT EXISTS mnfg_notifications_actor_id_idx ON public.mnfg_notifications(actor_id);
+REVOKE ALL ON FUNCTION public.mnfg_notify_post_like() FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.mnfg_notify_post_heart() FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.mnfg_notify_post_comment() FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.mnfg_notify_audio_message() FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.mnfg_notify_voice_message() FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.mnfg_notify_audio_call() FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.mnfg_notify_friend_request() FROM PUBLIC,anon,authenticated;
+
+CREATE OR REPLACE FUNCTION public.mnfg_notify_friend_request()
+RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+BEGIN
+ PERFORM public.mnfg_insert_notification(NEW.recipient_id,NEW.sender_id,'friend_request','friend_request',NEW.id,'notifications.html?friend_request_id='||NEW.id::text,'আপনাকে Friend Request পাঠিয়েছেন',jsonb_build_object('request_id',NEW.id));
+ RETURN NEW;
+END;
+$$;
+CREATE OR REPLACE FUNCTION public.mnfg_notify_home_friend_request()
+RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+BEGIN
+ PERFORM public.mnfg_insert_notification(NEW.recipient_id,NEW.sender_id,'home_friend_request','home_friend_request',NEW.id,'notifications.html?home_friend_request_id='||NEW.id::text,'আপনাকে Home Friend Request পাঠিয়েছেন',jsonb_build_object('request_id',NEW.id,'request_scope','home'));
+ RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.mnfg_notify_home_friend_request() FROM PUBLIC,anon,authenticated;
+CREATE TRIGGER mnfg_notify_home_friend_request_insert
+AFTER INSERT ON public.mnfg_home_friend_requests
+FOR EACH ROW EXECUTE FUNCTION public.mnfg_notify_home_friend_request();
+
+UPDATE public.mnfg_notifications
+SET target_url='notifications.html?friend_request_id='||target_id::text
+WHERE notification_type='friend_request' AND target_id IS NOT NULL;
