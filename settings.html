@@ -455,5 +455,6 @@
   </script>
 
 <script>(async()=>{try{const r=await fetch('https://mnfg-app.onrender.com/auth/me',{credentials:'include',headers:{Accept:'application/json'}});if(!r.ok){location.replace('login.html');return;}const d=await r.json();if(!d.profile_complete){location.replace('account-complete.html');return;}const profileResponse=await fetch('https://mnfg-app.onrender.com/account/me',{credentials:'include',headers:{Accept:'application/json'}});if(!profileResponse.ok)throw Error('Profile load failed');const profileData=await profileResponse.json(),profile=profileData.profile||{};document.getElementById('settingsProfileName').textContent=profile.full_name||'Customer Name';const avatar=document.getElementById('settingsAvatar');if(profile.profile_photo){const image=document.createElement('img');image.src=profile.profile_photo;image.alt='Profile photo';image.style.width='100%';image.style.height='100%';image.style.objectFit='cover';image.style.borderRadius='50%';avatar.replaceChildren(image)}else avatar.textContent=(profile.full_name||'C').charAt(0).toUpperCase();document.body.style.visibility='visible';}catch(_){location.replace('login.html');}})();</script>  <script src="central-notifications.js?v=1"></script>
+  <script src="presence-heartbeat.js?v=1"></script>
 </body>
 </html>
