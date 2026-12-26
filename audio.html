@@ -86,7 +86,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 <button type="button" id="backToCalls" class="history-back">‹ Chat</button>
 <h3>কল সেকশন</h3>
 <div class="row" style="flex-wrap:wrap;margin:12px 0">
-<button type="button" class="primary" id="callRakibFromHistory" disabled>📞 আগে চ্যাট খুলুন</button>
+<button type="button" class="primary" id="startAudioCallFromHistory" disabled>📞 আগে চ্যাট খুলুন</button>
 </div>
 <div id="incoming" aria-live="polite"></div>
 <div id="callStatus" class="status hidden" aria-live="polite"></div>
@@ -147,7 +147,7 @@ $('settingsToggle').onclick=()=>showMainTab($('settingsPanel').classList.contain
 $('settingsBack').onclick=()=>showMainTab('chats');
 $('backToCalls').onclick=()=>showMainTab('chats');
 function personNode(p,action){const el=document.createElement('div');el.className='person';const info=document.createElement('div');info.className='personinfo';const name=document.createElement('b');name.textContent=p.other_name||p.full_name||'MNFG Contact';info.append(name);const btn=document.createElement('button');btn.textContent=action;btn.onclick=()=>openChat(p.other_id||p.id,name.textContent);el.append(info,btn);return el}
-function updateCallTargetButton(){const button=$('callRakibFromHistory');const name=String(activeContact?.name||'').trim();button.textContent=name?'📞 '+name+' কে অডিও কল':'📞 আগে চ্যাট খুলুন';button.disabled=!activeConversation||!activeContact?.id||callStartInFlight||!!activeCall}
+function updateCallTargetButton(){const button=$('startAudioCallFromHistory');const name=String(activeContact?.name||'').trim();button.textContent=name?'📞 '+name+' কে অডিও কল':'📞 আগে চ্যাট খুলুন';button.disabled=!activeConversation||!activeContact?.id||callStartInFlight||!!activeCall}
 async function openExisting(c){
  if(!c?.id||!c?.other_id){notice('এই চ্যাটের তথ্য পাওয়া যায়নি।');return}
  activeConversation=c.id;activeContact={id:c.other_id,name:c.other_name||'MNFG Contact'};
@@ -329,7 +329,7 @@ async function startCall(){
  finally{callStartInFlight=false;updateCallTargetButton()}
 }
 $('audioCall').onclick=()=>{if(!activeContact?.id||!activeConversation){notice('আগে একটি চ্যাট খুলুন।');return}updateCallTargetButton();showMainTab('callHistoryScreen')};
-$('callRakibFromHistory').onclick=startCall;
+$('startAudioCallFromHistory').onclick=startCall;
 $('videoCall').onclick=()=>notice('ভিডিও কল শীঘ্রই আসছে');
 async function callPoll(){if(!activeCall)return;try{const d=await api('/audio/calls');const c=d.calls.find(x=>x.id===activeCall);if(!c)return;if(c.status==='rejected'||c.status==='ended'||c.status==='missed'){setCallStatus(c.status==='rejected'?'কল প্রত্যাখ্যান করা হয়েছে।':c.status==='missed'?'কলের উত্তর পাওয়া যায়নি।':'কল শেষ হয়েছে।');cleanupCall(c.status==='rejected'?'কল প্রত্যাখ্যান করা হয়েছে।':c.status==='missed'?'মিসড কল':'কল শেষ হয়েছে');return}if(c.answer&&pc&&pc.signalingState==='have-local-offer'){await pc.setRemoteDescription(c.answer);setCallStatus('কথা চলছে…')}const candidates=(c.callee_id===me?c.caller_candidate:c.callee_candidate)||[];for(const x of candidates){const key=JSON.stringify(x);if(!seenRemote.has(key)){seenRemote.add(key);try{await pc?.addIceCandidate(x)}catch{}}}}catch(e){setCallStatus('কল সংযোগে সমস্যা: '+e.message)}if(activeCall)setTimeout(callPoll,1200)}
 async function acceptCall(c){showMainTab('callHistoryScreen');try{activeCall=c.id;setCallStatus('ইনকামিং অডিও কল…');await setupPeer();await pc.setRemoteDescription(c.offer);const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await api('/audio/calls/'+c.id,{method:'PATCH',body:JSON.stringify({answer:pc.localDescription.toJSON()})});setCallStatus('কথা চলছে…');callPoll()}catch(e){setCallStatus('কল ধরা যায়নি: '+e.message);cleanupCall('কল ধরা যায়নি')}}
