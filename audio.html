@@ -321,6 +321,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 @keyframes callAvatarPulse{0%{transform:scale(.94);opacity:.72}100%{transform:scale(1.2);opacity:0}}
 .call-peer-name{font-size:clamp(27px,7vw,36px);font-weight:850;line-height:1.2;max-width:90vw;overflow-wrap:anywhere;margin:0 0 10px;color:#fff}
 .call-peer-status{font-size:16px;font-weight:500;color:#d9f5e6;min-height:24px;margin:0}
+.call-diagnostics{position:absolute;left:10px;right:10px;bottom:104px;z-index:4;max-height:27vh;overflow:auto;margin:0;padding:7px 9px;border:1px solid rgba(255,255,255,.28);border-radius:9px;background:rgba(0,28,16,.78);color:#eaffef;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;font:10px/1.35 ui-monospace,SFMono-Regular,Consolas,monospace;pointer-events:none}
 .call-controls,.call-incoming-actions{position:absolute;left:0;right:0;bottom:max(34px,calc(env(safe-area-inset-bottom) + 22px));display:flex;align-items:center;justify-content:center;gap:clamp(18px,5vw,28px);width:100%;margin:0}
 .call-control{width:54px;height:54px;min-width:54px;border:0;border-radius:50%;display:grid;place-items:center;padding:0;background:rgba(0,45,22,.38);color:#fff;box-shadow:none;text-shadow:none;transition:background .18s ease,transform .18s ease}
 .call-control svg{width:23px;height:23px;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -367,6 +368,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
   <div id="callAvatarWrap" class="call-avatar-wrap"><div id="callAvatar" class="avatar call-peer-avatar" aria-hidden="true">?</div></div>
   <h2 id="callPeerName" class="call-peer-name">MNFG Contact</h2>
   <p id="callPeerStatus" class="call-peer-status" aria-live="polite">কল যাইতেছে...</p>
+  <pre id="callDiagnostics" class="call-diagnostics" aria-live="off">WebRTC diagnostics: অপেক্ষা করছে…</pre>
   <button type="button" id="callCloseButton" class="call-close-button hidden">বন্ধ করুন ✕</button>
   <div id="activeCallControls" class="call-controls">
     <button type="button" id="callMuteButton" class="call-control" aria-label="মাইক বন্ধ করুন" title="মাইক বন্ধ করুন">
@@ -397,6 +399,61 @@ const savePref=(key,value)=>{try{localStorage.setItem('mnfg-audio-'+key,value)}c
 let ringEnabled=pref('ring-enabled','true')==='true',messageToneEnabled=pref('message-enabled','true')==='true',ringTone=pref('ring-tone','classic'),messageTone=pref('message-tone','chime');const knownMessageIds=new Map();
 let callPollMisses=0,callPollErrors=0,incomingPollMisses=0,callFinishTimer=null,iceRecoveryTimer=null,ringbackTimer=null,vibrationTimer=null,ringNoteTimers=[],callTimeoutTimer=null,callHeartbeatTimer=null;
 const $=id=>document.getElementById(id);
+let localAudioStream=null,callDiagnosticsTimer=null,callStatsBusy=false,callStatsPrevious=null;
+let remoteTrackEventCount=0,remoteTracks=[],remotePlayError='';
+function callAudioTracks(stream){return stream?.getAudioTracks?.()||[]}
+function sdpAudioMline(description){return description?.sdp?(/^m=audio\\s/m.test(description.sdp)?'হ্যাঁ':'না'):'অপেক্ষা'}
+function updateCallDiagnostics(extra=''){
+ const root=$('callDiagnostics');if(!root)return;
+ const senders=pc?.getSenders?.().filter(sender=>sender.track?.kind==='audio')||[];
+ const localTracks=senders.map(sender=>{const t=sender.track;return 'enabled='+t.enabled+' muted='+t.muted+' readyState='+t.readyState}).join('; ')||'নেই';
+ const remoteTrackInfo=remoteTracks.map(t=>'muted='+t.muted+' readyState='+t.readyState).join('; ')||'নেই';
+ const audio=$('remoteAudio'),remoteStream=audio?.srcObject;
+ const remoteAudioTracks=callAudioTracks(remoteStream);
+ const localDesc=pc?.localDescription,remoteDesc=pc?.remoteDescription;
+ const rows=[
+  'ICE: '+(pc?.iceConnectionState||'—')+' | PC: '+(pc?.connectionState||'—'),
+  'RTP audio: sent '+(callStatsPrevious?.sent??'—')+' B ('+(callStatsPrevious?.sentRate??'—')+'/s) | recv '+(callStatsPrevious?.received??'—')+' B ('+(callStatsPrevious?.receivedRate??'—')+'/s)',
+  'Mic: '+(localAudioStream?'getUserMedia audio=true':'stream নেই')+' | '+localTracks,
+  'Remote: ontrack='+remoteTrackEventCount+' | track='+remoteTrackInfo,
+  'Audio out: srcObject='+(remoteStream?'হ্যাঁ':'না')+' tracks='+remoteAudioTracks.length+' | paused='+(audio?.paused??'—')+' readyState='+(audio?.readyState??'—')+' muted='+(audio?.muted??'—')+' volume='+(audio?.volume??'—'),
+  'SDP audio m-line: local '+(localDesc?.type||'—')+' '+sdpAudioMline(localDesc)+' | remote '+(remoteDesc?.type||'—')+' '+sdpAudioMline(remoteDesc)
+ ];
+ if(remotePlayError)rows.push('play() ERROR: '+remotePlayError);
+ if(extra)rows.push(extra);
+ root.textContent=rows.join('\\n');
+}
+async function sampleCallStats(){
+ if(!pc||callStatsBusy)return;
+ callStatsBusy=true;
+ try{
+  const stats=await pc.getStats();let sent=0,received=0,hasSent=false,hasReceived=false;
+  stats.forEach(report=>{
+   if(report.kind!=='audio'&&report.mediaType!=='audio')return;
+   if(report.type==='outbound-rtp'&&!report.isRemote){sent+=Number(report.bytesSent||0);hasSent=true}
+   if(report.type==='inbound-rtp'&&!report.isRemote){received+=Number(report.bytesReceived||0);hasReceived=true}
+  });
+  const previous=callStatsPrevious;
+  callStatsPrevious={
+   sent:hasSent?sent:'N/A',received:hasReceived?received:'N/A',
+   sentRate:hasSent&&typeof previous?.sent==='number'?Math.max(0,sent-previous.sent):'—',
+   receivedRate:hasReceived&&typeof previous?.received==='number'?Math.max(0,received-previous.received):'—'
+  };
+  updateCallDiagnostics();
+ }catch(error){updateCallDiagnostics('getStats ERROR: '+(error.name||'Error')+': '+(error.message||String(error)))}
+ finally{callStatsBusy=false}
+}
+function startCallDiagnostics(){
+ if(callDiagnosticsTimer)clearInterval(callDiagnosticsTimer);
+ callStatsPrevious=null;callStatsBusy=false;
+ updateCallDiagnostics();sampleCallStats();
+ callDiagnosticsTimer=setInterval(sampleCallStats,1000);
+}
+function stopCallDiagnostics(){
+ if(callDiagnosticsTimer)clearInterval(callDiagnosticsTimer);
+ callDiagnosticsTimer=null;callStatsPrevious=null;callStatsBusy=false;
+}
+
 async function api(path,options={}){const r=await fetch(API+path,{credentials:'include',headers:{'Content-Type':'application/json',...(options.headers||{})},...options});const raw=await r.text();let d={};try{d=raw?JSON.parse(raw):{}}catch{d={raw}}if(!r.ok){const detail=d.detail;const message=detail&&typeof detail==='object'?['ধরন: '+(detail.error_type||'Unknown'),'বার্তা: '+(detail.message||'No message'),'ধাপ: '+(detail.stage||'Unknown'),detail.path?'Path: '+detail.path:'',detail.call_id?'Call ID: '+detail.call_id:''].filter(Boolean).join(' | '):(detail||d.raw||('HTTP '+r.status+' — response body খালি'));const error=Error(message);error.status=r.status;error.detail=detail;throw error}return d}
 async function apiWithRetry(path,options={},attempts=7,onRetry=()=>{}){
  const delays=[1200,2400,4500,7000,9000,11000];let lastError;
@@ -700,20 +757,44 @@ $('contactForm').onsubmit=async e=>{
 };
 function setCallStatus(message){$('callStatus').textContent=message;$('callStatus').classList.remove('hidden')}
 async function setupPeer(onStage=()=>{}){
- onStage('ICE server configuration GET','/audio/ice');
- const cfg=await apiWithRetry('/audio/ice',{},7,(n,error)=>{$('callPeerStatus').textContent='ধাপ: ICE config GET '+API+'/audio/ice — Retry '+n+'/6'+(error.status?' (HTTP '+error.status+')':' (নেটওয়ার্ক/CORS response নেই)')});pc=new RTCPeerConnection({iceServers:cfg.iceServers});
- onStage('মাইক্রোফোন অনুমতি','ব্রাউজার getUserMedia');
- const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});stream.getTracks().forEach(t=>pc.addTrack(t,stream));
- pc.ontrack=e=>{$('remoteAudio').srcObject=e.streams[0]};
- pc.onicecandidate=e=>{if(e.candidate){const candidate=e.candidate.toJSON();if(activeCall)apiWithRetry('/audio/calls/'+activeCall,{method:'PATCH',body:JSON.stringify({candidate})},7).catch(()=>{if(activeCall)$('callPeerStatus').textContent='নেটওয়ার্কে ICE তথ্য পাঠানো যাচ্ছে না—আবার চেষ্টা চলছে…'});else localCandidateQueue.push(candidate)}};
- const watchConnection=()=>{if(!activeCall||!pc)return;const state=pc.connectionState||pc.iceConnectionState;
-  if(state==='connected'||state==='completed'){if(iceRecoveryTimer)clearTimeout(iceRecoveryTimer);iceRecoveryTimer=null;if(!callConnectedAt)setCallTimer();return}
-  if(state==='disconnected'||state==='failed'){if(!$('callScreen').classList.contains('hidden'))$('callPeerStatus').textContent='নেটওয়ার্ক দুর্বল—আবার সংযোগের চেষ্টা চলছে…';if(!iceRecoveryTimer)iceRecoveryTimer=setTimeout(()=>{iceRecoveryTimer=null;if(activeCall&&pc&&['disconnected','failed'].includes(pc.connectionState||pc.iceConnectionState))cleanupCall('নেটওয়ার্ক সমস্যা—সংযোগ ফিরিয়ে আনা যায়নি।')},12000)}
- };
- pc.onconnectionstatechange=watchConnection;pc.oniceconnectionstatechange=watchConnection;
- $('hangup').classList.remove('hidden');$('mute').classList.remove('hidden');return pc
-}
-let callStartInFlight=false;
+  onStage('ICE server configuration GET','/audio/ice');
+  const cfg=await apiWithRetry('/audio/ice',{},7,(n,error)=>{$('callPeerStatus').textContent='ধাপ: ICE config GET '+API+'/audio/ice — Retry '+n+'/6'+(error.status?' (HTTP '+error.status+')':' (নেটওয়ার্ক/CORS response নেই)')});
+  pc=new RTCPeerConnection({iceServers:cfg.iceServers});
+  onStage('মাইক্রোফোন অনুমতি','ব্রাউজার getUserMedia');
+  localAudioStream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+  callAudioTracks(localAudioStream).forEach(track=>pc.addTrack(track,localAudioStream));
+  pc.ontrack=event=>{
+   remoteTrackEventCount++;
+   if(event.track&&!remoteTracks.includes(event.track)){
+    remoteTracks.push(event.track);
+    event.track.onmute=()=>updateCallDiagnostics('দূরের track mute event');
+    event.track.onunmute=()=>updateCallDiagnostics('দূরের track unmute event');
+    event.track.onended=()=>updateCallDiagnostics('দূরের track ended event');
+   }
+   const stream=event.streams?.[0]||(event.track?new MediaStream([event.track]):null);
+   if(stream)$('remoteAudio').srcObject=stream;
+   remotePlayError='';
+   updateCallDiagnostics('ontrack event: '+(event.track?.kind||'unknown'));
+   const playResult=$('remoteAudio').play();
+   if(playResult&&typeof playResult.then==='function'){
+    playResult.then(()=>{remotePlayError='';updateCallDiagnostics('remoteAudio.play(): সফল')})
+     .catch(error=>{remotePlayError=(error.name||'Error')+': '+(error.message||String(error));updateCallDiagnostics()});
+   }
+  };
+  pc.onicecandidate=event=>{if(event.candidate){const candidate=event.candidate.toJSON();if(activeCall)apiWithRetry('/audio/calls/'+activeCall,{method:'PATCH',body:JSON.stringify({candidate})},7).catch(()=>{if(activeCall)$('callPeerStatus').textContent='নেটওয়ার্কে ICE তথ্য পাঠানো যাচ্ছে না—আবার চেষ্টা চলছে…'});else localCandidateQueue.push(candidate)}};
+  const watchConnection=()=>{
+   updateCallDiagnostics();
+   if(!activeCall||!pc)return;
+   const state=pc.connectionState||pc.iceConnectionState;
+   if(state==='connected'||state==='completed'){if(iceRecoveryTimer)clearTimeout(iceRecoveryTimer);iceRecoveryTimer=null;if(!callConnectedAt)setCallTimer();return}
+   if(state==='disconnected'||state==='failed'){if(!$('callScreen').classList.contains('hidden'))$('callPeerStatus').textContent='নেটওয়ার্ক দুর্বল—আবার সংযোগের চেষ্টা চলছে…';if(!iceRecoveryTimer)iceRecoveryTimer=setTimeout(()=>{iceRecoveryTimer=null;if(activeCall&&pc&&['disconnected','failed'].includes(pc.connectionState||pc.iceConnectionState))cleanupCall('নেটওয়ার্ক সমস্যা—সংযোগ ফিরিয়ে আনা যায়নি।')},12000)}
+  };
+  pc.onconnectionstatechange=watchConnection;pc.oniceconnectionstatechange=watchConnection;
+  remoteTrackEventCount=0;remoteTracks=[];remotePlayError='';
+  startCallDiagnostics();
+  $('hangup').classList.remove('hidden');$('mute').classList.remove('hidden');return pc
+ }
+ let callStartInFlight=false;
 function showCallScreen(mode,statusText){
  $('callScreen').classList.remove('hidden','outgoing','incoming','active');$('callScreen').classList.add(mode==='outgoing'?'outgoing':mode==='incoming'?'incoming':'active');$('callPeerName').textContent=activeContact?.name||'MNFG Contact';
  $('callAvatar').replaceWith(contactAvatar(activeContact?.name,activeContact?.photo,'callAvatar'));
@@ -747,7 +828,7 @@ async function startCall(){
  if(callFinishTimer){clearTimeout(callFinishTimer);callFinishTimer=null}callPollMisses=0;callPollErrors=0;incomingPollMisses=0;callConnectedAt=0;
  callStartInFlight=true;updateCallTargetButton();showCallScreen('outgoing','কল যাইতেছে...');
  let stage='কল প্রস্তুতি',stageUrl='ব্রাউজারের WebRTC',requestBytes=null;
- try{await setupPeer((label,path)=>{stage=label;stageUrl=path.startsWith('/')?API+path:path;$('callPeerStatus').textContent='ধাপ: '+label+' — '+stageUrl});const offer=await pc.createOffer();await pc.setLocalDescription(offer);
+ try{await setupPeer((label,path)=>{stage=label;stageUrl=path.startsWith('/')?API+path:path;$('callPeerStatus').textContent='ধাপ: '+label+' — '+stageUrl});const offer=await pc.createOffer();await pc.setLocalDescription(offer);updateCallDiagnostics("Offer তৈরি: local audio m-line "+sdpAudioMline(pc.localDescription));
   const callPayload={callee_id:activeContact.id,offer:pc.localDescription.toJSON()};const offerBytes=new Blob([JSON.stringify(callPayload)]).size;requestBytes=offerBytes;
   stage='কল তৈরি POST';stageUrl=API+'/audio/calls';$('callPeerStatus').textContent='ধাপ: '+stage+' — '+stageUrl+' (Request '+offerBytes+' bytes)';
   const d=await apiWithRetry('/audio/calls',{method:'POST',body:JSON.stringify(callPayload)},7,(n,error)=>{$('callPeerStatus').textContent='ধাপ: কল তৈরি POST '+stageUrl+' ('+offerBytes+' bytes) — Retry '+n+'/6'+(error.status?' (HTTP '+error.status+')':' (Failed to fetch: response/CORS পাওয়া যায়নি)')});if(!d?.call?.id)throw Error('সার্ভার কলের ID দেয়নি।');activeCall=d.call.id;startRingbackTone();startOutgoingCallTimeout(activeCall);
@@ -765,7 +846,7 @@ async function callPoll(){
   else{callPollMisses=0;callPollErrors=0;
    if(['rejected','ended','missed'].includes(c.status)){cleanupCall(c.status==='rejected'?'অপর পক্ষ কলটি প্রত্যাখ্যান করেছে।':c.status==='missed'?'৬০ সেকেন্ডেও সাড়া পাওয়া যায়নি।':'অপর পক্ষ কল শেষ করেছে।');return}
    if(c.status==='accepted'&&!callConnectedAt){if(callTimeoutTimer)clearTimeout(callTimeoutTimer);callTimeoutTimer=null;startCallHeartbeat();stopRingbackTone();if(pendingIncomingCall?.id===c.id){pendingIncomingCall=null;showCallScreen('active','কল ধরা হয়েছে—সংযোগ তৈরি হচ্ছে…')}$('callPeerStatus').textContent='কল ধরা হয়েছে—সংযোগ তৈরি হচ্ছে…';}
-   if(c.answer&&pc&&pc.signalingState==='have-local-offer')await pc.setRemoteDescription(c.answer);
+   if(c.answer&&pc&&pc.signalingState==='have-local-offer'){await pc.setRemoteDescription(c.answer);updateCallDiagnostics('Answer গ্রহণ: remote audio m-line '+sdpAudioMline(pc.remoteDescription))}
    const candidates=(c.callee_id===me?c.caller_candidate:c.callee_candidate)||[];
    for(const x of candidates){const key=JSON.stringify(x);if(!seenRemote.has(key)){try{await pc?.addIceCandidate(x);seenRemote.add(key)}catch(e){$('callPeerStatus').textContent='নেটওয়ার্ক সংযোগের তথ্য যাচাই হচ্ছে…'}}}
   }
@@ -780,9 +861,9 @@ async function acceptCall(c){
  showCallScreen('incoming','সংযোগ হইতেছে…');
  try{
   if(!pc)await setupPeer();
-  if(pc.signalingState==='stable')await pc.setRemoteDescription(c.offer);
+  if(pc.signalingState==='stable'){await pc.setRemoteDescription(c.offer);updateCallDiagnostics('Offer গ্রহণ: remote audio m-line '+sdpAudioMline(pc.remoteDescription))}
   if(pc.signalingState==='have-remote-offer'){
-   const answer=await pc.createAnswer();await pc.setLocalDescription(answer);
+   const answer=await pc.createAnswer();await pc.setLocalDescription(answer);updateCallDiagnostics('Answer তৈরি: local audio m-line '+sdpAudioMline(pc.localDescription));
   }
   if(pc.localDescription?.type!=='answer')throw Error('WebRTC answer তৈরি করা যায়নি।');
   const answerBody=JSON.stringify({answer:pc.localDescription.toJSON()});
@@ -830,7 +911,7 @@ function cleanupCall(message='কল শেষ হয়েছে',persistScreen
  clearCallLifecycleTimers();
  if(callFinishTimer)clearTimeout(callFinishTimer);callFinishTimer=null;if(iceRecoveryTimer)clearTimeout(iceRecoveryTimer);iceRecoveryTimer=null;
  if(callTimerInterval)clearInterval(callTimerInterval);callTimerInterval=null;callConnectedAt=0;stopRingbackTone();stopIncomingAlert();pendingIncomingCall=null;speakerOn=false;muted=false;callPollMisses=0;callPollErrors=0;incomingPollMisses=0;
- pc?.getSenders().forEach(x=>x.track?.stop());pc?.close();pc=null;activeCall=null;callStartInFlight=false;localCandidateQueue=[];seenRemote.clear();$('remoteAudio').srcObject=null;
+ pc?.getSenders().forEach(x=>x.track?.stop());localAudioStream?.getTracks().forEach(track=>track.stop());localAudioStream=null;pc?.close();pc=null;activeCall=null;remoteTrackEventCount=0;remoteTracks=[];remotePlayError='';callStartInFlight=false;localCandidateQueue=[];seenRemote.clear();$('remoteAudio').srcObject=null;
  $('callPeerStatus').textContent=message||'কল শেষ হয়েছে।';$('activeCallControls').classList.add('hidden');$('incomingCallActions').classList.add('hidden');$('callCloseButton').classList.remove('hidden');$('callScreen').classList.remove('hidden');$('callSpeakerButton').classList.remove('active');$('callMuteButton').classList.remove('active');updateCallTargetButton();setTimeout(loadCallHistory,300);
  if(!persistScreen)callFinishTimer=setTimeout(()=>{$('callScreen').classList.add('hidden');showMainTab('chats');callFinishTimer=null},3200)
 }
