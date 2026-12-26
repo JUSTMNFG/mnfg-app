@@ -197,9 +197,6 @@
       <span class="nav-icon">⌂</span><span class="nav-label" data-i18n="home">Home</span>
     </a>
     <div class="nav-scroll" id="middleNavigation" aria-label="More navigation"></div>
-    <a class="nav-fixed nav-notifications" href="notifications.html">
-      <span class="nav-icon">🔔</span><span class="nav-label">Notification</span><span class="nav-badge" id="notificationBadge" hidden>0</span>
-    </a>
   </nav>
   <script>
     const MNFG_HOME_NAV_ITEMS = [
@@ -230,21 +227,7 @@
       middleNavigation.appendChild(link);
     });
 
-    // Home notification badge counts unread Audio messages only; Home Friends requests are managed separately on home-contacts.html.
-    (async function updateNotificationBadge() {
-      const badge = document.getElementById("notificationBadge");
-      const pref = key => { try { const v=localStorage.getItem("mnfg_settings_notification_"+key); return v===null?true:v==="true"; } catch (_) { return true; } };
-      try {
-        const auth=await fetch("https://mnfg-app.onrender.com/auth/me",{credentials:"include",headers:{Accept:"application/json"},cache:"no-store"});
-        if(!auth.ok)return;
-        const me=await auth.json(); let total=0;
-        if(pref("messages")){
-          const r=await fetch("https://mnfg-app.onrender.com/audio/conversations",{credentials:"include",headers:{Accept:"application/json"},cache:"no-store"});
-          if(r.ok){const d=await r.json();total+=(d.conversations||[]).filter(x=>x.last_message&&x.last_message_sender_id!==me?.user?.id&&(!x.last_read_at||new Date(x.last_message_at)>new Date(x.last_read_at))).length;}
-        }
-        if(total>0){badge.textContent=total>99?"99+":String(total);badge.hidden=false;}
-      }catch(_){}
-    })();  </script>
+ </script>
   <script>(async()=>{try{const r=await fetch('https://mnfg-app.onrender.com/auth/me',{credentials:'include',headers:{Accept:'application/json'}});if(!r.ok){location.replace('login.html');return;}const d=await r.json();if(!d.profile_complete){location.replace('account-complete.html');return;}const profileResponse=await fetch('https://mnfg-app.onrender.com/account/me',{credentials:'include',headers:{Accept:'application/json'}});if(!profileResponse.ok)throw Error('Profile load failed');const profileData=await profileResponse.json(),profile=profileData.profile||{};const composerAvatar=document.getElementById('postComposerAvatar');if(composerAvatar){if(profile.profile_photo){const composerImage=document.createElement('img');composerImage.src=profile.profile_photo;composerImage.alt='';composerAvatar.replaceChildren(composerImage)}else composerAvatar.textContent=(profile.full_name||'C').trim().charAt(0).toUpperCase()||'C';}document.body.style.visibility='visible';window.MNFGI18N?.apply();}catch(_){location.replace('login.html');}})();</script>
   <script>
   (() => {
@@ -508,5 +491,6 @@
     publish.disabled=true;load();
   })();
   </script>
+  <script src="central-notifications.js?v=1"></script>
 </body>
 </html>
