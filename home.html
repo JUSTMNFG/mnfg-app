@@ -244,6 +244,17 @@
     const previewImage=document.getElementById('postImagePreviewImg'), removeImage=document.getElementById('removePostImage');
     const feed=document.getElementById('postFeed'), count=document.getElementById('postCount');
     let posts=[], state='loading', selectedImage=null, previewUrl=null, submitting=false;
+    document.addEventListener('click',event=>{
+      const clickedCommentButton=event.target.closest?.('.post-comment-toggle');
+      if(clickedCommentButton){
+        const keepPanel=clickedCommentButton.closest('.post-card')?.querySelector('.post-comments-panel');
+        feed.querySelectorAll('.post-comments-panel:not([hidden])').forEach(openPanel=>{if(openPanel!==keepPanel)openPanel.hidden=true;});
+        return;
+      }
+      if(!event.target.closest?.('.post-comments-panel')){
+        feed.querySelectorAll('.post-comments-panel:not([hidden])').forEach(openPanel=>{openPanel.hidden=true;});
+      }
+    });
     const t=k=>window.MNFGI18N?.t(k)||k;
     const updatePublishState=()=>{publish.disabled=submitting||(!input.value.trim()&&!selectedImage);};
     const showState=(s,k)=>{state=s;feed.replaceChildren();const el=document.createElement('div');el.className='feed-state'+(s==='error'?' error':'');el.dataset.i18n=k;el.textContent=s==='error'?'পোস্ট লোড করা যায়নি। আবার চেষ্টা করুন।':t(k);feed.append(el);};
@@ -338,18 +349,6 @@
           finally{commentsLoading=false;}
         };
         commentButton.addEventListener('click',()=>{panel.hidden=!panel.hidden;if(!panel.hidden){loadComments();commentInput.focus();}});
-        document.addEventListener('click',event=>{
-          const clickedCommentButton=event.target.closest('.post-comment-toggle');
-          if(clickedCommentButton){
-            feed.querySelectorAll('.post-comments-panel:not([hidden])').forEach(openPanel=>{
-              if(openPanel!==clickedCommentButton.closest('.post-card')?.querySelector('.post-comments-panel'))openPanel.hidden=true;
-            });
-            return;
-          }
-          if(!event.target.closest('.post-comments-panel')){
-            feed.querySelectorAll('.post-comments-panel:not([hidden])').forEach(openPanel=>{openPanel.hidden=true;});
-          }
-        });
         commentForm.addEventListener('submit',async event=>{
           event.preventDefault();const content=commentInput.value;if(!content.trim()){commentInput.focus();return;}
           submitComment.disabled=true;
