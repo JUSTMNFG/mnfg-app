@@ -75,7 +75,8 @@
           const response=await fetch(API+requestPath+encodeURIComponent(item.metadata.request_id)+(action==='accept'?'/accept':''),{method:action==='accept'?'POST':'DELETE',credentials:'include',headers:{Accept:'application/json'}});
           const data=await response.json().catch(()=>({}));
           if(!response.ok)throw Error(data.detail||'Friend Request update failed');
-          await refresh();
+          try{await fetch(API+'/notifications/'+encodeURIComponent(item.id)+'/read',{method:'POST',credentials:'include',headers:{Accept:'application/json'}});}catch(_){}
+          item.read_at=new Date().toISOString();serverUnreadCount=Math.max(0,serverUnreadCount-1);await refresh();
         }catch(error){button.disabled=false;alert(error.message||'Friend Request update failed');}
       };
       accept.addEventListener('click',event=>{event.stopPropagation();act('accept',accept);});
