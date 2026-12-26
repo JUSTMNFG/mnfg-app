@@ -2399,7 +2399,7 @@ async def audio_poll_calls(
         await c.execute("""
             UPDATE public.mnfg_calls
             SET status='missed', ended_at=COALESCE(ended_at,now()), updated_at=now()
-            WHERE status='ringing' AND created_at < now()-interval '45 seconds'
+            WHERE status='ringing' AND created_at < now()-interval '60 seconds'
         """)
         rows=await c.fetch("""
             SELECT id,conversation_id,caller_id,callee_id,status,offer,answer,
@@ -2430,7 +2430,7 @@ async def audio_call_history(
         await c.execute("""
             UPDATE public.mnfg_calls
             SET status='missed', ended_at=COALESCE(ended_at,now()), updated_at=now()
-            WHERE status='ringing' AND created_at < now()-interval '45 seconds'
+            WHERE status='ringing' AND created_at < now()-interval '60 seconds'
         """)
         rows=await c.fetch("""
             SELECT mc.id, mc.conversation_id, mc.caller_id, mc.callee_id, mc.status,
