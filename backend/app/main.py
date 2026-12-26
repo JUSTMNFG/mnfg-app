@@ -2349,18 +2349,26 @@ async def audio_start_call(
     caller=uuid.UUID(current.user_id)
     if callee==caller: raise HTTPException(status_code=400,detail="নিজেকে কল করা যাবে না।")
     async with pool.acquire() as c:
-        conversation=await c.fetchval("""
-            SELECT a.conversation_id FROM public.mnfg_conversation_members a
-            JOIN public.mnfg_conversation_members b ON b.conversation_id=a.conversation_id
-            WHERE a.user_id=$1 AND b.user_id=$2 LIMIT 1
-        """,caller,callee)
-        if not conversation: raise HTTPException(status_code=403,detail="আগে Chat শুরু করুন।")
-        active=await c.fetchval("SELECT EXISTS(SELECT 1 FROM public.mnfg_calls WHERE status IN ('ringing','accepted') AND (caller_id=$1 OR callee_id=$1))",caller)
-        if active: raise HTTPException(status_code=409,detail="আপনার একটি Call ইতিমধ্যে চলছে।")
-        call=await c.fetchrow("""
-            INSERT INTO public.mnfg_calls(conversation_id,caller_id,callee_id,offer)
-            VALUES($1,$2,$3,$4::jsonb) RETURNING id,status,created_at
-        """,conversation,caller,callee,json.dumps(body.offer))
+        async with c.transaction():
+            # Lock both participants in a stable order so simultaneous call requests
+            # cannot pass the active-call check before either request inserts its row.
+            lock_ids=sorted((str(caller),str(callee)))
+            await c.execute(
+                "SELECT pg_advisory_xact_lock(hashtext($1::text), 0), pg_advisory_xact_lock(hashtext($2::text), 0)",
+                lock_ids[0],lock_ids[1],
+            )
+            conversation=await c.fetchval("""
+                SELECT a.conversation_id FROM public.mnfg_conversation_members a
+                JOIN public.mnfg_conversation_members b ON b.conversation_id=a.conversation_id
+                WHERE a.user_id=$1 AND b.user_id=$2 LIMIT 1
+            """,caller,callee)
+            if not conversation: raise HTTPException(status_code=403,detail="আগে Chat শুরু করুন।")
+            active=await c.fetchval("SELECT EXISTS(SELECT 1 FROM public.mnfg_calls WHERE status IN ('ringing','accepted') AND (caller_id=$1 OR callee_id=$1))",caller)
+            if active: raise HTTPException(status_code=409,detail="আপনার একটি Call ইতিমধ্যে চলছে।")
+            call=await c.fetchrow("""
+                INSERT INTO public.mnfg_calls(conversation_id,caller_id,callee_id,offer)
+                VALUES($1,$2,$3,$4::jsonb) RETURNING id,status,created_at
+            """,conversation,caller,callee,json.dumps(body.offer))
     await send_web_push(
         pool, get_settings(), callee,
         {"title":"Incoming MNFG Audio Call","body":"আপনার কাছে একটি Audio Call এসেছে।","url":"audio.html","tag":"mnfg-call-"+str(call["id"])}
