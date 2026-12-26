@@ -710,6 +710,7 @@ function setCallTimer(){
 }
 async function startCall(){
  if(callStartInFlight||activeCall)return;if(!activeContact?.id||!activeConversation){notice('কল করার আগে একটি চ্যাট খুলুন।');return}
+ try{audioContext=audioContext||new (window.AudioContext||window.webkitAudioContext)();if(audioContext.state==='suspended')audioContext.resume()}catch{}
  if(callFinishTimer){clearTimeout(callFinishTimer);callFinishTimer=null}callPollMisses=0;callPollErrors=0;incomingPollMisses=0;callConnectedAt=0;
  callStartInFlight=true;updateCallTargetButton();showCallScreen('outgoing','কল যাইতেছে...');
  try{await setupPeer();const offer=await pc.createOffer();await pc.setLocalDescription(offer);
