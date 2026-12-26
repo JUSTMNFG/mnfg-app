@@ -156,7 +156,14 @@ async function loadMessages(reset=false,messageId=null){
  let added=0;
  for(const event of events){
   const key=chatEventKey(event);
-  if(chatEventNodes.has(key))continue;
+  if(chatEventNodes.has(key)){
+   if(event._kind==='call'){
+    const updated=createChatEventNode(event);
+    chatEventNodes.get(key).replaceWith(updated);
+    chatEventNodes.set(key,updated);
+   }
+   continue;
+  }
   const node=createChatEventNode(event);
   const stamp=Date.parse(event.created_at)||0;
   node.dataset.chatSort=String(stamp);
