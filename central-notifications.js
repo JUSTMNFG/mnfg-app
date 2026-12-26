@@ -54,7 +54,7 @@
   let current=[],busy=false,serverUnreadCount=0;
   const safeTarget=value=>{try{const u=new URL(value,location.href);return u.origin===location.origin?u.href:'notifications.html'}catch{return 'notifications.html'}};
   const makeRow=(item)=>{
-    const entry=document.createElement('div');entry.className='mnfg-central-entry';
+    const entry=document.createElement('div');entry.className='mnfg-central-entry';entry.dataset.notificationId=item.id;
     const row=document.createElement('button');row.type='button';row.className='mnfg-central-row'+(!item.read_at?' unread':'');
     const icon=document.createElement('span');icon.className='mnfg-central-icon';icon.textContent=ICONS[item.type]||'🔔';
     const copy=document.createElement('span');copy.className='mnfg-central-copy';
@@ -122,5 +122,7 @@
   panel.querySelector('.mnfg-central-more').addEventListener('click',()=>{location.href='notifications.html';});
   document.addEventListener('click',event=>{if(!panel.contains(event.target)&&!bell.contains(event.target)){panel.hidden=true;bell.setAttribute('aria-expanded','false');}});
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh();});
+  const params=new URLSearchParams(location.search),focusId=params.get('friend_request_id')||params.get('home_friend_request_id');
+  if(focusId)setTimeout(()=>{const entry=document.querySelector('#centralNotificationPageList [data-notification-id]');const target=current.find(x=>x.metadata?.request_id===focusId);if(target){const node=document.querySelector('#centralNotificationPageList [data-notification-id="'+CSS.escape(target.id)+'"]');node?.scrollIntoView({behavior:'smooth',block:'center'});}},1200);
   refresh();setInterval(refresh,8000);
 })();
