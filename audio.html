@@ -293,19 +293,19 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 }
 .friend-list-head .friend-list-brand h1{
   display:block!important;flex:none!important;margin:0!important;padding:0!important;
-  color:#0d6b38!important;font-size:clamp(18px,5vw,27px)!important;
+  color:#ffffff!important;font-size:clamp(20px,5.6vw,29px)!important;
   line-height:1.15!important;font-weight:900!important;text-align:left!important;
-  letter-spacing:-.7px!important;text-shadow:0 1px 1px rgba(0,65,25,.12)!important;
+  letter-spacing:-.7px!important;text-shadow:0 1px 3px rgba(0,0,0,.38)!important;
   white-space:nowrap!important;
 }
-.friend-list-head .friend-list-brand h1 span{color:#28c745!important}
+.friend-list-head .friend-list-brand h1 span{color:#d9fff0!important}
 .friend-list-head #friendSearchToggle{flex:0 0 42px!important;width:42px!important;min-width:42px!important}
 @media(max-width:380px){
  .friend-list-head{gap:4px!important;padding-left:9px!important;padding-right:9px!important}
  .friend-list-head #friendListBack{flex-basis:36px!important;width:36px!important;min-width:36px!important}
  .friend-list-head .friend-list-brand{gap:5px!important}
  .friend-list-head .friend-list-brand svg{flex-basis:40px!important;width:40px!important}
- .friend-list-head .friend-list-brand h1{font-size:18px!important;letter-spacing:-.8px!important}
+ .friend-list-head .friend-list-brand h1{font-size:20px!important;letter-spacing:-.8px!important}
  .friend-list-head #friendSearchToggle{flex-basis:40px!important;width:40px!important;min-width:40px!important}
 }
 </style></head><body><main class="app">
@@ -333,7 +333,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 <div class="setting-group push-setting"><button type="button" class="primary" id="enablePush">Enable Notifications</button><p class="muted" id="pushStatus">Notifications: checking…</p></div>
 </div></section>
 <section id="chats" class="panel"><div id="conversationListView">
-<div class="friend-list-head"><button type="button" id="friendListBack" aria-label="আগের পেজে ফিরুন">←</button><div class="brand friend-list-brand"><svg viewBox="0 0 120 80" fill="none" role="img" aria-label="MNFG M logo"><path d="M27 62V19C27 16.5 29.5 15 31.8 16.2L60 36L49 44.5L39 36.5V62H27Z" fill="#0a783d"/><path d="M93 62V19C93 16.5 90.5 15 88.2 16.2L60 36L71 44.5L81 36.5V62H93Z" fill="#17b54a"/><path d="M23 36C12 44 10 58 24 66C42 76 78 66 102 35C82 58 46 65 29 57C20 53 19 45 23 36Z" fill="#22c751"/></svg><h1>MNFG <span>One Line</span></h1></div><button type="button" id="friendSearchToggle" aria-label="বন্ধুদের মধ্যে খুঁজুন" aria-expanded="false">⌕</button></div>
+<div class="friend-list-head"><button type="button" id="friendListBack" aria-label="আগের পেজে ফিরুন">←</button><div class="brand friend-list-brand"><svg viewBox="0 0 120 80" fill="none" role="img" aria-label="MNFG M logo"><path d="M27 62V19C27 16.5 29.5 15 31.8 16.2L60 36L49 44.5L39 36.5V62H27Z" M27 62V19C27 16.5 29.5 15 31.8 16.2L60 36L49 44.5L39 36.5V62H27Z" fill="#f7fffb"/><path d="M93 62V19C93 16.5 90.5 15 88.2 16.2L60 36L71 44.5L81 36.5V62H93Z" fill="#d9fff0"/><path d="M23 36C12 44 10 58 24 66C42 76 78 66 102 35C82 58 46 65 29 57C20 53 19 45 23 36Z" fill="#b8f5d3"/></svg><h1>MNFG <span>One Line</span></h1></div><button type="button" id="friendSearchToggle" aria-label="বন্ধুদের মধ্যে খুঁজুন" aria-expanded="false">⌕</button></div>
 <div id="friendSearchWrap" class="friend-search-wrap hidden"><input id="friendSearchInput" type="search" maxlength="80" placeholder="বন্ধুর নাম লিখুন" autocomplete="off"></div>
 <div id="conversationList"><p class="muted">বন্ধুদের তালিকা লোড হচ্ছে…</p></div>
 <button type="button" id="newFriendButton">নতুন বন্ধু</button>
