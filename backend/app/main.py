@@ -2148,6 +2148,8 @@ async def audio_get_messages(
     conversation_id: str,
     current: Annotated[CurrentSession, Depends(get_completed_session)],
     pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+    http: Annotated[httpx.AsyncClient, Depends(get_http)],
     after: str | None = None,
     message_id: str | None = None,
 ):
@@ -2170,7 +2172,14 @@ async def audio_get_messages(
             WHERE recipient_id=$1 AND notification_type IN ('audio_message','audio_voice')
               AND metadata->>'conversation_id'=$2 AND read_at IS NULL
         """,uuid.UUID(current.user_id),str(cid))
-    return {"messages":[dict(x) for x in rows]}
+    messages=[]
+    for row in rows:
+        item=dict(row)
+        if isinstance(item.get("body"),str) and item["body"].startswith("MNFG_IMAGE:"):
+            item["image_url"]=await post_image_signed_url(http,settings,item["body"][11:])
+            item["body"]=""
+        messages.append(item)
+    return {"messages":messages}
 
 
 @app.post("/audio/conversations/{conversation_id}/messages",status_code=201)
@@ -2204,6 +2213,68 @@ async def audio_send_message(
             {"title":"নতুন MNFG Message","body":"আপনার নতুন মেসেজ এসেছে।","url":"audio.html","tag":"mnfg-chat-"+str(cid)}
         )
     return {"message":dict(row)}
+
+
+@app.post("/audio/conversations/{conversation_id}/image", status_code=201)
+async def audio_upload_image_message(
+    conversation_id: str,
+    request: Request,
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+    http: Annotated[httpx.AsyncClient, Depends(get_http)],
+):
+    try:
+        cid=uuid.UUID(conversation_id)
+    except ValueError:
+        raise HTTPException(status_code=404,detail="Chat পাওয়া যায়নি।")
+    mime_type=request.headers.get("content-type","").split(";",1)[0].strip().lower()
+    extensions={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif"}
+    if mime_type not in extensions:
+        raise HTTPException(status_code=415,detail="শুধু JPG, PNG, WebP বা GIF ছবি পাঠানো যাবে।")
+    content=await request.body()
+    if not content or len(content)>POST_IMAGE_MAX_BYTES:
+        raise HTTPException(status_code=413,detail="ছবির আকার সর্বোচ্চ ৫ MB হতে পারবে।")
+    uid=uuid.UUID(current.user_id)
+    async with pool.acquire() as connection:
+        if not await audio_member(connection,cid,uid):
+            raise HTTPException(status_code=404,detail="Chat পাওয়া যায়নি।")
+    storage_path=f"audio-chat/{cid}/{uid}/{uuid.uuid4()}.{extensions[mime_type]}"
+    encoded_path=quote(storage_path,safe="/")
+    try:
+        response=await http.post(
+            f"{settings.supabase_url}/storage/v1/object/{POST_IMAGES_BUCKET}/{encoded_path}",
+            headers={"apikey":settings.supabase_service_role_key,"Authorization":f"Bearer {settings.supabase_service_role_key}","Content-Type":mime_type,"x-upsert":"false"},
+            content=content,
+        )
+    except httpx.HTTPError:
+        raise HTTPException(status_code=503,detail="ছবি Storage-এ পাঠানো যাচ্ছে না।")
+    if response.is_error:
+        logger.error("Audio image upload failed: %s",response.status_code)
+        raise HTTPException(status_code=502,detail="ছবি পাঠানো যায়নি।")
+    try:
+        async with pool.acquire() as connection:
+            async with connection.transaction():
+                row=await connection.fetchrow("""
+                    INSERT INTO public.mnfg_messages(conversation_id,sender_id,body)
+                    VALUES($1,$2,$3) RETURNING id,sender_id,body,created_at
+                """,cid,uid,"MNFG_IMAGE:"+storage_path)
+                await connection.execute("UPDATE public.mnfg_conversations SET updated_at=now() WHERE id=$1",cid)
+                recipient=await connection.fetchval(
+                    "SELECT user_id FROM public.mnfg_conversation_members WHERE conversation_id=$1 AND user_id<>$2 LIMIT 1",cid,uid
+                )
+    except Exception:
+        try:
+            await http.delete(f"{settings.supabase_url}/storage/v1/object/{POST_IMAGES_BUCKET}/{encoded_path}",headers={"apikey":settings.supabase_service_role_key,"Authorization":f"Bearer {settings.supabase_service_role_key}"})
+        except httpx.HTTPError:
+            logger.exception("Could not clean up orphaned audio image.")
+        raise
+    if recipient:
+        await send_web_push(pool,settings,recipient,{"title":"নতুন MNFG Message","body":"আপনার কাছে একটি ছবি এসেছে।","url":"audio.html","tag":"mnfg-chat-"+str(cid)})
+    result=dict(row)
+    result["image_url"]=await post_image_signed_url(http,settings,storage_path)
+    result["body"]=""
+    return {"message":result}
 
 
 @app.get("/audio/ice")
