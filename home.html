@@ -33,10 +33,12 @@
       -webkit-overflow-scrolling: touch;
       background: radial-gradient(ellipse at center, rgba(255,255,255,.98) 0%, rgba(255,255,255,.9) 38%, rgba(255,255,255,.12) 100%);
     }
-    .topbar { position: sticky; top: 0; z-index: 20; align-self: stretch; width: 100%; min-height: 76px; padding: 10px 20px; display: flex; align-items: center; justify-content: flex-start; gap: 12px; background: #fff; border-bottom: 1px solid rgba(7,105,52,.12); box-shadow: 0 3px 12px rgba(0,65,25,.08); }
+    .topbar { position: sticky; top: 0; z-index: 20; align-self: stretch; width: 100%; min-height: 76px; padding: 10px 20px; display: flex; align-items: center; justify-content: flex-start; gap: 12px; background: #fff; border-bottom: 1px solid rgba(7,105,52,.12); box-shadow: 0 3px 12px rgba(0,65,25,.08); transition: transform 220ms ease; will-change: transform; }
+    body.chrome-ui-hidden .topbar { transform: translateY(-110%); }
     .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .brand svg { width: 58px; height: auto; display: block; flex: none; filter: drop-shadow(0 2px 3px rgba(0,65,25,.2)); }
-    .bottom-nav { position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; display: flex; align-items: stretch; width: 100%; min-height: 58px; padding: 5px 3px calc(5px + env(safe-area-inset-bottom)); background: rgba(255,255,255,.98); border: 1px solid rgba(7,105,52,.13); border-radius: 16px 16px 0 0; box-shadow: 0 -5px 20px rgba(0,65,25,.12); box-sizing: border-box; }
+    .bottom-nav { position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; display: flex; align-items: stretch; width: 100%; min-height: 58px; padding: 5px 3px calc(5px + env(safe-area-inset-bottom)); background: rgba(255,255,255,.98); border: 1px solid rgba(7,105,52,.13); border-radius: 16px 16px 0 0; box-shadow: 0 -5px 20px rgba(0,65,25,.12); box-sizing: border-box; transition: transform 220ms ease; will-change: transform; }
+    .bottom-nav.chrome-nav-hidden { transform: translateY(110%); }
     .nav-fixed { position:relative; flex: 1 1 0; width:0; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; color:#08783d; text-decoration:none; font-size:9px; line-height:1.1; font-weight:800; text-align:center; white-space:nowrap; overflow:hidden; }
     .nav-home { border-right:1px solid rgba(7,105,52,.16); }
     .nav-notifications { border-left:1px solid rgba(7,105,52,.16); }
@@ -51,7 +53,7 @@
 
     @media (min-width: 700px) { .bottom-nav { left: 50%; right: auto; width: min(100%, 900px); transform: translateX(-50%); border-radius: 16px 16px 0 0; } }
     .nav-fixed:focus-visible, .nav-item:focus-visible { outline: 2px solid #0d6b38; outline-offset: -3px; border-radius: 8px; }
-    @media (min-width: 700px) { .bottom-nav { left: 50%; right: auto; width: min(100%, 900px); transform: translateX(-50%); border-radius: 18px 18px 0 0; } }
+    @media (min-width: 700px) { .bottom-nav { left: 50%; right: auto; width: min(100%, 900px); transform: translateX(-50%); border-radius: 18px 18px 0 0; } .bottom-nav.chrome-nav-hidden { transform: translate(-50%, 110%); } }
     h1 {
       margin: 0;
       color: #0d6b38;
@@ -96,8 +98,8 @@
     .feed-heading{margin:0;color:#0d6b38;font-size:17px;font-weight:900}
     .feed-list{display:flex;flex-direction:column;gap:12px}
     .post-card{padding:14px;text-align:left}
-    .post-meta{display:flex;align-items:center;gap:10px;min-width:0;margin-bottom:10px;padding:2px 1px}
-    .post-avatar{width:40px;height:40px;border-radius:50%;overflow:hidden;display:grid;place-items:center;flex:none;background:#dff5e4;color:#08783d;font-size:17px;font-weight:800}
+    .post-meta{display:flex!important;align-items:center;gap:10px;min-width:0;min-height:44px;margin:0 0 10px;padding:2px 1px;visibility:visible;opacity:1}
+    .post-avatar{width:40px;height:40px;min-width:40px;min-height:40px;border-radius:50%;overflow:hidden;display:grid;place-items:center;flex:none;background:#dff5e4;color:#08783d;font-size:17px;font-weight:800}
     .post-avatar img{width:100%;height:100%;object-fit:cover}
     .post-author{margin:0;color:#17452c;font-size:14px;font-weight:800;overflow-wrap:anywhere}
     .post-time{margin:3px 0 0;color:#758579;font-size:11px}
@@ -121,13 +123,14 @@
 
     .post-actions{display:flex;align-items:center;gap:14px;margin-top:12px;padding-top:10px;border-top:1px solid #edf2ee}
     .post-action-group{display:inline-flex;align-items:center;gap:6px;min-width:0}
-    .post-like-button,.post-comment-toggle{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:94px;min-height:44px;border:0;background:transparent;color:#52685a;font:inherit;font-size:13px;font-weight:800;padding:10px 12px;cursor:pointer;border-radius:10px;touch-action:manipulation}
+    .post-like-heart,.post-like-label,.post-comment-toggle{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;border:0;background:transparent;color:#52685a;font:inherit;font-size:14px;font-weight:800;padding:9px 12px;cursor:pointer;border-radius:10px;touch-action:manipulation}
+    .post-like-heart{width:44px;padding:8px;font-size:23px;line-height:1}
+    .post-like-label{min-width:58px;margin-left:8px;font-size:13px}
+    .post-like-heart.is-liked{color:#e11d48;background:#fff0f2}
+    .post-like-label.is-liked{color:#08783d;background:#e8f6ec}
+    .post-like-heart:disabled,.post-like-label:disabled{opacity:.55;cursor:wait}
     .post-action-icon{width:19px;height:19px;display:inline-flex;align-items:center;justify-content:center;flex:none}
     .post-action-icon svg{width:19px;height:19px;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-    .post-like-button .post-action-icon{font-size:21px;line-height:1}
-    .post-like-button.is-liked .post-action-icon{color:#e11d48}
-    .post-like-button.is-liked{color:#08783d;background:#e8f6ec}
-    .post-like-button:disabled{opacity:.55;cursor:wait}
     .post-action-count{color:#718477;font-size:12px;font-variant-numeric:tabular-nums}
     .post-comments-panel{margin-top:10px;padding:12px;border-radius:12px;background:#f7faf8;min-width:0;width:100%}
     .post-comments-panel[hidden]{display:none}
@@ -148,7 +151,7 @@
 
     .feed-state{padding:18px 12px;text-align:center;color:#718477;background:rgba(255,255,255,.8);border-radius:12px;font-size:13px}
     .feed-state.error{color:#b42318}
-    @media(max-width:480px){.topbar{min-height:70px;padding:9px 14px}.posts-area{gap:11px}.post-composer{padding:12px}}
+    @media(max-width:480px){.topbar{min-height:70px;padding:9px 14px}.posts-area{gap:11px}.post-composer{padding:12px}.post-like-label{margin-left:6px}}
   </style>
 </head>
 <body style="visibility:hidden">
@@ -251,6 +254,19 @@
     const collapseComposer=()=>{form.classList.add('is-collapsed');form.classList.remove('composer-hidden');expandButton?.blur();};
     const previewImage=document.getElementById('postImagePreviewImg'), removeImage=document.getElementById('removePostImage');
     const feed=document.getElementById('postFeed'), count=document.getElementById('postCount');
+    const feedScroller=document.querySelector('main'), bottomNav=document.querySelector('.bottom-nav');
+    let lastFeedScrollTop=feedScroller?.scrollTop||0, scrollDirection=0, scrollDistance=0;
+    feedScroller?.addEventListener('scroll',()=>{
+      const nextTop=feedScroller.scrollTop, delta=nextTop-lastFeedScrollTop;
+      lastFeedScrollTop=nextTop;
+      if(nextTop<=8){document.body.classList.remove('chrome-ui-hidden');bottomNav?.classList.remove('chrome-nav-hidden');scrollDirection=0;scrollDistance=0;return;}
+      if(Math.abs(delta)<1)return;
+      const nextDirection=delta>0?1:-1;
+      if(nextDirection!==scrollDirection){scrollDirection=nextDirection;scrollDistance=delta;}
+      else scrollDistance+=delta;
+      if(scrollDistance>=14){document.body.classList.add('chrome-ui-hidden');bottomNav?.classList.add('chrome-nav-hidden');scrollDistance=0;}
+      else if(scrollDistance<=-14){document.body.classList.remove('chrome-ui-hidden');bottomNav?.classList.remove('chrome-nav-hidden');scrollDistance=0;}
+    },{passive:true});
     let posts=[], state='loading', selectedImage=null, previewUrl=null, submitting=false;
     document.addEventListener('click',event=>{
       const clickedCommentButton=event.target.closest?.('.post-comment-toggle');
@@ -270,15 +286,15 @@
       const date=new Date(v);if(Number.isNaN(date.getTime()))return '';
       const seconds=(date.getTime()-Date.now())/1000,abs=Math.abs(seconds);
       let value,unit;
-      if(abs<60){value=Math.round(seconds);unit='second';}
-      else if(abs<3600){value=Math.round(seconds/60);unit='minute';}
-      else if(abs<86400){value=Math.round(seconds/3600);unit='hour';}
-      else if(abs<604800){value=Math.round(seconds/86400);unit='day';}
-      else if(abs<2629800){value=Math.round(seconds/604800);unit='week';}
-      else if(abs<31557600){value=Math.round(seconds/2629800);unit='month';}
-      else{value=Math.round(seconds/31557600);unit='year';}
-      try{return new Intl.RelativeTimeFormat(window.MNFGI18N?.getLanguage()||'en',{numeric:'auto'}).format(value,unit);}
-      catch(_){return new Intl.RelativeTimeFormat('en',{numeric:'auto'}).format(value,unit);}
+      if(abs<60){value=Math.max(1,Math.round(abs));unit='second';}
+      else if(abs<3600){value=Math.round(abs/60);unit='minute';}
+      else if(abs<86400){value=Math.round(abs/3600);unit='hour';}
+      else if(abs<604800){value=Math.round(abs/86400);unit='day';}
+      else if(abs<2629800){value=Math.round(abs/604800);unit='week';}
+      else if(abs<31557600){value=Math.round(abs/2629800);unit='month';}
+      else{value=Math.round(abs/31557600);unit='year';}
+      try{if(typeof Intl!=='undefined'&&typeof Intl.RelativeTimeFormat==='function')return new Intl.RelativeTimeFormat(window.MNFGI18N?.getLanguage()||'en',{numeric:'auto'}).format(seconds<=0?value:-value,unit);}catch(_){}
+      const plural=value===1?'':'s';return seconds<=0?`${value} ${unit}${plural} ago`:`in ${value} ${unit}${plural}`;
     };
     const renderComment=(comment,onDelete)=>{
       const item=document.createElement('article');item.className='post-comment';
@@ -300,11 +316,12 @@
         const card=document.createElement('article');card.className='post-card';
         const meta=document.createElement('div');meta.className='post-meta';
         const avatar=document.createElement('div');avatar.className='post-avatar';
-        const fallback=(p.author_name||'?').trim().charAt(0).toUpperCase()||'•';
-        if(p.profile_photo){const img=document.createElement('img');img.src=p.profile_photo;img.alt='';img.loading='lazy';img.onerror=()=>{avatar.replaceChildren();avatar.textContent=fallback;};avatar.append(img);}else avatar.textContent=fallback;
-        const block=document.createElement('div');block.style.minWidth='0';
-        const name=document.createElement('p');name.className='post-author';name.textContent=p.author_name||'Customer';
-        const stamp=document.createElement('p');stamp.className='post-time';stamp.textContent=relativeTime(p.created_at);stamp.dateTime=p.created_at;block.append(name,stamp);meta.append(avatar,block);
+        const authorName=typeof p.author_name==='string'&&p.author_name.trim()?p.author_name.trim():'Customer';
+        const fallback=authorName.charAt(0).toUpperCase()||'•';
+        if(typeof p.profile_photo==='string'&&p.profile_photo.trim()){const img=document.createElement('img');img.src=p.profile_photo;img.alt='';img.loading='lazy';img.onerror=()=>{avatar.replaceChildren();avatar.textContent=fallback;};avatar.append(img);}else avatar.textContent=fallback;
+        const block=document.createElement('div');block.style.minWidth='0';block.style.display='block';
+        const name=document.createElement('p');name.className='post-author';name.textContent=authorName;
+        const stamp=document.createElement('p');stamp.className='post-time';stamp.textContent=relativeTime(p.created_at)||' ';stamp.dateTime=p.created_at||'';block.append(name,stamp);meta.append(avatar,block);
         if(p.is_own){
           const menuWrap=document.createElement('div');menuWrap.className='post-menu-wrap';
           const trigger=document.createElement('button');trigger.type='button';trigger.className='post-menu-trigger';trigger.textContent='⋯';trigger.setAttribute('aria-label','Post options');trigger.setAttribute('aria-haspopup','menu');trigger.setAttribute('aria-expanded','false');
@@ -320,20 +337,23 @@
 
         const actions=document.createElement('div');actions.className='post-actions';
         const likeGroup=document.createElement('div');likeGroup.className='post-action-group';
-        const likeButton=document.createElement('button');likeButton.type='button';likeButton.className='post-like-button'+(p.is_liked?' is-liked':'');likeButton.innerHTML='<span class="post-action-icon" aria-hidden="true">♥</span><span>Like</span>';likeButton.setAttribute('aria-label','Like');likeButton.setAttribute('aria-pressed',p.is_liked?'true':'false');
+        const likeHeartButton=document.createElement('button');likeHeartButton.type='button';likeHeartButton.className='post-like-heart'+(p.is_liked?' is-liked':'');likeHeartButton.textContent='♥';likeHeartButton.setAttribute('aria-label','Like with heart');likeHeartButton.setAttribute('aria-pressed',p.is_liked?'true':'false');
+        const likeLabelButton=document.createElement('button');likeLabelButton.type='button';likeLabelButton.className='post-like-label'+(p.is_liked?' is-liked':'');likeLabelButton.textContent='Like';likeLabelButton.setAttribute('aria-label','Like');likeLabelButton.setAttribute('aria-pressed',p.is_liked?'true':'false');
         const likeCount=document.createElement('span');likeCount.className='post-action-count';likeCount.textContent=String(p.like_count||0);
-        likeButton.addEventListener('click',async()=>{
-          if(likeButton.disabled)return;likeButton.disabled=true;
+        const syncLikeButtons=()=>{for(const button of [likeHeartButton,likeLabelButton]){button.classList.toggle('is-liked',p.is_liked);button.setAttribute('aria-pressed',p.is_liked?'true':'false');}};
+        const toggleLike=async()=>{
+          if(likeHeartButton.disabled||likeLabelButton.disabled)return;likeHeartButton.disabled=true;likeLabelButton.disabled=true;
           try{
             const response=await fetch(api+'/posts/'+encodeURIComponent(p.id)+'/like',{method:p.is_liked?'DELETE':'POST',credentials:'include',headers:{Accept:'application/json'}});
             if(response.status===401){location.replace('login.html');return;}
             if(!response.ok)throw Error();
             const result=await response.json();p.is_liked=!!result.is_liked;p.like_count=Number(result.like_count)||0;
-            likeButton.classList.toggle('is-liked',p.is_liked);likeButton.setAttribute('aria-pressed',p.is_liked?'true':'false');likeCount.textContent=String(p.like_count);
+            syncLikeButtons();likeCount.textContent=String(p.like_count);
           }catch(_){alert('Like দিতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');}
-          finally{likeButton.disabled=false;}
-        });
-        likeGroup.append(likeButton,likeCount);
+          finally{likeHeartButton.disabled=false;likeLabelButton.disabled=false;}
+        };
+        likeHeartButton.addEventListener('click',toggleLike);likeLabelButton.addEventListener('click',toggleLike);
+        likeGroup.append(likeHeartButton,likeLabelButton,likeCount);
 
         const commentGroup=document.createElement('div');commentGroup.className='post-action-group';
         const commentButton=document.createElement('button');commentButton.type='button';commentButton.className='post-comment-toggle';commentButton.innerHTML='<span class="post-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-5.5A7.5 7.5 0 1 1 20 11.5Z"/></svg></span><span>Comment</span>';commentButton.setAttribute('aria-label','Comment');
