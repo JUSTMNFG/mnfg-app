@@ -196,6 +196,66 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
   #newFriendButton{width:calc(100vw - 24px)!important;min-height:53px!important}
 }
 
+
+/* Targeted correction: centered full-viewport list surface and app-brand header card. */
+#chats.panel{
+  position:fixed!important;
+  inset:0!important;
+  width:100vw!important;
+  max-width:none!important;
+  height:100dvh!important;
+  max-height:100dvh!important;
+  margin:0!important;
+  padding:0!important;
+  box-sizing:border-box!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+}
+#conversationListView{
+  display:block!important;
+  width:min(100%,900px)!important;
+  max-width:900px!important;
+  min-height:100dvh!important;
+  margin:0 auto!important;
+  padding:24px 14px 105px!important;
+  box-sizing:border-box!important;
+}
+.friend-list-head{
+  width:100%!important;
+  min-width:0!important;
+  margin:0 0 18px!important;
+  padding:15px 16px!important;
+  border:1px solid rgba(255,255,255,.18)!important;
+  border-radius:17px!important;
+  background:#06733b!important;
+  box-shadow:0 5px 16px rgba(0,35,18,.22)!important;
+  box-sizing:border-box!important;
+}
+.friend-list-title{flex:1 1 auto!important;min-width:0!important}
+.friend-list-head h3{color:#fff!important}
+.friend-list-title p{color:#d8f5df!important}
+#friendSearchToggle{
+  background:rgba(255,255,255,.16)!important;
+  border-color:rgba(255,255,255,.38)!important;
+  color:#fff!important;
+}
+@media(max-width:520px){
+  #chats.panel{
+    left:0!important;
+    right:0!important;
+    width:100vw!important;
+    margin:0!important;
+    padding:0!important;
+  }
+  #conversationListView{
+    width:100%!important;
+    max-width:900px!important;
+    margin:0 auto!important;
+    padding:20px 12px 105px!important;
+  }
+  .friend-list-head{padding:14px 13px!important}
+}
+
 </style></head><body><main class="app">
 <div id="notice" class="status hidden"></div>
 
