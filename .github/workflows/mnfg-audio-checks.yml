@@ -26,6 +26,8 @@ jobs:
         run: node --check central-notifications.js
       - name: Check Service Worker JavaScript syntax
         run: node --check sw.js
+      - name: Validate web app manifest JSON
+        run: python -m json.tool manifest.webmanifest > /dev/null
       - name: Check Audio page JavaScript syntax
         run: |
           python - <<'PY'
