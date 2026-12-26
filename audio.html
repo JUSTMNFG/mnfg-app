@@ -421,7 +421,7 @@ function updateCallDiagnostics(extra=''){
  ];
  if(remotePlayError)rows.push('play() ERROR: '+remotePlayError);
  if(extra)rows.push(extra);
- root.textContent=rows.join('\\n');
+ root.textContent=rows.join('\n');
 }
 async function sampleCallStats(){
  if(!pc||callStatsBusy)return;
@@ -433,11 +433,11 @@ async function sampleCallStats(){
    if(report.type==='outbound-rtp'&&!report.isRemote){sent+=Number(report.bytesSent||0);hasSent=true}
    if(report.type==='inbound-rtp'&&!report.isRemote){received+=Number(report.bytesReceived||0);hasReceived=true}
   });
-  const previous=callStatsPrevious;
+  const previous=callStatsPrevious,now=Date.now(),elapsed=previous?.time?Math.max(1,now-previous.time):0;
   callStatsPrevious={
-   sent:hasSent?sent:'N/A',received:hasReceived?received:'N/A',
-   sentRate:hasSent&&typeof previous?.sent==='number'?Math.max(0,sent-previous.sent):'—',
-   receivedRate:hasReceived&&typeof previous?.received==='number'?Math.max(0,received-previous.received):'—'
+   sent:hasSent?sent:'N/A',received:hasReceived?received:'N/A',time:now,
+   sentRate:hasSent&&typeof previous?.sent==='number'?Math.round(Math.max(0,sent-previous.sent)*1000/elapsed):'—',
+   receivedRate:hasReceived&&typeof previous?.received==='number'?Math.round(Math.max(0,received-previous.received)*1000/elapsed):'—'
   };
   updateCallDiagnostics();
  }catch(error){updateCallDiagnostics('getStats ERROR: '+(error.name||'Error')+': '+(error.message||String(error)))}
