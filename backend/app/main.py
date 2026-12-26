@@ -2481,7 +2481,7 @@ async def audio_start_call(
         raise
     except Exception as exc:
         error_type = type(exc).__name__
-        error_message = str(exc).replace("\\n", " ").strip()[:500] or "No exception message"
+        error_message = str(exc).replace("\n", " ").strip()[:500] or "No exception message"
         call_id = str(call["id"]) if call is not None else None
         logger.exception(
             "AUDIO_CALL_CREATE_FAILED stage=%s call_id=%s error_type=%s",
