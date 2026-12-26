@@ -2608,73 +2608,113 @@ async def audio_update_call(
 ):
     stage = "validate_call_id"
     try:
-            try: cid=uuid.UUID(call_id)
-            except ValueError: raise HTTPException(status_code=404,detail="Call পাওয়া যায়নি।")
-            uid=uuid.UUID(current.user_id)
-            async with pool.acquire() as c:
-                async with c.transaction():
-                    row=await c.fetchrow("SELECT * FROM public.mnfg_calls WHERE id=$1 FOR UPDATE",cid)
-                    if not row or uid not in (row["caller_id"],row["callee_id"]):
-                        raise HTTPException(status_code=404,detail="Call পাওয়া যায়নি।")
-                    caller_side=uid==row["caller_id"]
-                    if body.status:
-                        allowed=(body.status=="accepted" and not caller_side and row["status"]=="ringing") or (body.status=="rejected" and not caller_side and row["status"]=="ringing") or (body.status=="missed" and caller_side and row["status"]=="ringing") or (body.status=="ended" and row["status"] in ("ringing","accepted"))
-                        if not allowed: raise HTTPException(status_code=409,detail="Call state পরিবর্তন করা যাচ্ছে না।")
-                        await c.execute("""
+        try:
+            cid = uuid.UUID(call_id)
+        except ValueError:
+            raise HTTPException(status_code=404, detail="Call পাওয়া যায়নি।")
+        uid = uuid.UUID(current.user_id)
+
+        stage = "load_call_record"
+        async with pool.acquire() as c:
+            async with c.transaction():
+                row = await c.fetchrow(
+                    "SELECT * FROM public.mnfg_calls WHERE id=$1 FOR UPDATE", cid
+                )
+                if not row or uid not in (row["caller_id"], row["callee_id"]):
+                    raise HTTPException(status_code=404, detail="Call পাওয়া যায়নি।")
+                caller_side = uid == row["caller_id"]
+
+                if body.status:
+                    stage = "update_call_status"
+                    allowed = (
+                        (body.status == "accepted" and not caller_side and row["status"] == "ringing")
+                        or (body.status == "rejected" and not caller_side and row["status"] == "ringing")
+                        or (body.status == "missed" and caller_side and row["status"] == "ringing")
+                        or (body.status == "ended" and row["status"] in ("ringing", "accepted"))
+                    )
+                    if not allowed:
+                        raise HTTPException(status_code=409, detail="Call state পরিবর্তন করা যাচ্ছে না।")
+                    await c.execute(
+                        """
+                        UPDATE public.mnfg_calls
+                        SET status=$2,
+                            ended_at=CASE WHEN $2 IN ('ended','rejected','missed') THEN COALESCE(ended_at,now()) ELSE ended_at END,
+                            duration_seconds=CASE WHEN $2 IN ('ended','missed') AND answered_at IS NOT NULL
+                              THEN GREATEST(0,FLOOR(EXTRACT(EPOCH FROM (now()-answered_at)))::integer)
+                              ELSE duration_seconds END,
+                            updated_at=now()
+                        WHERE id=$1
+                        """,
+                        cid, body.status,
+                    )
+
+                if body.answer is not None:
+                    stage = "store_call_answer"
+                    if caller_side:
+                        raise HTTPException(status_code=409, detail="Call answer গ্রহণ করা যাচ্ছে না।")
+                    answer_json = json.dumps(body.answer, separators=(",", ":"))
+                    answer_bytes = len(answer_json.encode("utf-8"))
+                    if answer_bytes > 65536:
+                        raise HTTPException(status_code=413, detail="Call answer ৬৪ KB-এর বেশি।")
+                    if row["status"] == "ringing":
+                        await c.execute(
+                            """
                             UPDATE public.mnfg_calls
-                            SET status=$2,
-                                ended_at=CASE WHEN $2 IN ('ended','rejected','missed') THEN COALESCE(ended_at,now()) ELSE ended_at END,
-                                duration_seconds=CASE WHEN $2 IN ('ended','missed') AND answered_at IS NOT NULL
-                                  THEN GREATEST(0,FLOOR(EXTRACT(EPOCH FROM (now()-answered_at)))::integer)
-                                  ELSE duration_seconds END,
-                                updated_at=now()
+                            SET answer=$2::jsonb,status='accepted',
+                                answered_at=COALESCE(answered_at,now()),updated_at=now()
                             WHERE id=$1
-                        """,cid,body.status)
-                    if body.answer is not None:
-                        if caller_side:
-                            raise HTTPException(status_code=409,detail="Call answer গ্রহণ করা যাচ্ছে না।")
-                        answer_json=json.dumps(body.answer,separators=(",",":"))
-                        answer_bytes=len(answer_json.encode("utf-8"))
-                        if answer_bytes>65536:
-                            raise HTTPException(status_code=413,detail="Call answer ৬৪ KB-এর বেশি।")
-                        if row["status"]=="ringing":
-                            await c.execute("""
-                                UPDATE public.mnfg_calls
-                                SET answer=$2::jsonb,status='accepted',
-                                    answered_at=COALESCE(answered_at,now()),updated_at=now()
-                                WHERE id=$1
-                            """,cid,answer_json)
-                            logger.info("Audio call answer stored call_id=%s payload_bytes=%s",cid,answer_bytes)
-                        elif row["status"]=="accepted" and row["answer"] is not None:
-                            # A previous PATCH may have committed while its HTTP response was lost.
-                            # Accept an identical retry instead of returning 409.
-                            existing_answer=row["answer"]
-                            if isinstance(existing_answer,str):
-                                try: existing_answer=json.loads(existing_answer)
-                                except ValueError: existing_answer=None
-                            if existing_answer!=body.answer:
-                                raise HTTPException(status_code=409,detail="এই কলের Answer আগেই সংরক্ষিত হয়েছে।")
-                            logger.info("Audio call answer retry confirmed call_id=%s payload_bytes=%s",cid,answer_bytes)
-                        else:
-                            raise HTTPException(status_code=409,detail="Call answer গ্রহণ করা যাচ্ছে না।")
-                    if body.heartbeat and row["status"]=="accepted":
+                            """,
+                            cid, answer_json,
+                        )
+                        logger.info("Audio call answer stored call_id=%s payload_bytes=%s", cid, answer_bytes)
+                    elif row["status"] == "accepted" and row["answer"] is not None:
+                        existing_answer = row["answer"]
+                        if isinstance(existing_answer, str):
+                            try:
+                                existing_answer = json.loads(existing_answer)
+                            except ValueError:
+                                existing_answer = None
+                        if existing_answer != body.answer:
+                            raise HTTPException(status_code=409, detail="এই কলের Answer আগেই সংরক্ষিত হয়েছে।")
+                        logger.info("Audio call answer retry confirmed call_id=%s payload_bytes=%s", cid, answer_bytes)
+                    else:
+                        raise HTTPException(status_code=409, detail="Call answer গ্রহণ করা যাচ্ছে না।")
+
+                if body.heartbeat and row["status"] == "accepted":
                     stage = "update_call_heartbeat"
-                        await c.execute("UPDATE public.mnfg_calls SET updated_at=now() WHERE id=$1 AND status='accepted'",cid)
-                    if body.candidate is not None:
-                        column="caller_candidate" if caller_side else "callee_candidate"
-                        await c.execute(f"UPDATE public.mnfg_calls SET {column}={column} || $2::jsonb,updated_at=now() WHERE id=$1",cid,json.dumps([body.candidate]))
-                    updated=await c.fetchrow("SELECT id,status,answer,caller_candidate,callee_candidate,updated_at FROM public.mnfg_calls WHERE id=$1",cid)
-            result=dict(updated)
-            for key in ("answer","caller_candidate","callee_candidate"):
-                if isinstance(result.get(key),str):
-                    try: result[key]=json.loads(result[key])
-                    except ValueError: result[key]=[] if key.endswith("candidate") else None
-            return {"call":result}
+                    await c.execute(
+                        "UPDATE public.mnfg_calls SET updated_at=now() WHERE id=$1 AND status='accepted'",
+                        cid,
+                    )
+
+                if body.candidate is not None:
+                    stage = "store_ice_candidate"
+                    column = "caller_candidate" if caller_side else "callee_candidate"
+                    await c.execute(
+                        f"UPDATE public.mnfg_calls SET {column}={column} || $2::jsonb,updated_at=now() WHERE id=$1",
+                        cid, json.dumps([body.candidate]),
+                    )
+
+                stage = "build_call_response"
+                updated = await c.fetchrow(
+                    "SELECT id,status,answer,caller_candidate,callee_candidate,updated_at FROM public.mnfg_calls WHERE id=$1",
+                    cid,
+                )
+
+        result = dict(updated)
+        for key in ("answer", "caller_candidate", "callee_candidate"):
+            if isinstance(result.get(key), str):
+                try:
+                    result[key] = json.loads(result[key])
+                except ValueError:
+                    result[key] = [] if key.endswith("candidate") else None
+        return {"call": result}
+
     except HTTPException:
         raise
     except Exception as exc:
         error_type = type(exc).__name__
-        error_message = str(exc).replace("\n", " ").strip()[:500] or "No exception message"
+        error_message = str(exc).replace("\\n", " ").strip()[:500] or "No exception message"
         logger.exception(
             "AUDIO_CALL_UPDATE_FAILED stage=%s call_id=%s error_type=%s",
             stage, call_id, error_type,
@@ -2688,6 +2728,7 @@ async def audio_update_call(
                 "call_id": call_id,
             },
         ) from exc
+
 
 # ---------------------------------------------------------------------------
 # MNFG Audio: private voice-message storage and playback
