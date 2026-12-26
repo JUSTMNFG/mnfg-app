@@ -90,7 +90,8 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 /* Chat header back arrow: keep the full tap target, remove its button chrome. */
 #chatArea .chat-head #chatBackToList{flex:0 0 43px!important;width:43px!important;min-width:43px!important;height:43px!important;padding:0!important;margin-right:-4px!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;color:#efffff!important;font-size:27px!important;line-height:1!important;text-shadow:none!important}
 /* Accepted-friends chat list with live presence dots. */
-#conversationListView{max-width:900px;margin:0 auto;min-height:calc(100dvh - 24px);padding:18px 14px 92px;background:#fffdf0ef;border:1px solid #b8dedb;border-radius:18px;box-shadow:0 5px 20px #1232;position:relative}
+#chats.panel{height:100dvh;max-height:100dvh;overflow-y:auto;overscroll-behavior:contain}
+#conversationListView{max-width:900px;margin:0 auto;min-height:calc(100dvh - 36px);padding:18px 14px 92px;background:#fffdf0ef;border:1px solid #b8dedb;border-radius:18px;box-shadow:0 5px 20px #1232;position:relative}
 .friend-list-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px}
 .friend-list-head h3{margin:0;font-size:21px;color:#123b40}
 #friendSearchToggle{width:42px;height:42px;flex:none;padding:0;border-radius:50%;font-size:25px;line-height:1;background:#eaf6f2;color:#08783d;border:1px solid #cfe2d4;box-shadow:none;text-shadow:none}
@@ -176,7 +177,7 @@ function showMainTab(tab){
  if(activeConversation&&activeContact){$('conversationListView').classList.add('hidden');$('chatArea').classList.remove('hidden');setChatComposerEnabled(true)}
  else showConversationChooser()
 }
-$('chatBackToList').onclick=()=>{activeConversation=null;activeContact=null;lastMessageTime=null;lastChatEventKey='';chatEventNodes.clear();$('messages').replaceChildren();$('voiceList').replaceChildren();$('chatTitle').textContent='চ্যাট';showConversationChooser()};
+$('chatBackToList').onclick=()=>{activeConversation=null;activeContact=null;lastMessageTime=null;lastChatEventKey='';chatEventNodes.clear();$('messages').replaceChildren();$('voiceList').replaceChildren();$('chatTitle').textContent='চ্যাট';showConversationChooser();loadConversationList()};
 $('settingsToggle').onclick=()=>showMainTab($('settingsPanel').classList.contains('hidden')?'settingsPanel':'chats');
 $('settingsBack').onclick=()=>showMainTab('chats');
 $('backToCalls').onclick=()=>showMainTab('chats');
