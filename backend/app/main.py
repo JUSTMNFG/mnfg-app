@@ -2084,9 +2084,10 @@ class CallCreateRequest(BaseModel):
     offer: dict
 
 class CallUpdateRequest(BaseModel):
-    status: Literal["accepted", "rejected", "ended"] | None = None
+    status: Literal["accepted", "rejected", "ended", "missed"] | None = None
     answer: dict | None = None
     candidate: dict | None = None
+    heartbeat: bool = False
 
 
 async def audio_member(connection: asyncpg.Connection, conversation_id: uuid.UUID, user_id: uuid.UUID) -> bool:
@@ -2384,6 +2385,23 @@ async def audio_start_call(
             lock_ids=sorted((str(caller),str(callee)))
             for lock_id in lock_ids:
                 await c.execute("SELECT pg_advisory_xact_lock(hashtext($1::text), 0)",lock_id)
+            # Reconcile abandoned call rows before enforcing the one-active-call rule.
+            # Ringing calls expire after 60 seconds; accepted calls require a client heartbeat.
+            await c.execute("""
+                UPDATE public.mnfg_calls
+                SET status='missed',ended_at=COALESCE(ended_at,now()),updated_at=now()
+                WHERE status='ringing' AND created_at < now()-interval '60 seconds'
+                  AND (caller_id=ANY($1::uuid[]) OR callee_id=ANY($1::uuid[]))
+            """,[caller,callee])
+            await c.execute("""
+                UPDATE public.mnfg_calls
+                SET status='ended',ended_at=COALESCE(ended_at,now()),updated_at=now(),
+                    duration_seconds=CASE WHEN answered_at IS NOT NULL
+                      THEN GREATEST(0,FLOOR(EXTRACT(EPOCH FROM (now()-answered_at)))::integer)
+                      ELSE duration_seconds END
+                WHERE status='accepted' AND updated_at < now()-interval '2 minutes'
+                  AND (caller_id=ANY($1::uuid[]) OR callee_id=ANY($1::uuid[]))
+            """,[caller,callee])
             conversation=await c.fetchval("""
                 SELECT a.conversation_id FROM public.mnfg_conversation_members a
                 JOIN public.mnfg_conversation_members b ON b.conversation_id=a.conversation_id
@@ -2418,11 +2436,19 @@ async def audio_poll_calls(
 ):
     uid=uuid.UUID(current.user_id)
     async with pool.acquire() as c:
-        # Expire unanswered incoming calls so they become durable missed-call records.
+        # Expire unanswered and abandoned calls even when a client has stopped polling.
         await c.execute("""
             UPDATE public.mnfg_calls
             SET status='missed', ended_at=COALESCE(ended_at,now()), updated_at=now()
             WHERE status='ringing' AND created_at < now()-interval '60 seconds'
+        """)
+        await c.execute("""
+            UPDATE public.mnfg_calls
+            SET status='ended',ended_at=COALESCE(ended_at,now()),updated_at=now(),
+                duration_seconds=CASE WHEN answered_at IS NOT NULL
+                  THEN GREATEST(0,FLOOR(EXTRACT(EPOCH FROM (now()-answered_at)))::integer)
+                  ELSE duration_seconds END
+            WHERE status='accepted' AND updated_at < now()-interval '2 minutes'
         """)
         rows=await c.fetch("""
             SELECT id,conversation_id,caller_id,callee_id,status,offer,answer,
@@ -2485,13 +2511,13 @@ async def audio_update_call(
                 raise HTTPException(status_code=404,detail="Call পাওয়া যায়নি।")
             caller_side=uid==row["caller_id"]
             if body.status:
-                allowed=(body.status=="accepted" and not caller_side and row["status"]=="ringing") or (body.status=="rejected" and not caller_side and row["status"]=="ringing") or (body.status=="ended" and row["status"] in ("ringing","accepted"))
+                allowed=(body.status=="accepted" and not caller_side and row["status"]=="ringing") or (body.status=="rejected" and not caller_side and row["status"]=="ringing") or (body.status=="missed" and caller_side and row["status"]=="ringing") or (body.status=="ended" and row["status"] in ("ringing","accepted"))
                 if not allowed: raise HTTPException(status_code=409,detail="Call state পরিবর্তন করা যাচ্ছে না।")
                 await c.execute("""
                     UPDATE public.mnfg_calls
                     SET status=$2,
-                        ended_at=CASE WHEN $2 IN ('ended','rejected') THEN COALESCE(ended_at,now()) ELSE ended_at END,
-                        duration_seconds=CASE WHEN $2='ended' AND answered_at IS NOT NULL
+                        ended_at=CASE WHEN $2 IN ('ended','rejected','missed') THEN COALESCE(ended_at,now()) ELSE ended_at END,
+                        duration_seconds=CASE WHEN $2 IN ('ended','missed') AND answered_at IS NOT NULL
                           THEN GREATEST(0,FLOOR(EXTRACT(EPOCH FROM (now()-answered_at)))::integer)
                           ELSE duration_seconds END,
                         updated_at=now()
@@ -2524,6 +2550,8 @@ async def audio_update_call(
                     logger.info("Audio call answer retry confirmed call_id=%s payload_bytes=%s",cid,answer_bytes)
                 else:
                     raise HTTPException(status_code=409,detail="Call answer গ্রহণ করা যাচ্ছে না।")
+            if body.heartbeat and row["status"]=="accepted":
+                await c.execute("UPDATE public.mnfg_calls SET updated_at=now() WHERE id=$1 AND status='accepted'",cid)
             if body.candidate is not None:
                 column="caller_candidate" if caller_side else "callee_candidate"
                 await c.execute(f"UPDATE public.mnfg_calls SET {column}={column} || $2::jsonb,updated_at=now() WHERE id=$1",cid,json.dumps([body.candidate]))
