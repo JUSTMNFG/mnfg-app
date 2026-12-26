@@ -2048,6 +2048,7 @@ async def audio_member(connection: asyncpg.Connection, conversation_id: uuid.UUI
 async def audio_conversations(
     current: Annotated[CurrentSession, Depends(get_completed_session)],
     pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+    conversation_id: str | None = None,
 ):
     uid = uuid.UUID(current.user_id)
     async with pool.acquire() as c:
@@ -2065,9 +2066,10 @@ async def audio_conversations(
             JOIN public.mnfg_conversation_members mine ON mine.conversation_id=v.id AND mine.user_id=$1
             JOIN public.mnfg_conversation_members theirs ON theirs.conversation_id=v.id AND theirs.user_id<>$1
             JOIN auth.users u ON u.id=theirs.user_id
+            WHERE ($2::text IS NULL OR v.id::text=$2)
             ORDER BY COALESCE((SELECT max(m.created_at) FROM public.mnfg_messages m WHERE m.conversation_id=v.id),v.updated_at) DESC
             LIMIT 100
-        """, uid)
+        """, uid, conversation_id)
     return {"conversations":[dict(x) for x in rows]}
 
 
