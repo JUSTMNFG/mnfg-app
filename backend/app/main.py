@@ -294,16 +294,31 @@ def set_auth_cookie(response: Response, settings: Settings, session_id: str) -> 
     )
 
 
-def supabase_headers(settings: Settings, *, admin: bool = False) -> dict[str, str]:
-    key = (
-        settings.supabase_service_role_key
-        if admin
-        else settings.supabase_publishable_key
-    )
-    headers = {"apikey": key, "Content-Type": "application/json"}
-    if admin:
-        headers["Authorization"] = f"Bearer {settings.supabase_service_role_key}"
+def supabase_admin_headers(
+    settings: Settings,
+    extra_headers: dict[str, str] | None = None,
+) -> dict[str, str]:
+    key = settings.supabase_service_role_key
+    headers = {"apikey": key}
+    if extra_headers:
+        headers.update(extra_headers)
+    # Legacy service_role keys are JWTs and must also be sent as Bearer tokens.
+    # New sb_secret_ keys are opaque API keys and must only use the apikey header.
+    if key.startswith("eyJ"):
+        headers["Authorization"] = f"Bearer {key}"
     return headers
+
+
+def supabase_headers(settings: Settings, *, admin: bool = False) -> dict[str, str]:
+    if admin:
+        return supabase_admin_headers(
+            settings,
+            {"Content-Type": "application/json"},
+        )
+    return {
+        "apikey": settings.supabase_publishable_key,
+        "Content-Type": "application/json",
+    }
 
 
 async def supabase_request(
@@ -611,11 +626,10 @@ async def post_image_signed_url(
     try:
         response = await http.post(
             f"{settings.supabase_url}/storage/v1/object/sign/{POST_IMAGES_BUCKET}/{encoded_path}",
-            headers={
-                "apikey": settings.supabase_service_role_key,
-                "Authorization": f"Bearer {settings.supabase_service_role_key}",
-                "Content-Type": "application/json",
-            },
+            headers=supabase_admin_headers(
+                settings,
+                {"Content-Type": "application/json"},
+            ),
             json={"expiresIn": 86400},
         )
     except httpx.HTTPError as exc:
@@ -2329,7 +2343,10 @@ async def audio_upload_image_message(
     try:
         response=await http.post(
             f"{settings.supabase_url}/storage/v1/object/{POST_IMAGES_BUCKET}/{encoded_path}",
-            headers={"apikey":settings.supabase_service_role_key,"Authorization":f"Bearer {settings.supabase_service_role_key}","Content-Type":mime_type,"x-upsert":"false"},
+            headers=supabase_admin_headers(
+                settings,
+                {"Content-Type": mime_type, "x-upsert": "false"},
+            ),
             content=content,
         )
     except httpx.HTTPError:
@@ -2368,7 +2385,7 @@ async def audio_upload_image_message(
                 )
     except Exception:
         try:
-            await http.delete(f"{settings.supabase_url}/storage/v1/object/{POST_IMAGES_BUCKET}/{encoded_path}",headers={"apikey":settings.supabase_service_role_key,"Authorization":f"Bearer {settings.supabase_service_role_key}"})
+            await http.delete(f"{settings.supabase_url}/storage/v1/object/{POST_IMAGES_BUCKET}/{encoded_path}",headers=supabase_admin_headers(settings))
         except httpx.HTTPError:
             logger.exception("Could not clean up orphaned audio image.")
         raise
@@ -2744,11 +2761,10 @@ async def voice_signed_url(http: httpx.AsyncClient, settings: Settings, storage_
     try:
         response = await http.post(
             f"{settings.supabase_url}/storage/v1/object/sign/{VOICE_BUCKET}/{encoded_path}",
-            headers={
-                "apikey": settings.supabase_service_role_key,
-                "Authorization": f"Bearer {settings.supabase_service_role_key}",
-                "Content-Type": "application/json",
-            },
+            headers=supabase_admin_headers(
+                settings,
+                {"Content-Type": "application/json"},
+            ),
             json={"expiresIn": 3600},
         )
     except httpx.HTTPError:
@@ -2808,12 +2824,10 @@ async def audio_upload_voice_message(
     try:
         response = await http.post(
             f"{settings.supabase_url}/storage/v1/object/{VOICE_BUCKET}/{encoded_path}",
-            headers={
-                "apikey": settings.supabase_service_role_key,
-                "Authorization": f"Bearer {settings.supabase_service_role_key}",
-                "Content-Type": mime_type,
-                "x-upsert": "false",
-            },
+            headers=supabase_admin_headers(
+                settings,
+                {"Content-Type": mime_type, "x-upsert": "false"},
+            ),
             content=audio_bytes,
         )
     except httpx.HTTPError:
@@ -2838,10 +2852,7 @@ async def audio_upload_voice_message(
         try:
             await http.delete(
                 f"{settings.supabase_url}/storage/v1/object/{VOICE_BUCKET}/{encoded_path}",
-                headers={
-                    "apikey": settings.supabase_service_role_key,
-                    "Authorization": f"Bearer {settings.supabase_service_role_key}",
-                },
+                headers=supabase_admin_headers(settings),
             )
         except httpx.HTTPError:
             logger.exception("Could not clean up orphaned voice object.")
