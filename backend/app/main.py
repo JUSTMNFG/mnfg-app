@@ -72,6 +72,7 @@ class Settings:
     supabase_url: str
     supabase_publishable_key: str
     supabase_service_role_key: str
+    supabase_auth_admin_jwt: str
     database_url: str
     session_secret_key: str
     resend_api_key: str
@@ -118,6 +119,9 @@ def get_settings() -> Settings:
         supabase_url=required["SUPABASE_URL"].rstrip("/"),
         supabase_publishable_key=required["SUPABASE_PUBLISHABLE_KEY"],
         supabase_service_role_key=required["SUPABASE_SERVICE_ROLE_KEY"],
+        # Legacy service_role JWT is needed only by Supabase Auth admin routes.
+        # Keep it optional at startup so the API can boot before Render is configured.
+        supabase_auth_admin_jwt=os.getenv("SUPABASE_AUTH_ADMIN_JWT", "").strip(),
         database_url=required["DATABASE_URL"],
         session_secret_key=required["SESSION_SECRET_KEY"],
         # Resend credentials are optional at startup so the service can deploy
@@ -331,11 +335,34 @@ async def supabase_request(
     json_body: dict | None = None,
 ) -> dict:
     url = f"{settings.supabase_url}{path}"
+    headers = supabase_headers(settings, admin=admin)
+
+    # Supabase Auth /admin/* routes still require a JWT with the service_role
+    # claim in Authorization. A new sb_secret_ API key is opaque (not a JWT),
+    # so it must stay in apikey and a separate legacy service_role JWT is used
+    # only as the Auth Admin Bearer credential.
+    if admin and path.startswith("/auth/v1/admin/"):
+        auth_admin_jwt = settings.supabase_auth_admin_jwt
+        if not auth_admin_jwt and settings.supabase_service_role_key.startswith("eyJ"):
+            # Backward compatibility when the existing setting still contains
+            # the legacy service_role JWT.
+            auth_admin_jwt = settings.supabase_service_role_key
+        if not auth_admin_jwt:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=(
+                    "Supabase Auth Admin requires the backend-only "
+                    "SUPABASE_AUTH_ADMIN_JWT Render environment variable "
+                    "containing the legacy service_role JWT."
+                ),
+            )
+        headers["Authorization"] = f"Bearer {auth_admin_jwt}"
+
     try:
         response = await http.request(
             method,
             url,
-            headers=supabase_headers(settings, admin=admin),
+            headers=headers,
             json=json_body,
         )
     except httpx.HTTPError:
