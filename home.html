@@ -182,7 +182,7 @@
           <textarea id="postContent" maxlength="5000" dir="auto" data-i18n-placeholder="postWrite" placeholder="Write a post..."></textarea>
           <div class="post-photo-tools">
             <label class="post-photo-picker" for="postImageInput"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h3l1.5-2h7l1.5 2h3A1.5 1.5 0 0 1 21.5 9v9a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 18V9A1.5 1.5 0 0 1 4 7.5Z"/><circle cx="12" cy="13.5" r="3.5"/></svg><span data-i18n="postAddPhoto">Add photo</span></label>
-            <input id="postImageInput" type="file" accept="image/jpeg,image/png,image/webp">
+            <input id="postImageInput" type="file" accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.avif,.heic,.heif">
           </div>
           <div class="post-image-preview" id="postImagePreview" hidden>
             <img id="postImagePreviewImg" alt="Image preview">
@@ -446,22 +446,48 @@
     quickPhotoButton.addEventListener('click',()=>imageInput.click());
     imageInput.addEventListener('change',()=>{
       const file=imageInput.files?.[0];if(!file){clearImage();return;}
-      if(!['image/jpeg','image/png','image/webp'].includes(file.type)){clearImage();alert('শুধু JPG, PNG অথবা WebP ছবি নির্বাচন করুন।');return;}
+      const looksLikeImage=(file.type||'').toLowerCase().startsWith('image/')||/\\.(jpe?g|png|webp|gif|bmp|avif|heic|heif|tiff?)$/i.test(file.name||'');
+      if(!looksLikeImage){clearImage();alert('একটি বৈধ ছবি নির্বাচন করুন। JPG, PNG ও WebP-সহ প্রচলিত image format সমর্থিত।');return;}
       expandComposer();selectedImage=file;if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=URL.createObjectURL(file);previewImage.src=previewUrl;preview.hidden=false;updatePublishState();
     });
     removeImage.addEventListener('click',clearImage);
-    const compressImage=async file=>{
-      let bitmap;
-      try{bitmap=await createImageBitmap(file);}catch(_){throw Error('ছবিটি খোলা যায়নি। অন্য ছবি নির্বাচন করুন।');}
-      const scale=Math.min(1,1920/bitmap.width,1920/bitmap.height);
-      const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
-      const context=canvas.getContext('2d',{alpha:false});if(!context){bitmap.close?.();throw Error('ছবি প্রস্তুত করা যায়নি।');}
-      context.fillStyle='#ffffff';context.fillRect(0,0,canvas.width,canvas.height);context.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();
-      for(const quality of [0.86,0.78,0.70,0.62,0.54]){
-        const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',quality));
-        if(blob&&blob.size<=4.5*1024*1024)return blob;
+    const loadImageElement=file=>new Promise((resolve,reject)=>{
+      const url=URL.createObjectURL(file),image=new Image();
+      image.onload=()=>{URL.revokeObjectURL(url);if(image.naturalWidth>0&&image.naturalHeight>0)resolve({image,width:image.naturalWidth,height:image.naturalHeight,close(){}});else reject(Error('ছবির dimension পড়া যায়নি।'));};
+      image.onerror=()=>{URL.revokeObjectURL(url);reject(Error('এই browser ছবিটির format বা encoding decode করতে পারছে না। JPG, PNG অথবা WebP-তে save করে আবার চেষ্টা করুন।'));};
+      image.src=url;
+    });
+    const decodeImage=async file=>{
+      if(typeof createImageBitmap==='function'){
+        try{return await createImageBitmap(file,{imageOrientation:'from-image'});}catch(_){}
       }
-      throw Error('ছবির আকার কমানো যায়নি। ছোট ছবি নির্বাচন করুন।');
+      return loadImageElement(file);
+    };
+    const canvasBlob=(canvas,type,quality)=>new Promise(resolve=>canvas.toBlob(resolve,type,quality));
+    const compressImage=async file=>{
+      let source;
+      try{source=await decodeImage(file);}catch(error){throw Error(error?.message||'ছবিটি খোলা যায়নি। অন্য ছবি নির্বাচন করুন।');}
+      const originalWidth=source.width||source.naturalWidth,originalHeight=source.height||source.naturalHeight;
+      if(!originalWidth||!originalHeight){source.close?.();throw Error('ছবির dimension পড়া যায়নি। অন্য ছবি নির্বাচন করুন।');}
+      let maxDimension=1920, output=null;
+      try{
+        for(let resizeAttempt=0;resizeAttempt<4&&!output;resizeAttempt++){
+          const scale=Math.min(1,maxDimension/originalWidth,maxDimension/originalHeight);
+          const canvas=document.createElement('canvas');
+          canvas.width=Math.max(1,Math.round(originalWidth*scale));canvas.height=Math.max(1,Math.round(originalHeight*scale));
+          const context=canvas.getContext('2d',{alpha:false});
+          if(!context)throw Error('ছবি প্রস্তুত করার জন্য Canvas চালু করা যায়নি।');
+          context.fillStyle='#ffffff';context.fillRect(0,0,canvas.width,canvas.height);
+          context.drawImage(source,0,0,canvas.width,canvas.height);
+          for(const quality of [0.88,0.80,0.72,0.64,0.56,0.48]){
+            const blob=await canvasBlob(canvas,'image/webp',quality);
+            if(blob&&blob.type==='image/webp'&&blob.size<=4.5*1024*1024){output=blob;break;}
+          }
+          canvas.width=0;canvas.height=0;maxDimension=Math.round(maxDimension*0.78);
+        }
+      }finally{source.close?.();}
+      if(!output)throw Error('ছবিটি WebP-তে compress করা যায়নি। JPG, PNG অথবা WebP ফাইলে save করে আবার চেষ্টা করুন।');
+      return output;
     };
     input.addEventListener('input',()=>{count.textContent=input.value.length+' / 5000';updatePublishState();});
     form.addEventListener('submit',async e=>{
