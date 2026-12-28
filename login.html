@@ -70,6 +70,7 @@ const APP_VERSION = '1.0.0';
 const VERSION_FILE = './version.json';
 let registrationOtpVerified = false;
 let registrationEmailVerified = '';
+let registrationInProgress = false;
 
 const $ = id => document.getElementById(id);
 function setStatus(message, error=false) {
@@ -173,25 +174,13 @@ $('sendOtpBtn').addEventListener('click', async () => {
   finally { setBusy(false); }
 });
 
-$('verifyOtpBtn').addEventListener('click', async () => {
-  const email = $('r_id').value.trim().toLowerCase(), otp = $('r_otp').value.trim();
-  if (!validGmail(email) || !validSixDigits(otp)) return setStatus(statusText('invalidEmail'), true);
-  setBusy(true); setStatus(statusText('otpVerifying'));
-  try {
-    await apiRequest('/auth/verify-otp', {email, otp, purpose:'register'});
-    registrationOtpVerified = true; registrationEmailVerified = email;
-    $('registerBtn').disabled = false;
-    setStatus(statusText('otpVerified'));
-  } catch (e) {
-    registrationOtpVerified = false; $('registerBtn').disabled = true;
-    setStatus(statusText('otpInvalid'), true);
-  } finally { setBusy(false); }
-});
-
-$('registerBtn').addEventListener('click', async () => {
+async function submitVerifiedRegistration() {
   const email = $('r_id').value.trim().toLowerCase(), password = $('r_pass').value;
+  if (registrationInProgress) return;
   if (!registrationOtpVerified || email !== registrationEmailVerified) return setStatus(statusText('verifyFirst'), true);
   if (!$('r_name').value.trim() || !$('r_addr').value.trim() || !validSixDigits(password)) return setStatus(statusText('fill'), true);
+
+  registrationInProgress = true;
   setBusy(true); setStatus(statusText('creating'));
   try {
     const registered = await apiRequest('/auth/register', {
@@ -204,9 +193,39 @@ $('registerBtn').addEventListener('click', async () => {
     $('r_pass').value = ''; $('r_otp').value = '';
     registrationOtpVerified = false; registrationEmailVerified = '';
     setStatus(statusText('created'));
-  } catch (e) { setStatus(statusText('requestFailed'), true); }
-  finally { setBusy(false); }
+  } catch (e) {
+    const reason = e?.reason || e?.message || 'অজানা কারণে অ্যাকাউন্ট তৈরি হয়নি।';
+    const code = e?.code || 'REGISTER_FAILED';
+    const http = e?.httpStatus ? ' (HTTP ' + e.httpStatus + ')' : '';
+    setStatus('Account তৈরি হয়নি · ' + code + http + ' · ' + reason, true);
+    $('registerBtn').disabled = false;
+  } finally {
+    registrationInProgress = false;
+    setBusy(false);
+    $('registerBtn').disabled = !registrationOtpVerified;
+  }
+}
+
+$('verifyOtpBtn').addEventListener('click', async () => {
+  const email = $('r_id').value.trim().toLowerCase(), otp = $('r_otp').value.trim();
+  if (!validGmail(email) || !validSixDigits(otp)) return setStatus(statusText('invalidEmail'), true);
+  setBusy(true); setStatus(statusText('otpVerifying'));
+  let verified = false;
+  try {
+    await apiRequest('/auth/verify-otp', {email, otp, purpose:'register'});
+    registrationOtpVerified = true; registrationEmailVerified = email;
+    $('registerBtn').disabled = false;
+    setStatus(statusText('otpVerified') + ' · অ্যাকাউন্ট তৈরি হচ্ছে…');
+    verified = true;
+  } catch (e) {
+    registrationOtpVerified = false; $('registerBtn').disabled = true;
+    const reason = e?.reason || e?.message || 'OTP যাচাই করা যায়নি।';
+    setStatus('OTP verification failed · ' + reason, true);
+  } finally { setBusy(false); }
+  if (verified) await submitVerifiedRegistration();
 });
+
+$('registerBtn').addEventListener('click', submitVerifiedRegistration);
 
 $('loginForm').addEventListener('submit', async event => {
   event.preventDefault();
