@@ -466,7 +466,7 @@ async def latest_verified_otp(
 ) -> asyncpg.Record | None:
     return await connection.fetchrow(
         """
-        SELECT id, expires_at, verified_at, consumed_at
+        SELECT id, created_at, expires_at, verified_at, consumed_at
         FROM public.mnfg_auth_otps
         WHERE email = $1
           AND purpose = $2
@@ -1060,46 +1060,95 @@ async def register(
             )
 
     http = get_http(request)
-    try:
-        created = await supabase_request(
-            http,
-            settings,
-            "POST",
-            "/auth/v1/admin/users",
-            admin=True,
-            json_body={
-                "email": email,
-                "password": body.password,
-                "email_confirm": True,
-                "user_metadata": {
-                    "full_name": body.full_name,
-                    "address": body.address,
-                },
-            },
-        )
-    except HTTPException as exc:
-        # Log the actual Supabase Auth response status and message. Never log
-        # passwords, OTP values, API keys, or request headers.
-        logger.error(
-            "Registration Supabase Auth request failed: status=%s email=%s detail=%s",
-            exc.status_code,
-            email,
-            str(exc.detail)[:1000],
-        )
-        raise
 
-    user = created.get("user") or created
-    user_id = user.get("id")
-    if not user_id:
-        logger.error(
-            "Registration Supabase Auth response did not include a user id (email=%s response_keys=%s).",
+    # Recover an interrupted registration safely: if this same verified OTP
+    # was used to create the Auth user moments earlier with matching metadata,
+    # finish that registration instead of attempting a duplicate user create.
+    async with pool.acquire() as connection:
+        existing_user = await connection.fetchrow(
+            """
+            SELECT id, created_at, raw_user_meta_data
+            FROM auth.users
+            WHERE lower(email) = $1
+            LIMIT 1
+            """,
             email,
-            sorted(created.keys()),
         )
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Supabase থেকে User ID পাওয়া যায়নি।",
+
+    if existing_user:
+        existing_metadata = existing_user["raw_user_meta_data"] or {}
+        same_pending_registration = (
+            existing_user["created_at"] >= otp_row["created_at"]
+            and existing_metadata.get("full_name") == body.full_name
+            and existing_metadata.get("address") == body.address
         )
+        if not same_pending_registration:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="এই Gmail দিয়ে আগে থেকেই অ্যাকাউন্ট আছে। Login করুন।",
+            )
+        auth_user_id = str(existing_user["id"])
+        try:
+            # The mailbox OTP was verified, so restore the password submitted
+            # for this still-pending registration before completing its session.
+            await supabase_request(
+                http,
+                settings,
+                "PUT",
+                f"/auth/v1/admin/users/{quote(auth_user_id, safe='')}",
+                admin=True,
+                json_body={"password": body.password},
+            )
+        except HTTPException as exc:
+            logger.error(
+                "Registration retry password finalization failed: status=%s email=%s detail=%s",
+                exc.status_code,
+                email,
+                str(exc.detail)[:1000],
+            )
+            raise
+        user_id = auth_user_id
+    else:
+        try:
+            created = await supabase_request(
+                http,
+                settings,
+                "POST",
+                "/auth/v1/admin/users",
+                admin=True,
+                json_body={
+                    "email": email,
+                    "password": body.password,
+                    "email_confirm": True,
+                    "user_metadata": {
+                        "full_name": body.full_name,
+                        "address": body.address,
+                    },
+                },
+            )
+        except HTTPException as exc:
+            # Log the actual Supabase Auth response status and message. Never log
+            # passwords, OTP values, API keys, or request headers.
+            logger.error(
+                "Registration Supabase Auth request failed: status=%s email=%s detail=%s",
+                exc.status_code,
+                email,
+                str(exc.detail)[:1000],
+            )
+            raise
+
+        user = created.get("user") or created
+        user_id = user.get("id")
+        if not user_id:
+            logger.error(
+                "Registration Supabase Auth response did not include a user id (email=%s response_keys=%s).",
+                email,
+                sorted(created.keys()),
+            )
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="Supabase থেকে User ID পাওয়া যায়নি।",
+            )
 
     # mnfg_auth_sessions.user_id references auth.users(id). Supabase Auth owns
     # that table; never insert directly into auth.users from application code.
