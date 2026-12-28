@@ -37,12 +37,17 @@
     .actions{display:flex;gap:7px;flex:none}
     .reject{border:1px solid #dce6df;border-radius:9px;min-height:35px;padding:0 11px;background:#fff;color:#53675b;font-size:11px;font-weight:800}
     @media(max-width:390px){.person{gap:8px}.avatar{width:38px;height:38px}.secondary,.reject{padding:0 8px;font-size:10px}.primary{padding:0 12px}}
-  </style>
+  
+/* Consistent square navigation controls */
+.nav-square{box-sizing:border-box!important;display:inline-grid!important;place-items:center!important;flex:0 0 42px!important;width:42px!important;min-width:42px!important;height:42px!important;min-height:42px!important;padding:0!important;border:1px solid var(--nav-button-border,#cfe2d4)!important;border-radius:12px!important;background:var(--nav-button-bg,#e5f3e9)!important;color:var(--nav-button-fg,#08783d)!important;box-shadow:none!important;text-shadow:none!important;text-decoration:none!important;line-height:1!important;cursor:pointer!important;-webkit-tap-highlight-color:transparent}
+.nav-square svg{display:block!important;width:21px!important;height:21px!important;fill:none!important;stroke:currentColor!important;stroke-width:2.2!important;stroke-linecap:round!important;stroke-linejoin:round!important}
+.nav-square:active{opacity:.72!important}
+</style>
 </head>
 <body>
   <main class="page">
     <header class="top">
-      <a class="back" href="home.html" aria-label="Back to Home">‹</a>
+      <a class="back nav-square" href="home.html" aria-label="Back to Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a>
       <div><h1>Home Contacts & Friends</h1><p class="subtitle">Home সেকশনের নিজস্ব Friends — Audio Contacts থেকে সম্পূর্ণ আলাদা।</p></div>
     </header>
 
