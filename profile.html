@@ -46,6 +46,18 @@ function put(id,value){el(id).textContent=value||'—'}
 function ageFromBirthdate(value){if(!value)return '—';const b=new Date(value+'T00:00:00');if(Number.isNaN(b.getTime()))return '—';const n=new Date();let age=n.getFullYear()-b.getFullYear();if(n.getMonth()<b.getMonth()||(n.getMonth()===b.getMonth()&&n.getDate()<b.getDate()))age--;return age>=0?String(age):'—'}
 const status=el('profileStatus');
 let savedName='',saveFeedbackTimer=null;
+function renderProfileAvatar(name,photo){
+  const avatar=el('profileAvatar');
+  const initial=(String(name||'').trim()||'U').charAt(0).toUpperCase();
+  avatar.textContent=initial;
+  if(typeof photo==='string'&&photo.startsWith('data:image/')){
+    const img=document.createElement('img');
+    img.alt='Profile photo';img.decoding='async';
+    img.onload=()=>avatar.replaceChildren(img);
+    img.onerror=()=>{avatar.textContent=initial;};
+    img.src=photo;
+  }
+}
 function updateNameFieldState(){
   const input=el('editFullName'),button=el('saveName');
   const current=input.value.trim();
@@ -121,15 +133,7 @@ if(!address)absent.push('address');
 if(absent.length)status.textContent='সার্ভার থেকে কিছু Profile তথ্য আসেনি। অনুপস্থিত key: '+absent.join(', ');
 else status.textContent='';
 profilePhoto=typeof p.profile_photo==='string'?p.profile_photo:'';
-avatar.textContent=(name||'C').charAt(0).toUpperCase();
-if(profilePhoto.startsWith('data:image/')){
-  const img=document.createElement('img');
-  img.alt='Profile photo';
-  img.decoding='async';
-  img.onload=()=>{avatar.replaceChildren(img);};
-  img.onerror=()=>{avatar.textContent=(name||'C').charAt(0).toUpperCase();};
-  img.src=profilePhoto;
-}}catch(error){showError('Error: '+(error.message||'অজানা সমস্যা'));console.error('MNFG Profile load error:',error);}})();
+renderProfileAvatar(name,profilePhoto);}catch(error){showError('Error: '+(error.message||'অজানা সমস্যা'));console.error('MNFG Profile load error:',error);}})();
 async function compressPhoto(file){const url=URL.createObjectURL(file);try{const img=new Image();img.src=url;await img.decode();const scale=Math.min(1,640/Math.max(img.naturalWidth,img.naturalHeight));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.78));if(!blob||blob.size>700000)throw Error('Please choose a smaller photo.');return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=reject;reader.readAsDataURL(blob)})}finally{URL.revokeObjectURL(url)}}
 el('saveName').addEventListener('click',async()=>{
   const button=el('saveName'),name=el('editFullName').value.trim();
@@ -142,7 +146,7 @@ el('saveName').addEventListener('click',async()=>{
     const r=await fetch(API+'/account/profile-name',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({full_name:name})});
     const d=await r.json().catch(()=>({}));
     if(!r.ok||d.updated!==true)throw Error(d.detail||'নাম আপডেট করা যায়নি।');
-    savedName=String(d.full_name||name).trim();el('editFullName').value=savedName;put('profileName',savedName);
+    savedName=String(d.full_name||name).trim();el('editFullName').value=savedName;put('profileName',savedName);renderProfileAvatar(savedName,profilePhoto);
     button.classList.remove('is-saving','is-dirty');button.classList.add('is-saved');button.textContent='Saved';button.disabled=true;
     status.textContent='নাম আপডেট হয়েছে।';
     saveFeedbackTimer=setTimeout(()=>{button.classList.remove('is-saved');button.textContent='Save Name';updateNameFieldState();},2200);
@@ -164,7 +168,7 @@ el('photoInput').addEventListener('change',async()=>{
     const r=await fetch(API+'/account/profile-photo',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({profile_photo:photo})});
     const d=await r.json().catch(()=>({}));
     if(!r.ok||d.updated!==true)throw Error(d.detail||'Profile photo update failed.');
-    profilePhoto=photo;const img=document.createElement('img');img.src=photo;img.alt='Profile photo';el('profileAvatar').replaceChildren(img);
+    profilePhoto=photo;renderProfileAvatar(el('editFullName').value,profilePhoto);
     status.textContent='Profile photo updated.';
     button.classList.remove('photo-selected','photo-uploading');button.classList.add('photo-uploaded');button.textContent='Photo Uploaded ✓';
   }catch(e){
