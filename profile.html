@@ -55,7 +55,11 @@ function updateNameFieldState(){
   button.classList.toggle('is-dirty',!button.disabled);
   if(!button.classList.contains('is-saved')&&!button.classList.contains('is-saving'))button.textContent='Save Name';
 }
-el('editFullName').addEventListener('input',updateNameFieldState);
+el('editFullName').addEventListener('input',()=>{
+  clearTimeout(saveFeedbackTimer);
+  el('saveName').classList.remove('is-saved','is-saving');
+  updateNameFieldState();
+});
 function showError(message){status.textContent=message||'অজানা JavaScript Error';}
 window.addEventListener('error',event=>showError('JavaScript Error: '+(event.message||'Unknown error')));
 window.addEventListener('unhandledrejection',event=>showError('JavaScript Promise Error: '+(event.reason?.message||String(event.reason||'Unknown error'))));
