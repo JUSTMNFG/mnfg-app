@@ -588,17 +588,36 @@ async def create_application_session(
     device_hash = hashlib.sha256(secrets.token_bytes(32)).hexdigest()
 
     async with pool.acquire() as connection:
-        await connection.execute(
-            """
-            INSERT INTO public.mnfg_auth_sessions
-                (id, user_id, device_hash, created_at, last_seen_at, expires_at)
-            VALUES
-                ($1, $2, $3, NOW(), NOW(), 'infinity'::timestamptz)
-            """,
-            session_id,
-            uuid.UUID(user_id),
-            device_hash,
-        )
+        async with connection.transaction():
+            auth_user = await connection.fetchrow(
+                """
+                SELECT id
+                FROM auth.users
+                WHERE id = $1
+                LIMIT 1
+                """,
+                uuid.UUID(user_id),
+            )
+            if not auth_user:
+                logger.error(
+                    "Cannot create application session: Auth user row is missing (user_id=%s).",
+                    user_id,
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Supabase Auth user record was not found; session was not created.",
+                )
+            await connection.execute(
+                """
+                INSERT INTO public.mnfg_auth_sessions
+                    (id, user_id, device_hash, created_at, last_seen_at, expires_at)
+                VALUES
+                    ($1, $2, $3, NOW(), NOW(), 'infinity'::timestamptz)
+                """,
+                session_id,
+                uuid.UUID(user_id),
+                device_hash,
+            )
     return str(session_id)
 
 
@@ -1028,57 +1047,120 @@ async def register(
     email = normalize_email(body.email)
     code_hash = otp_digest(settings, email, "register", body.otp)
 
-    # Consume the verified OTP exactly once, without deleting its row.
+    # Verify that this OTP is valid, but do not consume it yet. If Auth or
+    # session creation fails, the same verified OTP can be retried until expiry.
+    async with pool.acquire() as connection:
+        otp_row = await latest_verified_otp(
+            connection, email, "register", code_hash
+        )
+        if not otp_row:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Registration OTP যাচাই করা হয়নি অথবা মেয়াদ শেষ।",
+            )
+
+    http = get_http(request)
+    try:
+        created = await supabase_request(
+            http,
+            settings,
+            "POST",
+            "/auth/v1/admin/users",
+            admin=True,
+            json_body={
+                "email": email,
+                "password": body.password,
+                "email_confirm": True,
+                "user_metadata": {
+                    "full_name": body.full_name,
+                    "address": body.address,
+                },
+            },
+        )
+    except HTTPException as exc:
+        # Log the actual Supabase Auth response status and message. Never log
+        # passwords, OTP values, API keys, or request headers.
+        logger.error(
+            "Registration Supabase Auth request failed: status=%s email=%s detail=%s",
+            exc.status_code,
+            email,
+            str(exc.detail)[:1000],
+        )
+        raise
+
+    user = created.get("user") or created
+    user_id = user.get("id")
+    if not user_id:
+        logger.error(
+            "Registration Supabase Auth response did not include a user id (email=%s response_keys=%s).",
+            email,
+            sorted(created.keys()),
+        )
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Supabase থেকে User ID পাওয়া যায়নি।",
+        )
+
+    # mnfg_auth_sessions.user_id references auth.users(id). Supabase Auth owns
+    # that table; never insert directly into auth.users from application code.
+    async with pool.acquire() as connection:
+        auth_user = await connection.fetchrow(
+            """
+            SELECT id
+            FROM auth.users
+            WHERE id = $1 AND lower(email) = $2
+            LIMIT 1
+            """,
+            uuid.UUID(str(user_id)),
+            email,
+        )
+    if not auth_user:
+        logger.error(
+            "Registration Auth API returned user_id=%s but auth.users has no matching row (email=%s).",
+            user_id,
+            email,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Supabase Auth user তৈরি হয়েছে বলে response দিয়েছে, কিন্তু auth.users-এ record পাওয়া যায়নি।",
+        )
+
+    session_id = await create_application_session(pool, str(user_id))
+
+    # Consume the OTP only after the Auth user and application session exist.
     async with pool.acquire() as connection:
         async with connection.transaction():
-            otp_row = await latest_verified_otp(
-                connection, email, "register", code_hash
-            )
-            if not otp_row:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Registration OTP যাচাই করা হয়নি অথবা মেয়াদ শেষ।",
-                )
-            await connection.execute(
+            consumed = await connection.fetchrow(
                 """
                 UPDATE public.mnfg_auth_otps
                 SET consumed_at = NOW()
                 WHERE email = $1
                   AND purpose = 'register'
                   AND code_hash = $2
+                  AND verified_at IS NOT NULL
                   AND consumed_at IS NULL
+                  AND expires_at > NOW()
+                RETURNING id
                 """,
                 email,
                 code_hash,
             )
+            if not consumed:
+                # Revoke the just-created session so a concurrent/replayed
+                # registration cannot leave an unconsumed OTP session active.
+                await connection.execute(
+                    """
+                    UPDATE public.mnfg_auth_sessions
+                    SET revoked_at = NOW(), revocation_reason = 'security_action'
+                    WHERE id = $1 AND revoked_at IS NULL
+                    """,
+                    uuid.UUID(session_id),
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Registration OTP ইতিমধ্যে ব্যবহার হয়েছে অথবা মেয়াদ শেষ। আবার OTP নিন।",
+                )
 
-    http = get_http(request)
-    created = await supabase_request(
-        http,
-        settings,
-        "POST",
-        "/auth/v1/admin/users",
-        admin=True,
-        json_body={
-            "email": email,
-            "password": body.password,
-            "email_confirm": True,
-            "user_metadata": {
-                "full_name": body.full_name,
-                "address": body.address,
-            },
-        },
-    )
-
-    user = created.get("user") or created
-    user_id = user.get("id")
-    if not user_id:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Supabase থেকে User ID পাওয়া যায়নি।",
-        )
-
-    session_id = await create_application_session(pool, user_id)
     set_auth_cookie(response, settings, session_id)
 
     return {
