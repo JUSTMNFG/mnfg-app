@@ -8,9 +8,26 @@
 .nav-square{box-sizing:border-box!important;display:inline-grid!important;place-items:center!important;flex:0 0 42px!important;width:42px!important;min-width:42px!important;height:42px!important;min-height:42px!important;padding:0!important;border:1px solid var(--nav-button-border,#cfe2d4)!important;border-radius:12px!important;background:var(--nav-button-bg,#e5f3e9)!important;color:var(--nav-button-fg,#08783d)!important;box-shadow:none!important;text-shadow:none!important;text-decoration:none!important;line-height:1!important;cursor:pointer!important;-webkit-tap-highlight-color:transparent}
 .nav-square svg{display:block!important;width:21px!important;height:21px!important;fill:none!important;stroke:currentColor!important;stroke-width:2.2!important;stroke-linecap:round!important;stroke-linejoin:round!important}
 .nav-square:active{opacity:.72!important}
+
+/* Profile field and action states */
+#editFullName{border:2px solid #d8e5dc;background:#fbfdfb;transition:border-color .18s,background .18s,box-shadow .18s}
+#editFullName.has-value{border-color:#16864a;background:#f1fbf4;box-shadow:0 0 0 2px #16864a18}
+#editFullName:focus{outline:0;border-color:#16864a;box-shadow:0 0 0 3px #16864a20}
+#saveName,#changePhoto{transition:background .18s,color .18s,box-shadow .18s,transform .12s,filter .12s}
+#saveName{background:#aeb8b1;color:#fff;cursor:not-allowed}
+#saveName.is-dirty{background:linear-gradient(90deg,#08783d,#20a653);color:#fff;cursor:pointer}
+#saveName.is-saving{background:#647b6b;color:#fff;cursor:wait}
+#saveName.is-saved{background:#168344;color:#fff;cursor:not-allowed}
+#changePhoto{background:linear-gradient(90deg,#0878b8,#159bd2);color:#fff}
+#changePhoto.photo-selected{background:linear-gradient(90deg,#d97706,#f0a323);color:#fff}
+#changePhoto.photo-uploaded{background:linear-gradient(90deg,#08783d,#20a653);color:#fff}
+#changePhoto.photo-uploading{background:linear-gradient(90deg,#a65b08,#d88916);color:#fff;cursor:wait}
+button:not(:disabled):active,.nav-square:active{transform:scale(.96);filter:brightness(.86)}
+button:disabled{cursor:not-allowed;opacity:1}
+button:focus-visible,.nav-square:focus-visible{outline:3px solid #f4b942;outline-offset:3px}
 </style></head><body class="profile-page"><div class="version-banner">Profile Version 3</div><div class="shell"><header class="top"><div class="brand">MNFG One Line</div><a class="back nav-square" href="settings.html" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a></header><main><p id="profileStatus" class="loading-banner" role="status" aria-live="polite">Loading...</p><section class="hero"><div class="avatar" id="profileAvatar">C</div><h1>Edit Profile</h1><p class="muted" id="profileName">Customer Account</p></section>
 <section class="details" aria-label="Customer information">
-<div class="edit-name"><label for="editFullName">Customer Name</label><input id="editFullName" type="text" maxlength="120" autocomplete="name" required><button class="photo-action" id="saveName" type="button">Save Name</button></div>
+<div class="edit-name"><label for="editFullName">Customer Name</label><input id="editFullName" type="text" maxlength="120" autocomplete="name" required><button class="photo-action" id="saveName" type="button" disabled>Save Name</button></div>
 <div class="detail"><strong data-i18n="email">Gmail Address</strong><span id="vEmail">—</span></div>
 <div class="detail"><strong data-i18n="mobile">Phone Number</strong><span id="vPhone">—</span></div>
 <div class="detail"><strong data-i18n="birthdate">Birthdate</strong><span id="vBirthdate">—</span></div>
@@ -28,6 +45,17 @@ const API='https://mnfg-app.onrender.com',el=id=>document.getElementById(id);let
 function put(id,value){el(id).textContent=value||'—'}
 function ageFromBirthdate(value){if(!value)return '—';const b=new Date(value+'T00:00:00');if(Number.isNaN(b.getTime()))return '—';const n=new Date();let age=n.getFullYear()-b.getFullYear();if(n.getMonth()<b.getMonth()||(n.getMonth()===b.getMonth()&&n.getDate()<b.getDate()))age--;return age>=0?String(age):'—'}
 const status=el('profileStatus');
+let savedName='',saveFeedbackTimer=null;
+function updateNameFieldState(){
+  const input=el('editFullName'),button=el('saveName');
+  const current=input.value.trim();
+  input.classList.toggle('has-value',current.length>0);
+  const changed=current!==savedName;
+  button.disabled=!changed||!current||current.length>120;
+  button.classList.toggle('is-dirty',!button.disabled);
+  if(!button.classList.contains('is-saved')&&!button.classList.contains('is-saving'))button.textContent='Save Name';
+}
+el('editFullName').addEventListener('input',updateNameFieldState);
 function showError(message){status.textContent=message||'অজানা JavaScript Error';}
 window.addEventListener('error',event=>showError('JavaScript Error: '+(event.message||'Unknown error')));
 window.addEventListener('unhandledrejection',event=>showError('JavaScript Promise Error: '+(event.reason?.message||String(event.reason||'Unknown error'))));
@@ -68,7 +96,7 @@ const age=value('age')||ageFromBirthdate(birthdate);
 // Render ordinary text fields first. Never stringify, trim, or place the photo
 // data URI into text; keep the potentially large Base64 value isolated.
 put('profileName',name);
-el('editFullName').value=name;
+el('editFullName').value=name;savedName=name;updateNameFieldState();
 put('vEmail',email);
 put('vPhone',phone);
 put('vBirthdate',birthdate);
@@ -99,9 +127,47 @@ if(profilePhoto.startsWith('data:image/')){
   img.src=profilePhoto;
 }}catch(error){showError('Error: '+(error.message||'অজানা সমস্যা'));console.error('MNFG Profile load error:',error);}})();
 async function compressPhoto(file){const url=URL.createObjectURL(file);try{const img=new Image();img.src=url;await img.decode();const scale=Math.min(1,640/Math.max(img.naturalWidth,img.naturalHeight));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.78));if(!blob||blob.size>700000)throw Error('Please choose a smaller photo.');return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=reject;reader.readAsDataURL(blob)})}finally{URL.revokeObjectURL(url)}}
-el('saveName').addEventListener('click',async()=>{const name=el('editFullName').value.trim();const status=el('profileStatus');if(!name||name.length>120){status.textContent='নাম ১ থেকে ১২০ অক্ষরের মধ্যে লিখুন।';return;}el('saveName').disabled=true;status.textContent='নাম আপডেট হচ্ছে...';try{const r=await fetch(API+'/account/profile-name',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({full_name:name})});const d=await r.json().catch(()=>({}));if(!r.ok||d.updated!==true)throw Error(d.detail||'নাম আপডেট করা যায়নি।');put('profileName',d.full_name);status.textContent='নাম আপডেট হয়েছে।';}catch(e){status.textContent=e.message||'নাম আপডেট করা যায়নি।';}finally{el('saveName').disabled=false;}});
-el('changePhoto').addEventListener('click',()=>el('photoInput').click());
-el('photoInput').addEventListener('change',async()=>{const file=el('photoInput').files?.[0];if(!file)return;el('changePhoto').disabled=true;el('profileStatus').textContent='Updating profile photo...';try{const photo=await compressPhoto(file);const r=await fetch(API+'/account/profile-photo',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({profile_photo:photo})});const d=await r.json().catch(()=>({}));if(!r.ok||d.updated!==true)throw Error(d.detail||'Profile photo update failed.');profilePhoto=photo;const img=document.createElement('img');img.src=photo;img.alt='Profile photo';el('profileAvatar').replaceChildren(img);el('profileStatus').textContent='Profile photo updated.'}catch(e){el('profileStatus').textContent=e.message||'Could not update photo.'}finally{el('changePhoto').disabled=false;el('photoInput').value=''}});
+el('saveName').addEventListener('click',async()=>{
+  const button=el('saveName'),name=el('editFullName').value.trim();
+  if(button.disabled)return;
+  if(!name||name.length>120){status.textContent='নাম ১ থেকে ১২০ অক্ষরের মধ্যে লিখুন।';return;}
+  clearTimeout(saveFeedbackTimer);
+  button.disabled=true;button.classList.remove('is-dirty','is-saved');button.classList.add('is-saving');button.textContent='Saving...';
+  status.textContent='নাম আপডেট হচ্ছে...';
+  try{
+    const r=await fetch(API+'/account/profile-name',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({full_name:name})});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok||d.updated!==true)throw Error(d.detail||'নাম আপডেট করা যায়নি।');
+    savedName=String(d.full_name||name).trim();el('editFullName').value=savedName;put('profileName',savedName);
+    button.classList.remove('is-saving','is-dirty');button.classList.add('is-saved');button.textContent='Saved';button.disabled=true;
+    status.textContent='নাম আপডেট হয়েছে।';
+    saveFeedbackTimer=setTimeout(()=>{button.classList.remove('is-saved');button.textContent='Save Name';updateNameFieldState();},2200);
+  }catch(e){
+    button.classList.remove('is-saving','is-saved');status.textContent=e.message||'নাম আপডেট করা যায়নি।';updateNameFieldState();
+  }
+});
+el('changePhoto').addEventListener('click',()=>{
+  if(el('changePhoto').disabled)return;
+  el('photoInput').click();
+});
+el('photoInput').addEventListener('change',async()=>{
+  const file=el('photoInput').files?.[0],button=el('changePhoto');
+  if(!file)return;
+  button.classList.remove('photo-uploaded');button.classList.add('photo-selected');button.textContent='Photo Selected — Uploading...';
+  button.disabled=true;button.classList.add('photo-uploading');status.textContent='Updating profile photo...';
+  try{
+    const photo=await compressPhoto(file);
+    const r=await fetch(API+'/account/profile-photo',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({profile_photo:photo})});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok||d.updated!==true)throw Error(d.detail||'Profile photo update failed.');
+    profilePhoto=photo;const img=document.createElement('img');img.src=photo;img.alt='Profile photo';el('profileAvatar').replaceChildren(img);
+    status.textContent='Profile photo updated.';
+    button.classList.remove('photo-selected','photo-uploading');button.classList.add('photo-uploaded');button.textContent='Photo Uploaded ✓';
+  }catch(e){
+    status.textContent=e.message||'Could not update photo.';
+    button.classList.remove('photo-uploading');button.classList.add('photo-selected');button.textContent='Photo Selected — Retry';
+  }finally{button.disabled=false;el('photoInput').value='';}
+});
 window.MNFGI18N?.apply();
 </script>  <script src="central-notifications.js?v=1"></script>
   <script src="presence-heartbeat.js?v=1"></script>
