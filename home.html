@@ -93,7 +93,7 @@
     .post-image-preview[hidden]{display:none}
     .post-image-preview img{display:block;width:100%;height:clamp(140px,32vh,220px);max-width:100%;margin:auto;border-radius:8px;object-fit:cover}
     .post-image-remove{margin-top:8px;border:0;border-radius:8px;background:#fff0ef;color:#b42318;padding:7px 10px;font-size:12px;font-weight:800;cursor:pointer}
-    .post-feed-image{display:block;width:100%;max-height:560px;margin-top:10px;border-radius:12px;object-fit:contain;background:#f4f7f4}
+    .post-feed-image{display:block;width:100%;height:auto;aspect-ratio:4/3;max-height:560px;margin-top:10px;border-radius:12px;object-fit:contain;background:#f4f7f4}
     .post-composer-footer{display:flex;justify-content:flex-end;align-items:center;gap:10px}
     .post-count{margin-right:auto;color:#718477;font-size:11px}
     .post-publish{border:0;border-radius:10px;background:#08783d;color:#fff;font-weight:800;padding:10px 20px;cursor:pointer}
@@ -388,19 +388,29 @@
             if(!commentsList.querySelector('.post-comment')){const empty=document.createElement('p');empty.className='post-comments-empty';empty.textContent='No comments yet.';commentsList.append(empty);}
           }catch(_){button.disabled=false;alert('কমেন্ট ডিলিট করা যায়নি। আবার চেষ্টা করুন।');}
         };
+        const renderComments=result=>{
+          commentsList.replaceChildren();
+          (result.comments||[]).forEach(comment=>commentsList.append(renderComment(comment,deleteComment)));
+          if(!(result.comments||[]).length){const empty=document.createElement('p');empty.className='post-comments-empty';empty.textContent='No comments yet.';commentsList.append(empty);}
+          commentsLoaded=true;
+        };
         const loadComments=async()=>{
-          if(commentsLoaded||commentsLoading)return;commentsLoading=true;commentsList.replaceChildren();
-          const status=document.createElement('p');status.className='post-comments-status';status.textContent='Loading comments...';commentsList.append(status);
+          if(commentsLoaded||commentsLoading)return;
+          commentsLoading=true;
+          const commentCacheKey='home:comments:'+p.id;
           try{
-            const response=await fetch(api+'/posts/'+encodeURIComponent(p.id)+'/comments',{credentials:'include',headers:{Accept:'application/json'}});
-            if(response.status===401){location.replace('login.html');return;}
-            if(!response.ok)throw Error();
-            const result=await response.json();commentsList.replaceChildren();
-            (result.comments||[]).forEach(comment=>commentsList.append(renderComment(comment,deleteComment)));
-            if(!(result.comments||[]).length){const empty=document.createElement('p');empty.className='post-comments-empty';empty.textContent='No comments yet.';commentsList.append(empty);}
-            commentsLoaded=true;
-          }catch(_){commentsList.replaceChildren();const error=document.createElement('p');error.className='post-comments-status';error.textContent='Comments load করা যায়নি। আবার চেষ্টা করুন।';commentsList.append(error);}
-          finally{commentsLoading=false;}
+            const cachedComments=await MNFGCache.get(commentCacheKey);
+            if(cachedComments)renderComments(cachedComments);
+            const fresh=await MNFGCache.cacheFirst(commentCacheKey,async()=>{
+              const response=await fetch(api+'/posts/'+encodeURIComponent(p.id)+'/comments',{credentials:'include',headers:{Accept:'application/json'}});
+              if(response.status===401){location.replace('login.html');return {comments:[]};}
+              if(!response.ok)throw Error();
+              return await response.json();
+            },renderComments,()=>{});
+            if(fresh)renderComments(fresh);
+          }catch(_){
+            if(!commentsLoaded){const error=document.createElement('p');error.className='post-comments-status';error.textContent='কমেন্ট পাওয়া যাচ্ছে না।';commentsList.append(error);}
+          }finally{commentsLoading=false;}
         };
         commentButton.addEventListener('click',()=>{panel.hidden=!panel.hidden;if(!panel.hidden){loadComments();commentInput.focus();}});
         commentForm.addEventListener('submit',async event=>{
