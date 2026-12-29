@@ -68,86 +68,109 @@
     </section>
   </main>
 
+  <script src="mnfg-cache.js?v=1"></script>
   <script>
     const API="https://mnfg-app.onrender.com";
     const $=id=>document.getElementById(id);
     async function api(path,options={}){
-      const response=await fetch(API+path,{credentials:"include",cache:"no-store",headers:{Accept:"application/json",...(options.body?{"Content-Type":"application/json"}:{}),...(options.headers||{})},...options});
-      const data=await response.json().catch(()=>({}));
-      if(!response.ok)throw Error(data.detail||data.message||("Request failed (HTTP "+response.status+")"));
-      return data;
+      const method=(options.method||"GET").toUpperCase();
+      const run=async()=>{
+        const response=await fetch(API+path,{credentials:"include",cache:"no-store",headers:{Accept:"application/json",...(options.body?{"Content-Type":"application/json"}:{}),...(options.headers||{})},...options});
+        const data=await response.json().catch(()=>({}));
+        if(!response.ok)throw Object.assign(Error(data.detail||data.message||("Request failed (HTTP "+response.status+")")),{status:response.status});
+        return data;
+      };
+      return method==="GET"&&window.MNFGCache?.init?MNFGCache.dedupe("GET:"+path,run):run();
     }
     function personNode(person,subtitle,buttonText,handler,disabled=false,extraButton=null){
       const row=document.createElement("div");row.className="person";
       const avatar=document.createElement("div");avatar.className="avatar";
-      if(person.profile_photo||person.sender_photo){const img=document.createElement("img");img.alt="";img.src=person.profile_photo||person.sender_photo;avatar.append(img)}
+      const photo=person.profile_photo||person.sender_photo;
+      if(photo){const img=document.createElement("img");img.alt="";img.loading="lazy";img.decoding="async";img.src=photo;avatar.append(img)}
       else avatar.textContent=(person.full_name||person.sender_name||"M").trim().charAt(0).toUpperCase()||"M";
       const info=document.createElement("div");info.className="person-info";
       const name=document.createElement("span");name.className="person-name";name.textContent=person.full_name||person.sender_name||"MNFG User";
       const meta=document.createElement("span");meta.className="person-meta";meta.textContent=subtitle||"";
       info.append(name,meta);row.append(avatar,info);
-      if(buttonText){const button=document.createElement("button");button.className="secondary";button.type="button";button.textContent=buttonText;button.disabled=disabled;button.addEventListener("click",handler);row.append(button)}
+      if(buttonText){const button=document.createElement("button");button.className="secondary";button.type="button";button.textContent=buttonText;button.disabled=disabled;button.addEventListener("click",()=>handler?.(button));row.append(button)}
       if(extraButton)row.append(extraButton);
       return row;
     }
     function showState(target,message,isError=false){target.replaceChildren();const el=document.createElement("div");el.className="state"+(isError?" error":"");el.textContent=message;target.append(el)}
+    function renderPeople(data){
+      const root=$("peopleList"),people=Array.isArray(data.people)?data.people:[];
+      $("peopleCount").textContent=String(people.length);root.replaceChildren();
+      if(!people.length){showState(root,"কোনো মানুষ পাওয়া যায়নি।");return}
+      people.forEach(person=>{
+        let label="Add Friend",disabled=false,extraButton=null;
+        const handler=button=>{
+          button.textContent="Request Sent";button.disabled=true;
+          api("/home-friends/requests",{method:"POST",body:JSON.stringify({recipient_user_id:person.id})})
+            .then(()=>refreshAll(false)).catch(e=>{button.textContent="Add Friend";button.disabled=false;alert(e.message)});
+        };
+        if(person.is_friend){
+          label="Friends";disabled=true;extraButton=document.createElement("button");extraButton.type="button";extraButton.className="reject";extraButton.textContent="Remove Friend";
+          extraButton.addEventListener("click",async()=>{if(!confirm("এই Home Friend-কে বাতিল করতে চান?"))return;extraButton.disabled=true;const row=extraButton.closest(".person");row?.remove();api("/home-friends/"+encodeURIComponent(person.id),{method:"DELETE"}).then(()=>refreshAll(false)).catch(e=>{alert(e.message);refreshAll(false)})});
+        }else if(person.request_sent){
+          label="Request Sent";disabled=true;extraButton=document.createElement("button");extraButton.type="button";extraButton.className="reject";extraButton.textContent="Cancel Request";
+          extraButton.addEventListener("click",async()=>{if(!confirm("পাঠানো Home Friend Request বাতিল করতে চান?"))return;extraButton.disabled=true;extraButton.closest(".person")?.remove();api("/home-friends/requests/sent/"+encodeURIComponent(person.request_id),{method:"DELETE"}).then(()=>refreshAll(false)).catch(e=>{alert(e.message);refreshAll(false)})});
+        }else if(person.request_received){label="Request Received";disabled=true}
+        root.append(personNode(person,"MNFG One Line user",label,handler,disabled,extraButton));
+      });
+    }
+    function renderRequests(data){
+      const root=$("requestList"),items=Array.isArray(data.requests)?data.requests:[];
+      $("requestCount").textContent=String(items.length);root.replaceChildren();
+      if(!items.length){showState(root,"এখনো কোনো Friend Request আসেনি।");return}
+      items.forEach(request=>{
+        const actions=document.createElement("div");actions.className="actions";
+        const accept=document.createElement("button");accept.type="button";accept.className="primary";accept.textContent="Accept";
+        const reject=document.createElement("button");reject.type="button";reject.className="reject";reject.textContent="Reject";
+        const finish=(method,suffix)=>{const row=actions.closest(".person");row?.remove();accept.disabled=reject.disabled=true;api("/home-friends/requests/"+encodeURIComponent(request.id)+suffix,{method}).then(()=>refreshAll(false)).catch(e=>{alert(e.message);refreshAll(false)})};
+        accept.addEventListener("click",()=>finish("POST","/accept"));reject.addEventListener("click",()=>finish("DELETE",""));
+        actions.append(accept,reject);root.append(personNode(request,"আপনাকে Home Friend Request পাঠিয়েছেন","",null,false,actions));
+      });
+    }
+    function renderFriends(data){
+      const root=$("friendList"),items=Array.isArray(data.friends)?data.friends:[];
+      $("friendCount").textContent=String(items.length);root.replaceChildren();
+      if(!items.length){showState(root,"এখনো আপনার কোনো Home Friend নেই।");return}
+      items.forEach(friend=>root.append(personNode(friend,"আপনার Home Friend","",null,true)));
+    }
+    async function cachedList(key,path,render,emptyText){
+      return MNFGCache.cacheFirst(key,()=>api(path),render,()=>showState($(key.includes("people")?"peopleList":key.includes("incoming")?"requestList":"friendList"),emptyText));
+    }
     async function loadPeople(query=""){
-      const root=$("peopleList");showState(root,"তালিকা লোড হচ্ছে…");
-      try{
-        const data=await api("/home-friends/people"+(query?"?q="+encodeURIComponent(query):""));
-        $("peopleCount").textContent=String(data.people.length);root.replaceChildren();
-        if(!data.people.length){showState(root,"কোনো মানুষ পাওয়া যায়নি।");return}
-        data.people.forEach(person=>{
-          let label="Add Friend",disabled=false,handler=async button=>{
-            button.disabled=true;
-            try{await api("/home-friends/requests",{method:"POST",body:JSON.stringify({recipient_user_id:person.id})});await refreshAll();}catch(e){alert(e.message);button.disabled=false}
-          };
-          let extraButton=null;
-          if(person.is_friend){
-            label="Friends";disabled=true;
-            extraButton=document.createElement("button");extraButton.type="button";extraButton.className="reject";extraButton.textContent="Remove Friend";
-            extraButton.addEventListener("click",async()=>{if(!confirm("এই Home Friend-কে বাতিল করতে চান?"))return;extraButton.disabled=true;try{await api("/home-friends/"+encodeURIComponent(person.id),{method:"DELETE"});await refreshAll();}catch(e){alert(e.message);extraButton.disabled=false}});
-          }else if(person.request_sent){
-            label="Request Sent";disabled=true;
-            extraButton=document.createElement("button");extraButton.type="button";extraButton.className="reject";extraButton.textContent="Cancel Request";
-            extraButton.addEventListener("click",async()=>{if(!confirm("পাঠানো Home Friend Request বাতিল করতে চান?"))return;extraButton.disabled=true;try{await api("/home-friends/requests/sent/"+encodeURIComponent(person.request_id),{method:"DELETE"});await refreshAll();}catch(e){alert(e.message);extraButton.disabled=false}});
-          }else if(person.request_received){label="Request Received";disabled=true}
-          const row=personNode(person,"MNFG One Line user",label,function(){handler(this)},disabled,extraButton);
-          root.append(row);
-        });
-      }catch(e){$("peopleCount").textContent="0";showState(root,e.message,true)}
+      const key="home-friends:people:"+query;
+      try{await cachedList(key,"/home-friends/people"+(query?"?q="+encodeURIComponent(query):""),renderPeople,"তালিকা লোড হচ্ছে…")}
+      catch(e){if(e.status===401||e.status===403){location.replace("login.html");return}showState($("peopleList"),e.message,true)}
     }
     async function loadRequests(){
-      const root=$("requestList");showState(root,"Friend Request লোড হচ্ছে…");
-      try{
-        const data=await api("/home-friends/requests/incoming");$("requestCount").textContent=String(data.requests.length);root.replaceChildren();
-        if(!data.requests.length){showState(root,"এখনো কোনো Friend Request আসেনি।");return}
-        data.requests.forEach(request=>{
-          const accept=document.createElement("button");accept.type="button";accept.className="primary";accept.textContent="Accept";
-          accept.addEventListener("click",async()=>{accept.disabled=true;try{await api("/home-friends/requests/"+encodeURIComponent(request.id)+"/accept",{method:"POST"});await refreshAll()}catch(e){alert(e.message);accept.disabled=false}});
-          const reject=document.createElement("button");reject.type="button";reject.className="reject";reject.textContent="Reject";
-          reject.addEventListener("click",async()=>{reject.disabled=true;try{await api("/home-friends/requests/"+encodeURIComponent(request.id),{method:"DELETE"});await refreshAll()}catch(e){alert(e.message);reject.disabled=false}});
-          const actions=document.createElement("div");actions.className="actions";actions.append(accept,reject);
-          root.append(personNode(request,"আপনাকে Home Friend Request পাঠিয়েছেন","",null,false,actions));
-        });
-      }catch(e){$("requestCount").textContent="0";showState(root,e.message,true)}
+      try{await cachedList("home-friends:incoming","/home-friends/requests/incoming",renderRequests,"Friend Request লোড হচ্ছে…")}
+      catch(e){showState($("requestList"),e.message,true)}
     }
     async function loadFriends(){
-      const root=$("friendList");showState(root,"Friends লোড হচ্ছে…");
-      try{
-        const data=await api("/home-friends/list");$("friendCount").textContent=String(data.friends.length);root.replaceChildren();
-        if(!data.friends.length){showState(root,"এখনো আপনার কোনো Home Friend নেই।");return}
-        data.friends.forEach(friend=>root.append(personNode(friend,"আপনার Home Friend","","",true)));
-      }catch(e){$("friendCount").textContent="0";showState(root,e.message,true)}
+      try{await cachedList("home-friends:list","/home-friends/list",renderFriends,"Friends লোড হচ্ছে…")}
+      catch(e){showState($("friendList"),e.message,true)}
     }
-    async function refreshAll(){await Promise.all([loadPeople($("peopleQuery").value.trim()),loadRequests(),loadFriends()])}
+    async function refreshAll(showLoading=true){
+      const tasks=[loadPeople($("peopleQuery").value.trim()),loadRequests(),loadFriends()];
+      await Promise.allSettled(tasks);
+    }
     $("peopleSearch").addEventListener("submit",event=>{event.preventDefault();loadPeople($("peopleQuery").value.trim())});
     (async()=>{
-      try{const auth=await api("/auth/me");if(!auth.profile_complete){location.replace("account-complete.html");return}await refreshAll()}
-      catch(e){if(/401|403/.test(e.message)){location.replace("login.html");return}showState($("peopleList"),e.message,true);showState($("requestList"),"লগইন যাচাই করা যায়নি।",true);showState($("friendList"),"লগইন যাচাই করা যায়নি।",true)}
+      try{
+        const auth=await api("/auth/me");
+        if(!auth.profile_complete){location.replace("account-complete.html");return}
+        MNFGCache.init(auth.user?.id||auth.id);
+        if(!MNFGCache.init(auth.user?.id||auth.id))throw Error("Account identity পাওয়া যায়নি।");
+        await refreshAll();
+      }catch(e){
+        if(e.status===401||e.status===403){location.replace("login.html");return}
+        showState($("peopleList"),e.message,true);showState($("requestList"),"লগইন যাচাই করা যায়নি।",true);showState($("friendList"),"লগইন যাচাই করা যায়নি।",true);
+      }
     })();
-  </script>
-  <script src="central-notifications.js?v=1"></script>
+  </script>  <script src="central-notifications.js?v=1"></script>
   <script src="presence-heartbeat.js?v=1"></script>
 </body>
 </html>
