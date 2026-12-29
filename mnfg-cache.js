@@ -154,7 +154,7 @@
   }
 
   window.MNFGCache = {
-    init(id) { accountId = String(id || ""); return !!accountId; },
+    init(id) { accountId = String(id || ""); try { if (accountId) localStorage.setItem("mnfg_cache_account", accountId); else accountId = localStorage.getItem("mnfg_cache_account") || ""; } catch (_) {} return !!accountId; },
     get, set, remove, dedupe, cacheFirst, rememberPage, getLastPage, trackPage,
     isFresh: async (key, ttlMs = 15000) => { const id = fullKey(key); await get(key); return Date.now() - (updatedAt.get(id) || 0) < ttlMs; },
     clearAll: async () => {
