@@ -35,7 +35,6 @@
     if (!value || typeof value !== "object") return value;
     const out = {};
     for (const [key, item] of Object.entries(value)) {
-      if (typeof item === "string" && /^data:image\//i.test(item)) continue;
       out[key] = clean(item);
     }
     return out;
@@ -130,9 +129,33 @@
     });
   }
 
+  function rememberPage(url = location.pathname + location.search) {
+    try { localStorage.setItem("mnfg_last_page", String(url || "home.html")); } catch (_) {}
+  }
+  function getLastPage(fallback = "home.html") {
+    try {
+      const saved = localStorage.getItem("mnfg_last_page") || "";
+      const parsed = new URL(saved, location.href);
+      return parsed.origin === location.origin && !/login|account-complete/.test(parsed.pathname)
+        ? parsed.pathname.split("/").pop() + parsed.search : fallback;
+    } catch (_) { return fallback; }
+  }
+  function trackPage() {
+    rememberPage();
+    document.addEventListener("click", event => {
+      const link = event.target.closest?.("a[href]");
+      if (!link || link.target === "_blank" || link.hasAttribute("download")) return;
+      try {
+        const target = new URL(link.href, location.href);
+        if (target.origin === location.origin && !/login|account-complete/.test(target.pathname)) rememberPage(target.pathname.split("/").pop() + target.search);
+      } catch (_) {}
+    }, true);
+    window.addEventListener("pagehide", () => rememberPage(), { passive: true });
+  }
+
   window.MNFGCache = {
     init(id) { accountId = String(id || ""); return !!accountId; },
-    get, set, remove, dedupe, cacheFirst,
+    get, set, remove, dedupe, cacheFirst, rememberPage, getLastPage, trackPage,
     isFresh: async (key, ttlMs = 15000) => { const id = fullKey(key); await get(key); return Date.now() - (updatedAt.get(id) || 0) < ttlMs; },
     clearAll: async () => {
       memory.clear();
