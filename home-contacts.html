@@ -106,14 +106,14 @@
         const handler=button=>{
           button.textContent="Request Sent";button.disabled=true;
           api("/home-friends/requests",{method:"POST",body:JSON.stringify({recipient_user_id:person.id})})
-            .then(()=>refreshAll(false)).catch(e=>{button.textContent="Add Friend";button.disabled=false;alert(e.message)});
+            .then(()=>refreshAll(true)).catch(e=>{button.textContent="Add Friend";button.disabled=false;alert(e.message)});
         };
         if(person.is_friend){
           label="Friends";disabled=true;extraButton=document.createElement("button");extraButton.type="button";extraButton.className="reject";extraButton.textContent="Remove Friend";
-          extraButton.addEventListener("click",async()=>{if(!confirm("এই Home Friend-কে বাতিল করতে চান?"))return;extraButton.disabled=true;const row=extraButton.closest(".person");row?.remove();api("/home-friends/"+encodeURIComponent(person.id),{method:"DELETE"}).then(()=>refreshAll(false)).catch(e=>{alert(e.message);refreshAll(false)})});
+          extraButton.addEventListener("click",async()=>{if(!confirm("এই Home Friend-কে বাতিল করতে চান?"))return;extraButton.disabled=true;const row=extraButton.closest(".person");row?.remove();api("/home-friends/"+encodeURIComponent(person.id),{method:"DELETE"}).then(()=>refreshAll(true)).catch(e=>{alert(e.message);refreshAll(true)})});
         }else if(person.request_sent){
           label="Request Sent";disabled=true;extraButton=document.createElement("button");extraButton.type="button";extraButton.className="reject";extraButton.textContent="Cancel Request";
-          extraButton.addEventListener("click",async()=>{if(!confirm("পাঠানো Home Friend Request বাতিল করতে চান?"))return;extraButton.disabled=true;extraButton.closest(".person")?.remove();api("/home-friends/requests/sent/"+encodeURIComponent(person.request_id),{method:"DELETE"}).then(()=>refreshAll(false)).catch(e=>{alert(e.message);refreshAll(false)})});
+          extraButton.addEventListener("click",async()=>{if(!confirm("পাঠানো Home Friend Request বাতিল করতে চান?"))return;extraButton.disabled=true;extraButton.closest(".person")?.remove();api("/home-friends/requests/sent/"+encodeURIComponent(person.request_id),{method:"DELETE"}).then(()=>refreshAll(true)).catch(e=>{alert(e.message);refreshAll(true)})});
         }else if(person.request_received){label="Request Received";disabled=true}
         root.append(personNode(person,"MNFG One Line user",label,handler,disabled,extraButton));
       });
@@ -126,7 +126,7 @@
         const actions=document.createElement("div");actions.className="actions";
         const accept=document.createElement("button");accept.type="button";accept.className="primary";accept.textContent="Accept";
         const reject=document.createElement("button");reject.type="button";reject.className="reject";reject.textContent="Reject";
-        const finish=(method,suffix)=>{const row=actions.closest(".person");row?.remove();accept.disabled=reject.disabled=true;api("/home-friends/requests/"+encodeURIComponent(request.id)+suffix,{method}).then(()=>refreshAll(false)).catch(e=>{alert(e.message);refreshAll(false)})};
+        const finish=(method,suffix)=>{const row=actions.closest(".person");row?.remove();accept.disabled=reject.disabled=true;api("/home-friends/requests/"+encodeURIComponent(request.id)+suffix,{method}).then(()=>refreshAll(true)).catch(e=>{alert(e.message);refreshAll(true)})};
         accept.addEventListener("click",()=>finish("POST","/accept"));reject.addEventListener("click",()=>finish("DELETE",""));
         actions.append(accept,reject);root.append(personNode(request,"আপনাকে Home Friend Request পাঠিয়েছেন","",null,false,actions));
       });
@@ -153,16 +153,21 @@
       try{await cachedList("home-friends:list","/home-friends/list",renderFriends,"Friends লোড হচ্ছে…")}
       catch(e){showState($("friendList"),e.message,true)}
     }
-    async function refreshAll(showLoading=true){
-      const tasks=[loadPeople($("peopleQuery").value.trim()),loadRequests(),loadFriends()];
-      await Promise.allSettled(tasks);
+    async function refreshAll(force=false){
+      if(force)await Promise.all([
+        MNFGCache.remove("home-friends:people:"+$("peopleQuery").value.trim()),
+        MNFGCache.remove("home-friends:incoming"),
+        MNFGCache.remove("home-friends:list")
+      ]);
+      await Promise.allSettled([
+        loadPeople($("peopleQuery").value.trim()),loadRequests(),loadFriends()
+      ]);
     }
     $("peopleSearch").addEventListener("submit",event=>{event.preventDefault();loadPeople($("peopleQuery").value.trim())});
     (async()=>{
       try{
         const auth=await api("/auth/me");
         if(!auth.profile_complete){location.replace("account-complete.html");return}
-        MNFGCache.init(auth.user?.id||auth.id);
         if(!MNFGCache.init(auth.user?.id||auth.id))throw Error("Account identity পাওয়া যায়নি।");
         await refreshAll();
       }catch(e){
