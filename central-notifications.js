@@ -25,6 +25,7 @@
   bell.innerHTML='<span aria-hidden="true">🔔</span><span class="mnfg-central-badge" hidden>0</span>';
   const style=document.createElement('style');
   style.textContent=`
+    .mnfg-central-header-layout{display:grid!important;grid-template-columns:42px minmax(0,1fr) 42px!important;align-items:center!important;gap:10px!important;justify-content:initial!important}.mnfg-central-header-layout>.back,.mnfg-central-header-layout>.nav-square{grid-column:1;grid-row:1;justify-self:start}.mnfg-central-header-layout>.brand,.mnfg-central-header-layout>div:not(.mnfg-central-bell){grid-column:2;grid-row:1;justify-self:center;min-width:0;text-align:center}.mnfg-central-header-layout>.mnfg-central-bell{grid-column:3;grid-row:1;justify-self:end}
     .mnfg-central-bell{position:relative;flex:none;width:42px;height:42px;margin-left:auto;border:1px solid #dce9df;border-radius:13px;background:#eff8f1;color:#08783d;font-size:21px;display:grid;place-items:center;cursor:pointer;z-index:60}
     .mnfg-central-badge{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 4px;border-radius:99px;background:#dc2626;color:#fff;font:800 10px/18px Inter,Arial,sans-serif;text-align:center;border:1px solid #fff}
     .mnfg-central-panel{position:fixed;z-index:9999;top:72px;right:10px;width:min(390px,calc(100vw - 20px));max-height:min(72vh,620px);overflow:auto;background:#fff;border:1px solid #dce9df;border-radius:16px;box-shadow:0 14px 42px #063c1d35;padding:10px;color:#173c27}
@@ -45,6 +46,13 @@
     @media(max-width:480px){.mnfg-central-panel{top:66px;right:8px;width:calc(100vw - 16px)}}
   `;
   document.head.append(style);
+  const backControl=header.querySelector(':scope > .back, :scope > .nav-square');
+  const brandOrTitle=Array.from(header.children).find(node=>node!==backControl && !node.classList.contains('mnfg-central-bell'))||null;
+  if(backControl){
+    header.classList.add('mnfg-central-header-layout');
+    header.insertBefore(backControl,header.firstChild);
+    if(brandOrTitle) header.insertBefore(brandOrTitle,backControl.nextSibling);
+  }
   header.append(bell);
   const panel=document.createElement('section');panel.className='mnfg-central-panel';panel.hidden=true;panel.setAttribute('aria-label','Notifications');
   panel.innerHTML='<div class="mnfg-central-panel-head"><span>Notifications</span><span class="mnfg-central-panel-count"></span></div><div class="mnfg-central-panel-list"></div><button class="mnfg-central-more" type="button">সব নোটিফিকেশন দেখুন</button>';
