@@ -651,16 +651,19 @@ async function openExisting(c){
  await loadMessages(true)
 }
 async function openChat(id,name){
- try{
-  const d=await api('/audio/conversations',{method:'POST',body:JSON.stringify({other_user_id:id})});
+ const existing=knownConversations.find(c=>String(c.other_id)===String(id));
+ if(existing){await openExisting(existing);return}
+ activeConversation=null;activeContact={id,name:name||'MNFG Contact',photo:''};
+ $('chatTitle').textContent=activeContact.name;setChatContactAvatar(activeContact.name,'');$('conversationListView').classList.add('hidden');
+ setChatComposerEnabled(false);updateCallTargetButton();showMainTab('chats');$('messages').replaceChildren();
+ api('/audio/conversations',{method:'POST',body:JSON.stringify({other_user_id:id})}).then(async d=>{
   activeConversation=d.conversation_id;
-  let conversation=null;
-  try{const details=await api('/audio/conversations?conversation_id='+encodeURIComponent(activeConversation));conversation=details.conversations?.[0]||null}catch{}
+  const details=await api('/audio/conversations?conversation_id='+encodeURIComponent(activeConversation)).catch(()=>({conversations:[]}));
+  const conversation=details.conversations?.[0];if(conversation){knownConversations=[conversation,...knownConversations.filter(c=>c.id!==conversation.id)];await MNFGCache.set('audio:conversations',{conversations:knownConversations})}
   activeContact={id,name:conversation?.other_name||name||'MNFG Contact',photo:conversation?.other_photo||''};
-  $('chatTitle').textContent=activeContact.name;setChatContactAvatar(activeContact.name,activeContact.photo);$('conversationListView').classList.add('hidden');
-  setChatComposerEnabled(true);updateCallTargetButton();showMainTab('chats');
-  await loadMessages(true);await loadConversationList({autoOpen:false})
- }catch(e){notice(e.message)}
+  $('chatTitle').textContent=activeContact.name;setChatContactAvatar(activeContact.name,activeContact.photo);setChatComposerEnabled(true);updateCallTargetButton();
+  await loadMessages(true);await loadConversationList({autoOpen:false});
+ }).catch(e=>notice(e.message));
 }
 function applyFriendSearch(){
  const query=String($('friendSearchInput')?.value||'').trim().toLocaleLowerCase();
@@ -716,8 +719,13 @@ async function loadConversationList(){
  }
 }
 $('openVoiceTab').onclick=()=>{};
-async function primeMessageNotifications(){try{const d=await api('/audio/conversations');d.conversations.forEach(c=>{if(c.last_message_id)knownMessageIds.set(c.id,String(c.last_message_id))})}catch{}}
-async function checkNewChatMessages(){try{const d=await api('/audio/conversations');for(const c of d.conversations){const id=c.last_message_id?String(c.last_message_id):null;if(!id)continue;const old=knownMessageIds.get(c.id);if(old&&old!==id&&c.last_message_sender_id!==me)playMessageTone();knownMessageIds.set(c.id,id)}}catch{}}
+let knownConversations=[];
+async function primeMessageNotifications(){
+ const cached=await MNFGCache.get('audio:conversations');
+ if(cached?.conversations){knownConversations=cached.conversations;knownConversations.forEach(c=>{if(c.last_message_id)knownMessageIds.set(c.id,String(c.last_message_id))})}
+ try{const d=await api('/audio/conversations');knownConversations=d.conversations||[];await MNFGCache.set('audio:conversations',d);knownConversations.forEach(c=>{if(c.last_message_id)knownMessageIds.set(c.id,String(c.last_message_id))})}catch{}
+}
+async function checkNewChatMessages(){try{const d=await api('/audio/conversations');knownConversations=d.conversations||[];await MNFGCache.set('audio:conversations',d);for(const c of knownConversations){const id=c.last_message_id?String(c.last_message_id):null;if(!id)continue;const old=knownMessageIds.get(c.id);if(old&&old!==id&&c.last_message_sender_id!==me)playMessageTone();knownMessageIds.set(c.id,id)}}catch{}}
 if(window.visualViewport){const updateChatViewport=()=>{const vv=window.visualViewport;document.documentElement.style.setProperty('--chat-viewport-height',Math.max(1,Math.round(vv.height))+'px');document.documentElement.style.setProperty('--chat-viewport-top',Math.max(0,Math.round(vv.offsetTop))+'px');document.body.classList.toggle('chat-keyboard-open',vv.height<window.innerHeight-120&&!$('chatArea').classList.contains('hidden'))};updateChatViewport();window.visualViewport.addEventListener('resize',updateChatViewport);window.visualViewport.addEventListener('scroll',updateChatViewport);window.addEventListener('resize',updateChatViewport)}else{document.documentElement.style.setProperty('--chat-viewport-height','100dvh');document.documentElement.style.setProperty('--chat-viewport-top','0px')}
 if('serviceWorker'in navigator)navigator.serviceWorker.addEventListener('message',event=>{if(event.data?.type==='mnfg-push'){const p=event.data.payload||{};if(String(p.tag||'').startsWith('mnfg-call-')){showMainTab('chats');poll()}}});
 function renderMessage(m){const el=document.createElement('div');el.className='bubble'+(m.sender_id===me?' mine':'');el.dataset.messageId=m.id;if(m.image_url){const pic=document.createElement('img');pic.className='bubble-image';pic.src=m.image_url;pic.alt='ছবি';pic.loading='lazy';pic.decoding='async';pic.onclick=()=>openImageViewer(pic.currentSrc||pic.src);el.append(pic)}else{const body=document.createElement('span');body.textContent=m.body;el.append(body)}const time=document.createElement('small');time.className='bubble-time';time.textContent=new Date(m.created_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});el.append(time);return el}
