@@ -93,7 +93,7 @@
     .post-image-preview[hidden]{display:none}
     .post-image-preview img{display:block;width:100%;height:clamp(140px,32vh,220px);max-width:100%;margin:auto;border-radius:8px;object-fit:cover}
     .post-image-remove{margin-top:8px;border:0;border-radius:8px;background:#fff0ef;color:#b42318;padding:7px 10px;font-size:12px;font-weight:800;cursor:pointer}
-    .post-feed-image{display:block;width:100%;max-height:560px;margin-top:10px;border-radius:12px;object-fit:contain;background:#f4f7f4}
+    .post-feed-image{display:block;width:100%;height:auto;aspect-ratio:4/3;max-height:560px;margin-top:10px;border-radius:12px;object-fit:contain;background:#f4f7f4}
     .post-composer-footer{display:flex;justify-content:flex-end;align-items:center;gap:10px}
     .post-count{margin-right:auto;color:#718477;font-size:11px}
     .post-publish{border:0;border-radius:10px;background:#08783d;color:#fff;font-weight:800;padding:10px 20px;cursor:pointer}
@@ -159,7 +159,7 @@
     @media(max-width:480px){.topbar{min-height:70px;padding:9px 14px}.posts-area{gap:11px}.post-composer{padding:12px}.post-like-label{margin-left:6px}}
   </style>
 </head>
-<body style="visibility:hidden">
+<body>
   <main aria-label="MNFG One Line">
     <header class="topbar">
       <div class="brand">
@@ -192,7 +192,7 @@
         </div>
       </form>
       <h2 class="feed-heading" data-i18n="postFeed">Feed</h2>
-      <div class="feed-list" id="postFeed" aria-live="polite"><div class="feed-state" data-i18n="postLoading">Loading posts...</div></div>
+      <div class="feed-list" id="postFeed" aria-live="polite"><div class="feed-state">আপনার পোস্ট এখানে দেখা যাবে।</div></div>
     </section>
   </main>
   <nav class="bottom-nav" aria-label="Main navigation">
@@ -231,11 +231,11 @@
     });
 
  </script>
-  <script src="mnfg-cache.js?v=1"></script>
-  <script>(async()=>{try{const r=await fetch('https://mnfg-app.onrender.com/auth/me',{credentials:'include',headers:{Accept:'application/json'}});if(!r.ok){location.replace('login.html');return;}const d=await r.json();MNFGCache.init(d.user?.id||d.id);if(!d.profile_complete){location.replace('account-complete.html');return;}const profileResponse=await fetch('https://mnfg-app.onrender.com/account/me',{credentials:'include',headers:{Accept:'application/json'}});if(!profileResponse.ok)throw Error('Profile load failed');const profileData=await profileResponse.json(),profile=profileData.profile||{};const composerAvatar=document.getElementById('postComposerAvatar');if(composerAvatar){if(profile.profile_photo){const composerImage=document.createElement('img');composerImage.src=profile.profile_photo;composerImage.alt='';composerAvatar.replaceChildren(composerImage)}else composerAvatar.textContent=(profile.full_name||'C').trim().charAt(0).toUpperCase()||'C';}document.body.style.visibility='visible';window.MNFGI18N?.apply();window.__mnfgAuthReadyFlag=true;document.dispatchEvent(new Event('mnfg:auth-ready'));
+  <script src="mnfg-cache.js?v=2"></script>
+  <script>(async()=>{try{MNFGCache.init();MNFGCache.trackPage();const r=await fetch('https://mnfg-app.onrender.com/auth/me',{credentials:'include',headers:{Accept:'application/json'}});if(!r.ok){location.replace('login.html');return;}const d=await r.json();MNFGCache.init(d.user?.id||d.id);MNFGCache.trackPage();if(!d.profile_complete){location.replace('account-complete.html');return;}const profileResponse=await fetch('https://mnfg-app.onrender.com/account/me',{credentials:'include',headers:{Accept:'application/json'}});if(!profileResponse.ok)throw Error('Profile load failed');const profileData=await profileResponse.json(),profile=profileData.profile||{};await MNFGCache.set('account:profile',profileData).catch(()=>{});const composerAvatar=document.getElementById('postComposerAvatar');if(composerAvatar){if(profile.profile_photo){const composerImage=document.createElement('img');composerImage.src=profile.profile_photo;composerImage.alt='';composerAvatar.replaceChildren(composerImage)}else composerAvatar.textContent=(profile.full_name||'C').trim().charAt(0).toUpperCase()||'C';}document.body.style.visibility='visible';window.MNFGI18N?.apply();window.__mnfgAuthReadyFlag=true;document.dispatchEvent(new Event('mnfg:auth-ready'));
     const warmMNFGData=async(key,path)=>{try{if(await MNFGCache.isFresh(key,15000))return;const response=await fetch('https://mnfg-app.onrender.com'+path,{credentials:'include',headers:{Accept:'application/json'}});if(response.ok)await MNFGCache.set(key,await response.json())}catch(_){}};
     const warm=()=>{warmMNFGData('home-friends:list','/home-friends/list');warmMNFGData('home-friends:incoming','/home-friends/requests/incoming');warmMNFGData('audio:home-friends','/home-friends/list');warmMNFGData('audio:conversations','/audio/conversations');warmMNFGData('audio:saved-contacts','/contacts/saved')};
-    if('requestIdleCallback'in window)requestIdleCallback(warm,{timeout:2500});else setTimeout(warm,1200);}catch(_){location.replace('login.html');}})();</script>
+    if('requestIdleCallback'in window)requestIdleCallback(warm,{timeout:2500});else setTimeout(warm,1200);}catch(_){document.body.style.visibility='visible';window.__mnfgAuthReadyFlag=true;document.dispatchEvent(new Event('mnfg:auth-ready'));}})();</script>
   <script>
   (() => {
     const api='https://mnfg-app.onrender.com', form=document.getElementById('postForm');
@@ -259,7 +259,7 @@
       if(scrollDistance>=14){document.body.classList.add('chrome-ui-hidden');bottomNav?.classList.add('chrome-nav-hidden');scrollDistance=0;}
       else if(scrollDistance<=-14){document.body.classList.remove('chrome-ui-hidden');bottomNav?.classList.remove('chrome-nav-hidden');scrollDistance=0;}
     },{passive:true});
-    let posts=[], state='loading', selectedImage=null, previewUrl=null, submitting=false;
+    let posts=[], state='ready', selectedImage=null, previewUrl=null, submitting=false;
     document.addEventListener('click',event=>{
       const clickedCommentButton=event.target.closest?.('.post-comment-toggle');
       if(clickedCommentButton){
@@ -273,7 +273,7 @@
     });
     const t=k=>window.MNFGI18N?.t(k)||k;
     const updatePublishState=()=>{publish.disabled=submitting||(!input.value.trim()&&!selectedImage);};
-    const showState=(s,k)=>{state=s;feed.replaceChildren();const el=document.createElement('div');el.className='feed-state'+(s==='error'?' error':'');el.dataset.i18n=k;el.textContent=s==='error'?'পোস্ট লোড করা যায়নি। আবার চেষ্টা করুন।':t(k);feed.append(el);};
+    const showState=(s,k)=>{state=s;if(s==='loading')return;feed.replaceChildren();const el=document.createElement('div');el.className='feed-state'+(s==='error'?' error':'');el.dataset.i18n=k;el.textContent=s==='error'?'পোস্ট লোড করা যায়নি। আবার চেষ্টা করুন।':t(k);feed.append(el);};
     const relativeTime=v=>{
       const date=new Date(v);if(Number.isNaN(date.getTime()))return '';
       const seconds=(date.getTime()-Date.now())/1000,abs=Math.abs(seconds);
@@ -388,19 +388,29 @@
             if(!commentsList.querySelector('.post-comment')){const empty=document.createElement('p');empty.className='post-comments-empty';empty.textContent='No comments yet.';commentsList.append(empty);}
           }catch(_){button.disabled=false;alert('কমেন্ট ডিলিট করা যায়নি। আবার চেষ্টা করুন।');}
         };
+        const renderComments=result=>{
+          commentsList.replaceChildren();
+          (result.comments||[]).forEach(comment=>commentsList.append(renderComment(comment,deleteComment)));
+          if(!(result.comments||[]).length){const empty=document.createElement('p');empty.className='post-comments-empty';empty.textContent='No comments yet.';commentsList.append(empty);}
+          commentsLoaded=true;
+        };
         const loadComments=async()=>{
-          if(commentsLoaded||commentsLoading)return;commentsLoading=true;commentsList.replaceChildren();
-          const status=document.createElement('p');status.className='post-comments-status';status.textContent='Loading comments...';commentsList.append(status);
+          if(commentsLoaded||commentsLoading)return;
+          commentsLoading=true;
+          const commentCacheKey='home:comments:'+p.id;
           try{
-            const response=await fetch(api+'/posts/'+encodeURIComponent(p.id)+'/comments',{credentials:'include',headers:{Accept:'application/json'}});
-            if(response.status===401){location.replace('login.html');return;}
-            if(!response.ok)throw Error();
-            const result=await response.json();commentsList.replaceChildren();
-            (result.comments||[]).forEach(comment=>commentsList.append(renderComment(comment,deleteComment)));
-            if(!(result.comments||[]).length){const empty=document.createElement('p');empty.className='post-comments-empty';empty.textContent='No comments yet.';commentsList.append(empty);}
-            commentsLoaded=true;
-          }catch(_){commentsList.replaceChildren();const error=document.createElement('p');error.className='post-comments-status';error.textContent='Comments load করা যায়নি। আবার চেষ্টা করুন।';commentsList.append(error);}
-          finally{commentsLoading=false;}
+            const cachedComments=await MNFGCache.get(commentCacheKey);
+            if(cachedComments)renderComments(cachedComments);
+            const fresh=await MNFGCache.cacheFirst(commentCacheKey,async()=>{
+              const response=await fetch(api+'/posts/'+encodeURIComponent(p.id)+'/comments',{credentials:'include',headers:{Accept:'application/json'}});
+              if(response.status===401){location.replace('login.html');return {comments:[]};}
+              if(!response.ok)throw Error();
+              return await response.json();
+            },renderComments,()=>{});
+            if(fresh)renderComments(fresh);
+          }catch(_){
+            if(!commentsLoaded){const error=document.createElement('p');error.className='post-comments-status';error.textContent='কমেন্ট পাওয়া যাচ্ছে না।';commentsList.append(error);}
+          }finally{commentsLoading=false;}
         };
         commentButton.addEventListener('click',()=>{panel.hidden=!panel.hidden;if(!panel.hidden){loadComments();commentInput.focus();}});
         commentForm.addEventListener('submit',async event=>{
@@ -422,10 +432,10 @@
       });
     };
     const load=async()=>{
- if(!window.__mnfgAuthReadyFlag)await new Promise(resolve=>document.addEventListener('mnfg:auth-ready',resolve,{once:true}));
  const params=new URLSearchParams(location.search),target=params.get('post_id'),cacheKey='home:feed:'+(target||'latest');window.__mnfgHomeFeedCacheKey=cacheKey;
  const renderFeed=d=>{posts=Array.isArray(d.posts)?d.posts:[];render();if(!window.__mnfgNotificationPostHandled&&target){window.__mnfgNotificationPostHandled=true;const card=[...feed.querySelectorAll('.post-card')].find(x=>x.dataset.postId===target);if(card){card.scrollIntoView({behavior:'smooth',block:'center'});if(params.get('open_comments')==='1'){const toggle=card.querySelector('.post-comment-toggle');if(toggle&&!card.querySelector('.post-comments-panel:not([hidden])'))toggle.click();}}}};
- const cached=await MNFGCache.get(cacheKey);if(cached)renderFeed(cached);else showState('loading','postLoading');
+ const cached=await MNFGCache.get(cacheKey);if(cached)renderFeed(cached);
+ if(!window.__mnfgAuthReadyFlag)await new Promise(resolve=>document.addEventListener('mnfg:auth-ready',resolve,{once:true}));
  const freshCache=cached?await MNFGCache.isFresh(cacheKey,20000):false;
  const refresh=async()=>{const feedUrl=api+'/posts/feed?limit=20&offset=0'+(target?'&post_id='+encodeURIComponent(target):'');const r=await fetch(feedUrl,{credentials:'include',headers:{Accept:'application/json'}});if(r.status===401){location.replace('login.html');return null;}if(!r.ok)throw Error();const d=await r.json();await MNFGCache.set(cacheKey,d);renderFeed(d);return d};
  try{if(cached){if(!freshCache)MNFGCache.dedupe('home-feed:'+cacheKey,refresh).catch(()=>{});return;}await MNFGCache.dedupe('home-feed:'+cacheKey,refresh)}
@@ -505,33 +515,43 @@
       e.preventDefault();const content=input.value.trim(),file=selectedImage;
       if(!content&&!file){input.focus();return;}
       submitting=true;updatePublishState();
+      const optimisticId=!file?'local-post-'+Date.now():null;
+      if(optimisticId){
+        const avatarImage=document.querySelector('#postComposerAvatar img');
+        posts.unshift({id:optimisticId,author_name:'আপনি',profile_photo:avatarImage?.src||'',created_at:new Date().toISOString(),content,image_url:null,is_own:true,is_liked:false,is_hearted:false,like_count:0,heart_count:0,comment_count:0});
+        render();input.value='';count.textContent='0 / 5000';collapseComposer();
+        await MNFGCache.set(window.__mnfgHomeFeedCacheKey||'home:feed:latest',{posts}).catch(()=>{});
+      }
       try{
         let imagePath=null;
         if(file){
-          publish.textContent=t('postUploading');
           const compressed=await compressImage(file);
           const upload=await fetch(api+'/posts/image-upload',{method:'POST',credentials:'include',headers:{'Content-Type':'image/webp',Accept:'application/json'},body:compressed});
           if(upload.status===401){location.replace('login.html');return;}
           if(!upload.ok)throw Error('ছবি আপলোড করা যায়নি। আবার চেষ্টা করুন।');
           const uploaded=await upload.json();imagePath=uploaded.image_path;
         }
-        publish.textContent=t('postPublish');
         const response=await fetch(api+'/posts',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({content:content||null,image_path:imagePath})});
         if(response.status===401){location.replace('login.html');return;}
         if(!response.ok)throw Error('পোস্ট প্রকাশ করা যায়নি। আবার চেষ্টা করুন।');
-        input.value='';count.textContent='0 / 5000';clearImage();collapseComposer();await load();
-      }catch(error){alert(error.message&&/^[\u0980-\u09FF]/.test(error.message)?error.message:'পোস্ট প্রকাশ করা যায়নি। আবার চেষ্টা করুন।');}
-      finally{submitting=false;publish.textContent=t('postPublish');updatePublishState();}
+        if(optimisticId)posts=posts.filter(post=>post.id!==optimisticId);
+        input.value='';count.textContent='0 / 5000';clearImage();collapseComposer();
+        await MNFGCache.remove(window.__mnfgHomeFeedCacheKey||'home:feed:latest');
+        await load();
+      }catch(error){
+        if(optimisticId){posts=posts.filter(post=>post.id!==optimisticId);render();input.value=content;count.textContent=input.value.length+' / 5000';}
+        alert(error.message&&/^[\u0980-\u09FF]/.test(error.message)?error.message:'পোস্ট প্রকাশ করা যায়নি। আবার চেষ্টা করুন।');
+      }finally{submitting=false;publish.textContent=t('postPublish');updatePublishState();}
     });
     window.addEventListener('mnfg:languagechange',()=>{
       window.MNFGI18N?.apply();
-      count.textContent=input.value.length+' / 5000';previewImage.alt=t('postImagePreview');publish.textContent=submitting&&selectedImage?t('postUploading'):t('postPublish');updateDeleteDialogText();
-      if(state==='ready')render();else if(state==='loading')showState('loading','postLoading');else if(state==='empty')showState('empty','postEmpty');else if(state==='error')showState('error','postLoadError');
+      count.textContent=input.value.length+' / 5000';previewImage.alt=t('postImagePreview');publish.textContent=t('postPublish');updateDeleteDialogText();
+      if(state==='ready')render();else if(state==='loading'){}else if(state==='empty')showState('empty','postEmpty');else if(state==='error')showState('error','postLoadError');
     });
     publish.disabled=true;load();
   })();
   </script>
-  <script src="central-notifications.js?v=1"></script>
+  <script src="central-notifications.js?v=2"></script>
   <script src="presence-heartbeat.js?v=1"></script>
 </body>
 </html>

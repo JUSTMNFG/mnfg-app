@@ -134,7 +134,7 @@
 .nav-square:active{opacity:.72!important}
 </style>
 </head>
-<body style="visibility:hidden">
+<body>
   <div class="shell">
     <header class="topbar">
       <div class="brand">
@@ -451,7 +451,23 @@
     })();
   </script>
 
-<script src="mnfg-cache.js?v=1"></script><script>(async()=>{try{const r=await fetch('https://mnfg-app.onrender.com/auth/me',{credentials:'include',headers:{Accept:'application/json'}});if(!r.ok){location.replace('login.html');return;}const d=await r.json();if(!d.profile_complete){location.replace('account-complete.html');return;}const profileResponse=await fetch('https://mnfg-app.onrender.com/account/me',{credentials:'include',headers:{Accept:'application/json'}});if(!profileResponse.ok)throw Error('Profile load failed');const profileData=await profileResponse.json(),profile=profileData.profile||{};document.getElementById('settingsProfileName').textContent=profile.full_name||'Customer Name';const avatar=document.getElementById('settingsAvatar');if(profile.profile_photo){const image=document.createElement('img');image.src=profile.profile_photo;image.alt='Profile photo';image.style.width='100%';image.style.height='100%';image.style.objectFit='cover';image.style.borderRadius='50%';avatar.replaceChildren(image)}else avatar.textContent=(profile.full_name||'C').charAt(0).toUpperCase();document.body.style.visibility='visible';}catch(_){location.replace('login.html');}})();</script>  <script src="central-notifications.js?v=1"></script>
+<script src="mnfg-cache.js?v=2"></script><script>(async()=>{
+ const api='https://mnfg-app.onrender.com',name=document.getElementById('settingsProfileName'),avatar=document.getElementById('settingsAvatar');
+ const paint=profile=>{profile=profile||{};name.textContent=profile.full_name||'Customer Name';if(profile.profile_photo){const image=document.createElement('img');image.src=profile.profile_photo;image.alt='Profile photo';image.style.width='100%';image.style.height='100%';image.style.objectFit='cover';image.style.borderRadius='50%';avatar.replaceChildren(image)}else avatar.textContent=(profile.full_name||'C').charAt(0).toUpperCase()};
+ MNFGCache.init();MNFGCache.trackPage();
+ let cached=null;try{cached=await MNFGCache.get('account:profile')}catch(_){}if(cached?.profile)paint(cached.profile);
+ try{
+  const r=await fetch(api+'/auth/me',{credentials:'include',headers:{Accept:'application/json'}});
+  if(r.status===401||r.status===403){location.replace('login.html');return}
+  if(!r.ok)throw Error('সার্ভারের সঙ্গে সংযোগ করা যাচ্ছে না।');
+  const d=await r.json();if(!d.profile_complete){location.replace('account-complete.html');return}
+  MNFGCache.init(d.user?.id||d.id);
+  const cachedProfile=await MNFGCache.get('account:profile');if(cachedProfile?.profile)paint(cachedProfile.profile);
+  const response=await fetch(api+'/account/me',{credentials:'include',headers:{Accept:'application/json'}});
+  if(!response.ok)throw Error('প্রোফাইল আপডেট পাওয়া যায়নি।');
+  const profileData=await response.json();await MNFGCache.set('account:profile',profileData);paint(profileData.profile||{});
+ }catch(error){if(!cached)console.warn('Settings profile cache unavailable:',error)}
+})();</script>  <script src="central-notifications.js?v=2"></script>
   <script src="presence-heartbeat.js?v=1"></script>
 </body>
 </html>

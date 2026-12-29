@@ -10,14 +10,14 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 body{font-family:'Inter',sans-serif;margin:0;background:linear-gradient(155deg,#06733b 0%,#10944b 38%,#3fd158 78%,#6fe65c 100%);min-height:100vh}
-body.session-checking main{visibility:hidden}
-#sessionLoading{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:linear-gradient(155deg,#06733b 0%,#10944b 38%,#3fd158 78%,#6fe65c 100%);color:white;font-size:16px;font-weight:700}
+body.session-checking main{visibility:visible}
+#sessionLoading{display:none!important}
 #sessionLoading[hidden]{display:none}
 .btn-login-gradient{background:linear-gradient(90deg,#088c43 0%,#2fd453 100%);box-shadow:0 8px 20px -4px rgba(16,158,78,.45)}
 </style>
 </head>
 <body class="session-checking relative flex flex-col items-center justify-center min-h-screen px-4 py-8">
-<div id="sessionLoading" role="status" aria-live="polite">Loading...</div>
+
 <main class="relative z-10 w-full max-w-[390px] flex flex-col items-center">
 <div class="w-full bg-white rounded-[26px] shadow-[0_20px_50px_-12px_rgba(0,65,25,0.32)] px-7 py-8">
 <div class="flex justify-end mb-3"><select id="languageSelect" aria-label="Language" class="text-xs border border-gray-200 rounded-lg px-2 py-2 bg-white text-gray-700"></select></div><div class="flex flex-col items-center text-center mb-6">
@@ -300,7 +300,7 @@ async function checkExistingSession() {
     // Stay on Login when offline or when the session check fails.
   }
   document.body.classList.remove('session-checking');
-  $('sessionLoading').hidden = true;
+  $('sessionLoading')?.remove();
 }
 
 checkExistingSession();

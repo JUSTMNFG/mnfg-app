@@ -40,3 +40,24 @@ jobs:
           Path("/tmp/audio-inline.js").write_text("\n".join(scripts), encoding="utf-8")
           PY
           node --check /tmp/audio-inline.js
+      - name: Check shared cache JavaScript syntax
+        run: node --check mnfg-cache.js
+      - name: Check every HTML inline JavaScript block
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          index = 0
+          for page in Path(".").glob("*.html"):
+              html = page.read_text(encoding="utf-8")
+              for match in re.finditer(r"<script(?:\\s[^>]*)?>(.*?)</script>", html, flags=re.S | re.I):
+                  source = match.group(1)
+                  if not source.strip():
+                      continue
+                  Path(f"/tmp/mnfg-inline-{index}.js").write_text(source, encoding="utf-8")
+                  index += 1
+          if not index:
+              raise SystemExit("No inline JavaScript blocks found")
+          print(f"Checking {index} inline JavaScript blocks")
+          PY
+          for file in /tmp/mnfg-inline-*.js; do node --check "$file"; done

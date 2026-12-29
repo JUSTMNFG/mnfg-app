@@ -24,7 +24,7 @@
     .saved-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:15px;overflow:hidden}
     .saved-title{font-size:15px;line-height:1.45;font-weight:800;color:#173c27;margin:0 0 8px;overflow-wrap:anywhere}
     .saved-content{font-size:13px;line-height:1.6;color:#405d49;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
-    .saved-image{display:block;width:100%;max-height:360px;object-fit:contain;background:#f2f7f3;border-radius:12px;margin-top:10px}
+    .saved-image{display:block;width:100%;height:auto;aspect-ratio:4/3;max-height:360px;object-fit:contain;background:#f2f7f3;border-radius:12px;margin-top:10px}
     .saved-meta{font-size:11px;color:#718477;margin-top:10px;overflow-wrap:anywhere}
     .saved-link{display:inline-block;margin-top:10px;color:#08783d;font-size:12px;font-weight:700;text-decoration:underline;overflow-wrap:anywhere}
     .empty-state{min-height:190px;padding:30px 18px;background:#fff;border:1px solid var(--line);border-radius:18px;display:grid;place-items:center;text-align:center;color:#718477;font-size:14px;font-weight:600}
@@ -50,7 +50,7 @@
 .nav-square:active{opacity:.72!important}
 </style>
 </head>
-<body style="visibility:hidden">
+<body>
   <div class="shell">
     <header class="topbar">
       <div class="brand">
@@ -210,6 +210,11 @@
       window.MNFGI18N?.setLanguage(selectedLanguage);
       window.MNFGI18N?.apply();
 
+      render();
+      const cacheScript = document.createElement("script");
+      cacheScript.src = "./mnfg-cache.js?v=2";
+      cacheScript.onload = () => window.MNFGCache?.trackPage?.();
+      document.head.append(cacheScript);
       (async () => {
         try {
           const response = await fetch(API_BASE_URL + "/auth/me", {
@@ -223,20 +228,20 @@
             return;
           }
           const account = await response.json();
+          window.MNFGCache?.init?.(account.user?.id || account.id);
           if (!account.profile_complete) {
             location.replace("account-complete.html");
             return;
           }
           render();
-          document.body.style.visibility = "visible";
         } catch (error) {
-          console.error("MNFG Saved Items auth error:", error);
-          location.replace("login.html");
+          console.warn("MNFG Saved Items is showing device-saved content while offline:", error);
+          render();
         }
       })();
     })();
   </script>
-  <script src="central-notifications.js?v=1"></script>
+  <script src="central-notifications.js?v=2"></script>
   <script src="presence-heartbeat.js?v=1"></script>
 </body>
 </html>
