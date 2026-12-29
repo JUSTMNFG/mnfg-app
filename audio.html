@@ -832,7 +832,16 @@ $('sendForm').onsubmit=async e=>{
  try{
   if(pendingVoiceBlob){const blob=pendingVoiceBlob,duration=pendingVoiceDuration;const response=await fetch(API+'/audio/conversations/'+activeConversation+'/voice?duration_ms='+Math.max(1,Math.round(duration)),{method:'POST',credentials:'include',headers:{'Content-Type':blob.type.split(';')[0]||'audio/webm'},body:blob});const data=await response.json().catch(()=>({}));if(!response.ok)throw Error(data.detail||'Voice Message পাঠানো যায়নি।');clearPendingVoice();notice('Voice Message পাঠানো হয়েছে।');await MNFGCache.remove('audio:messages:'+activeConversation);await loadMessages()}
   if(pendingImageFile){const file=pendingImageFile,res=await fetch(API+'/audio/conversations/'+activeConversation+'/image',{method:'POST',credentials:'include',headers:{'Content-Type':file.type},body:file}),raw=await res.text();let data={};try{data=raw?JSON.parse(raw):{}}catch{}if(!res.ok)throw Error(data.detail||data.message||raw||'ছবি পাঠানো যায়নি।');clearPendingImage();await MNFGCache.remove('audio:messages:'+activeConversation);await loadMessages()}
-  if(body){await api('/audio/conversations/'+activeConversation+'/messages',{method:'POST',body:JSON.stringify({body})});$('messageText').value='';await MNFGCache.remove('audio:messages:'+activeConversation);await loadMessages()}
+  if(body){
+   const conversationId=activeConversation,optimistic={id:'local-'+Date.now(),sender_id:me,body,created_at:new Date().toISOString()};
+   const optimisticNode=renderMessage(optimistic);optimisticNode.dataset.optimistic='true';$('messages').append(optimisticNode);$('messageText').value='';scrollChatToBottom();
+   try{
+    await api('/audio/conversations/'+conversationId+'/messages',{method:'POST',body:JSON.stringify({body})});
+    optimisticNode.remove();await MNFGCache.remove('audio:messages:'+conversationId);await loadMessages();
+   }catch(error){
+    optimisticNode.remove();if(!$('messageText').value)$('messageText').value=body;throw error;
+   }
+  }
  }catch(e){notice(e.message||'মেসেজ পাঠানো যায়নি।')}finally{send.disabled=false}
 };
 $('chooseImage').onclick=()=>{if(!activeConversation||!activeContact)return;$('imageFile').click()};
