@@ -784,7 +784,7 @@ function voiceCard(v){
   const originalToggle=document.createElement('button');originalToggle.type='button';originalToggle.className='message-translate-btn';originalToggle.textContent='আসল লেখা';originalToggle.hidden=true;
   let loadedTarget='',showing=false,paid=false,originalShowing=false;
   translate.onclick=async()=>{
-   if(showing){resultWrap.hidden=true;showing=false;translate.textContent='অনুবাদ';return}
+   if(showing){resultWrap.hidden=true;showing=false;original.hidden=true;originalShowing=false;originalToggle.textContent='আসল লেখা';translate.textContent='অনুবাদ';return}
    let target='en';try{target=localStorage.getItem('mnfg_one_line_language')||'en'}catch{}
    translate.disabled=true;
    try{
