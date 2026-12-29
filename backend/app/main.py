@@ -3038,11 +3038,18 @@ async def audio_translate_voice_message(
             await connection.execute(
                 "SELECT pg_advisory_xact_lock(hashtext($1))", f"voice:{uid}:{datetime.now(timezone.utc).date()}"
             )
+            already_counted = await connection.fetchval("""
+                SELECT EXISTS(
+                    SELECT 1 FROM public.mnfg_voice_translation_usage
+                    WHERE user_id=$1 AND usage_date=(NOW() AT TIME ZONE 'UTC')::date
+                      AND voice_message_id=$2
+                )
+            """, uid, vid)
             used = await connection.fetchval("""
                 SELECT COUNT(*) FROM public.mnfg_voice_translation_usage
                 WHERE user_id=$1 AND usage_date=(NOW() AT TIME ZONE 'UTC')::date
             """, uid)
-            if int(used or 0) >= limit:
+            if not already_counted and int(used or 0) >= limit:
                 raise HTTPException(
                     status_code=429,
                     detail="আজকের ৫টি ফ্রি ভয়েস অনুবাদ শেষ হয়েছে। আগামীকাল আবার চেষ্টা করুন।" if not paid
