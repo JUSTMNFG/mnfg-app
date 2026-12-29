@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <script src="i18n.js?v=1.1.0-image-language"></script>
+  <script src="i18n.js?v=1.1.1-no-language-selector"></script>
   <style>
     :root{--green:#06733b;--green2:#10944b;--lime:#3fd158;--text:#173c27;--muted:#718477;--line:#e5eee7;--soft:#eaf6ec}
     *{box-sizing:border-box}
@@ -189,24 +189,6 @@
         <p class="settings-local-note" data-i18n="privacyLocalNote">Privacy preferences are currently saved on this device. They will not apply on other devices until server sync is available.</p>
       </section>
 
-      <div class="section-label" data-i18n="language">Language</div>
-      <section class="language-panel language-picker" aria-label="Language selection">
-        <div class="language-heading" data-i18n="selectLanguage">ভাষা নির্বাচন করুন</div>
-        <button type="button" class="language-option main-language" id="languagePickerToggle" aria-expanded="false" aria-controls="languagePopup">
-          <img class="language-flag" src="https://flagcdn.com/w40/us.png" alt="English flag">
-          <span class="language-name">English</span>
-          <span class="language-chevron" aria-hidden="true">⌄</span>
-        </button>
-        <div class="language-popup" id="languagePopup" hidden>
-          <label class="language-search-wrap">
-            <span class="language-search-icon" aria-hidden="true">⌕</span>
-            <input id="languageSearch" class="language-search" type="search" placeholder="Search language..." data-i18n-placeholder="search" autocomplete="off" data-i18n-aria="search">
-          </label>
-          <div id="languageList" class="language-list" aria-live="polite"></div>
-          <p id="languageEmpty" class="language-empty" data-i18n="noLanguageMatch" hidden>No matching language found.</p>
-        </div>
-      </section>
-
       <div class="section-label" data-i18n="storage">Storage &amp; Data Management</div>
       <section class="group" aria-label="Storage and data management">
         <div class="item"><div class="ico"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></div><div class="item-copy"><p class="item-title" data-i18n="storage">Storage &amp; Data Management</p><p class="item-desc" data-i18n="storageDescription">Organize and manage your photos, audio, videos, posts and documents.</p></div><span class="chevron">›</span></div>
@@ -356,94 +338,6 @@
         applyDarkMode(darkModeEnabled);
       });
 
-      const storageKey = "mnfg_one_line_language";
-      const list = document.getElementById("languageList");
-      const search = document.getElementById("languageSearch");
-      const empty = document.getElementById("languageEmpty");
-      const mainOption = document.getElementById("languagePickerToggle");
-      const mainFlag = mainOption.querySelector(".language-flag");
-      const mainName = mainOption.querySelector(".language-name");
-      const popup = document.getElementById("languagePopup");
-      function closeLanguagePopup() {
-        popup.hidden = true;
-        mainOption.setAttribute("aria-expanded", "false");
-      }
-      mainOption.addEventListener("click", () => {
-        const opening = popup.hidden;
-        popup.hidden = !opening;
-        mainOption.setAttribute("aria-expanded", String(opening));
-        if (opening) search.focus();
-      });
-      document.addEventListener("click", event => {
-        if (!event.target.closest(".language-picker")) closeLanguagePopup();
-      });
-      document.addEventListener("keydown", event => {
-        if (event.key === "Escape") closeLanguagePopup();
-      });
-      let selected = "en";
-      try { selected = localStorage.getItem(storageKey) || "en"; } catch (_) {}
-
-      function makeOption(item) {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "language-option";
-        button.dataset.language = item.code;
-        button.setAttribute("aria-pressed", String(selected === item.code));
-        const number = document.createElement("span");
-        number.className = "language-number";
-        number.textContent = item.n + ".";
-        const flag = document.createElement("img");
-        flag.className = "language-flag";
-        flag.src = "https://flagcdn.com/w40/" + item.flag + ".png";
-        flag.alt = item.name + " flag";
-        flag.loading = "lazy";
-        const name = document.createElement("span");
-        name.className = "language-name";
-        name.textContent = item.name;
-        const status = document.createElement("span");
-        status.className = "language-status";
-        status.textContent = window.MNFGI18N ? window.MNFGI18N.t("saved") : "Saved";
-        status.hidden = selected !== item.code;
-        button.append(number, flag, name, status);
-        button.addEventListener("click", () => saveLanguage(item.code, item.name));
-        return button;
-      }
-
-      function updateSelected() {
-        const current = selected === "en" ? {name:"English",flag:"us"} : (languages.find(item => item.code === selected) || {name:"English",flag:"us"});
-        mainFlag.src = "https://flagcdn.com/w40/" + current.flag + ".png";
-        mainFlag.alt = current.name + " flag";
-        mainName.textContent = current.name;
-        list.querySelectorAll(".language-option").forEach(button => {
-          const active = button.dataset.language === selected;
-          button.setAttribute("aria-pressed", String(active));
-          button.querySelector(".language-status").hidden = !active;
-        });
-      }
-
-      function saveLanguage(code, name) {
-        selected = code;
-        try { localStorage.setItem(storageKey, code); } catch (_) {
-          return;
-          return;
-        }
-        document.documentElement.lang = code;
-        window.MNFGI18N?.setLanguage(code);
-        updateSelected();
-        closeLanguagePopup();
-      }
-
-      function render(query) {
-        const term = query.trim().toLocaleLowerCase();
-        list.replaceChildren();
-        const matches = languages.filter(item => item.name.toLocaleLowerCase().includes(term));
-        matches.forEach(item => list.appendChild(makeOption(item)));
-        empty.hidden = matches.length !== 0;
-      }
-
-      search.addEventListener("input", () => render(search.value));
-      const savedName = selected === "en" ? "English" : (languages.find(item => item.code === selected)?.name || "English");
-      document.documentElement.lang = selected;
       window.MNFGI18N?.apply();
       render("");
       updateSelected();
