@@ -8,13 +8,16 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <script src="i18n.js?v=1.1.1-no-language-selector"></script>
+  <script src="i18n.js?v=1.1.0-image-language"></script>
   <style>
     :root{--green:#06733b;--green2:#10944b;--lime:#3fd158;--text:#173c27;--muted:#718477;--line:#e5eee7;--soft:#eaf6ec}
     *{box-sizing:border-box}
     body{margin:0;min-height:100vh;background:linear-gradient(155deg,#06733b 0%,#10944b 38%,#3fd158 78%,#6fe65c 100%);font-family:Inter,"Noto Sans Bengali",Arial,sans-serif;color:var(--text);padding:24px 14px}
     .shell{width:min(100%,680px);margin:0 auto;background:#f7fbf7;border-radius:28px;overflow:hidden;box-shadow:0 22px 55px rgba(0,65,25,.28)}
-    .topbar{display:flex;align-items:center;justify-content:space-between;padding:20px 22px;background:#fff;border-bottom:1px solid var(--line)}
+    .topbar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;column-gap:12px;padding:20px 22px;background:#fff;border-bottom:1px solid var(--line)}
+    .brand{min-width:0}
+    #mnfgGlobalLanguage{justify-self:end;max-width:145px}
+    #mnfgGlobalLanguage select{max-width:100%}
     .brand{display:flex;align-items:center;gap:11px;font-weight:800;color:#0d6b38;font-size:17px}
     .brand svg{width:43px;height:31px;flex:none}
     .back{min-width:40px;height:40px;padding:0 12px;border:0;border-radius:13px;background:var(--soft);color:var(--green);font-size:13px;font-weight:700;text-decoration:none;display:grid;place-items:center}
@@ -42,7 +45,7 @@
     body.dark-mode .saved-link{color:#8ee0a5}
     body.dark-mode .empty-icon{background:#294936;color:#8ee0a5}
     body.dark-mode .saved-image{background:#203629}
-    @media(max-width:420px){body{padding:12px 8px}.shell{border-radius:22px}main{padding:17px}.topbar{padding:16px}.brand{font-size:15px}}
+    @media(max-width:420px){body{padding:12px 8px}.shell{border-radius:22px}main{padding:17px}.topbar{padding:12px;column-gap:7px}.brand{font-size:13px;gap:7px}.brand svg{width:35px;height:26px}#mnfgGlobalLanguage{max-width:112px}#mnfgGlobalLanguage select{padding:7px 6px;font-size:11px}.back{min-width:36px;width:36px;height:36px;padding:0}}
   
 /* Consistent square navigation controls */
 .nav-square{box-sizing:border-box!important;display:inline-grid!important;place-items:center!important;flex:0 0 42px!important;width:42px!important;min-width:42px!important;height:42px!important;min-height:42px!important;padding:0!important;border:1px solid var(--nav-button-border,#cfe2d4)!important;border-radius:12px!important;background:var(--nav-button-bg,#e5f3e9)!important;color:var(--nav-button-fg,#08783d)!important;box-shadow:none!important;text-shadow:none!important;text-decoration:none!important;line-height:1!important;cursor:pointer!important;-webkit-tap-highlight-color:transparent}

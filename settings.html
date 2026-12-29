@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <script src="i18n.js?v=1.1.1-no-language-selector"></script>
+  <script src="i18n.js?v=1.1.0-image-language"></script>
   <style>
     :root{--green:#06733b;--green2:#10944b;--lime:#3fd158;--text:#173c27;--muted:#718477;--line:#e5eee7;--soft:#eaf6ec}
     *{box-sizing:border-box}
@@ -37,7 +37,22 @@
     .item-desc{font-size:11.5px;line-height:1.45;color:#718477;margin:0}
     .chevron{font-size:22px;color:#8a9c8e;padding-left:4px}
     .footer{text-align:center;color:#6b8672;font-size:11px;padding:4px 0 20px}
+    .language-panel{background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px;overflow:hidden}
+    .language-heading{font-size:12px;font-weight:800;color:#64816c;margin:2px 2px 9px}
     .change-heading{margin-top:20px}
+    .language-option{width:100%;display:flex;align-items:center;gap:12px;text-align:left;border:1px solid #e5eee7;background:#fff;border-radius:13px;padding:11px 12px;color:var(--text);font:inherit;cursor:pointer;min-height:54px}
+    .language-option:hover{background:#f5faf5}
+    .language-option[aria-pressed="true"]{border-color:#15934a;background:#eff9f0}
+    .language-number{width:25px;flex:none;font-size:12px;font-weight:700;color:#718477}
+    .language-flag{width:30px;height:21px;object-fit:cover;border-radius:3px;box-shadow:0 1px 3px rgba(0,0,0,.18);flex:none}
+    .language-name{font-size:13px;font-weight:700;flex:1}
+    .language-status{font-size:10px;font-weight:800;color:#08783d;background:#dff3e3;padding:4px 8px;border-radius:20px}
+    .language-list{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .language-search-wrap{display:flex;align-items:center;gap:9px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:#f8fbf8;margin:0 0 12px}
+    .language-search-icon{font-size:22px;color:#718477}
+    .language-search{width:100%;height:43px;border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:13px}
+    .language-empty{font-size:12px;color:var(--muted);text-align:center;padding:12px}
+    .language-save-message{font-size:11px;color:#08783d;background:#eff9f0;border-radius:10px;padding:9px 11px;margin:12px 0 0}
 
     .theme-toggle{border:0;border-radius:999px;padding:9px 17px;min-width:76px;background:#e7eee8;color:#365441;font:700 12px Inter,"Noto Sans Bengali",Arial,sans-serif;cursor:pointer;transition:background .2s,color .2s}
     .theme-toggle[aria-pressed="true"]{background:#15934a;color:#fff}
@@ -46,17 +61,40 @@
     body.dark-mode .topbar{background:#192d22;border-color:#2c4435}
     body.dark-mode .brand,body.dark-mode h1{color:#75d995}
     body.dark-mode .back{background:#254532;color:#a5e8b8}
+    body.dark-mode .profile,body.dark-mode .group,body.dark-mode .language-panel{background:#1b3024;border-color:#304a38}
     body.dark-mode .avatar{background:linear-gradient(145deg,#315a40,#24452f);color:#b6efc5}
     body.dark-mode .profile-caption,body.dark-mode .subtitle,body.dark-mode .item-desc,body.dark-mode .footer{color:#a0b5a6}
     body.dark-mode .profile-arrow,body.dark-mode .chevron{color:#91aa98}
+    body.dark-mode .section-label,body.dark-mode .language-heading{color:#a6c8ae}
     body.dark-mode .item{border-color:#2b4333}
     body.dark-mode .item-title{color:#e2eee5}
     body.dark-mode .ico{background:#294936;color:#8ee0a5}
+    body.dark-mode .language-option{background:#20382a;border-color:#385541;color:#e2eee5}
+    body.dark-mode .language-option:hover{background:#294634}
+    body.dark-mode .language-option[aria-pressed="true"]{background:#254b32;border-color:#54b977}
+    body.dark-mode .language-number{color:#a0b5a6}
+    body.dark-mode .language-status{background:#315c3d;color:#b8efc4}
+    body.dark-mode .language-search-wrap{background:#203629;border-color:#385541}
+    body.dark-mode .language-search{color:#e2eee5}
+    body.dark-mode .language-search::placeholder{color:#9db2a2}
+    body.dark-mode .language-save-message{background:#254b32;color:#b8efc4}
     body.dark-mode .theme-toggle{background:#385342;color:#d8e8dc}
     body.dark-mode .theme-toggle[aria-pressed="true"]{background:#15934a;color:#fff}
 
 
+    .language-picker{position:relative;overflow:visible}
+    .language-picker .language-heading{margin:2px 2px 9px}
     .main-language{min-height:50px;padding:10px 12px}
+    .language-chevron{font-size:20px;color:#718477;padding:0 4px}
+    .language-popup{position:absolute;z-index:30;top:calc(100% - 5px);left:10px;right:10px;padding:12px;background:#fff;border:1px solid #dce9df;border-radius:15px;box-shadow:0 16px 38px rgba(10,55,27,.2);max-height:390px;overflow:hidden}
+    .language-popup[hidden]{display:none}
+    .language-popup .language-search-wrap{margin-bottom:10px}
+    .language-popup .language-list{display:grid;grid-template-columns:1fr;gap:6px;max-height:295px;overflow-y:auto;overscroll-behavior:contain;padding-right:3px}
+    .language-popup .language-option{min-height:48px;padding:8px 10px}
+    body.dark-mode .language-popup{background:#172b20;border-color:#385541;box-shadow:0 16px 38px rgba(0,0,0,.48)}
+    body.dark-mode .language-chevron{color:#a0b5a6}
+    body.dark-mode .language-popup .language-option{background:#20382a;border-color:#385541;color:#e2eee5}
+    body.dark-mode .language-popup .language-option[aria-pressed="true"]{background:#254b32;border-color:#54b977}
 
 
     .account-action{width:100%;text-align:left;text-decoration:none;color:inherit;font:inherit;background:#fff;cursor:pointer;border:0;border-bottom:1px solid #edf2ee}
@@ -86,6 +124,7 @@
     body.dark-mode .settings-select{background:#20382a;border-color:#385541;color:#e2eee5}
     body.dark-mode .settings-local-note{color:#a0b5a6}
 
+    @media(max-width:520px){.language-list{grid-template-columns:1fr}.language-option{min-height:51px}}
 
     @media(max-width:420px){body{padding:12px 8px}.shell{border-radius:22px}main{padding:17px}.topbar{padding:16px}.brand{font-size:15px}.item{padding:12px;gap:10px}.ico{width:37px;height:37px}.item-title{font-size:13px}}
   
@@ -148,6 +187,24 @@
         <div class="item"><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M5 19h14"/></svg></div><div class="item-copy"><p class="item-title" data-i18n="deviceManagement">Device Management</p><p class="item-desc" data-i18n="deviceDescription">Review devices signed in to your account</p></div><span class="chevron">›</span></div>
         <div class="item"><div class="ico"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 6-7"/></svg></div><div class="item-copy"><p class="item-title" data-i18n="loginActivity">Login Activity</p><p class="item-desc" data-i18n="loginActivityDescription">Review recent account sign-in activity</p></div><span class="chevron">›</span></div>
         <p class="settings-local-note" data-i18n="privacyLocalNote">Privacy preferences are currently saved on this device. They will not apply on other devices until server sync is available.</p>
+      </section>
+
+      <div class="section-label" data-i18n="language">Language</div>
+      <section class="language-panel language-picker" aria-label="Language selection">
+        <div class="language-heading" data-i18n="selectLanguage">ভাষা নির্বাচন করুন</div>
+        <button type="button" class="language-option main-language" id="languagePickerToggle" aria-expanded="false" aria-controls="languagePopup">
+          <img class="language-flag" src="https://flagcdn.com/w40/us.png" alt="English flag">
+          <span class="language-name">English</span>
+          <span class="language-chevron" aria-hidden="true">⌄</span>
+        </button>
+        <div class="language-popup" id="languagePopup" hidden>
+          <label class="language-search-wrap">
+            <span class="language-search-icon" aria-hidden="true">⌕</span>
+            <input id="languageSearch" class="language-search" type="search" placeholder="Search language..." data-i18n-placeholder="search" autocomplete="off" data-i18n-aria="search">
+          </label>
+          <div id="languageList" class="language-list" aria-live="polite"></div>
+          <p id="languageEmpty" class="language-empty" data-i18n="noLanguageMatch" hidden>No matching language found.</p>
+        </div>
       </section>
 
       <div class="section-label" data-i18n="storage">Storage &amp; Data Management</div>
@@ -299,6 +356,94 @@
         applyDarkMode(darkModeEnabled);
       });
 
+      const storageKey = "mnfg_one_line_language";
+      const list = document.getElementById("languageList");
+      const search = document.getElementById("languageSearch");
+      const empty = document.getElementById("languageEmpty");
+      const mainOption = document.getElementById("languagePickerToggle");
+      const mainFlag = mainOption.querySelector(".language-flag");
+      const mainName = mainOption.querySelector(".language-name");
+      const popup = document.getElementById("languagePopup");
+      function closeLanguagePopup() {
+        popup.hidden = true;
+        mainOption.setAttribute("aria-expanded", "false");
+      }
+      mainOption.addEventListener("click", () => {
+        const opening = popup.hidden;
+        popup.hidden = !opening;
+        mainOption.setAttribute("aria-expanded", String(opening));
+        if (opening) search.focus();
+      });
+      document.addEventListener("click", event => {
+        if (!event.target.closest(".language-picker")) closeLanguagePopup();
+      });
+      document.addEventListener("keydown", event => {
+        if (event.key === "Escape") closeLanguagePopup();
+      });
+      let selected = "en";
+      try { selected = localStorage.getItem(storageKey) || "en"; } catch (_) {}
+
+      function makeOption(item) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "language-option";
+        button.dataset.language = item.code;
+        button.setAttribute("aria-pressed", String(selected === item.code));
+        const number = document.createElement("span");
+        number.className = "language-number";
+        number.textContent = item.n + ".";
+        const flag = document.createElement("img");
+        flag.className = "language-flag";
+        flag.src = "https://flagcdn.com/w40/" + item.flag + ".png";
+        flag.alt = item.name + " flag";
+        flag.loading = "lazy";
+        const name = document.createElement("span");
+        name.className = "language-name";
+        name.textContent = item.name;
+        const status = document.createElement("span");
+        status.className = "language-status";
+        status.textContent = window.MNFGI18N ? window.MNFGI18N.t("saved") : "Saved";
+        status.hidden = selected !== item.code;
+        button.append(number, flag, name, status);
+        button.addEventListener("click", () => saveLanguage(item.code, item.name));
+        return button;
+      }
+
+      function updateSelected() {
+        const current = selected === "en" ? {name:"English",flag:"us"} : (languages.find(item => item.code === selected) || {name:"English",flag:"us"});
+        mainFlag.src = "https://flagcdn.com/w40/" + current.flag + ".png";
+        mainFlag.alt = current.name + " flag";
+        mainName.textContent = current.name;
+        list.querySelectorAll(".language-option").forEach(button => {
+          const active = button.dataset.language === selected;
+          button.setAttribute("aria-pressed", String(active));
+          button.querySelector(".language-status").hidden = !active;
+        });
+      }
+
+      function saveLanguage(code, name) {
+        selected = code;
+        try { localStorage.setItem(storageKey, code); } catch (_) {
+          return;
+          return;
+        }
+        document.documentElement.lang = code;
+        window.MNFGI18N?.setLanguage(code);
+        updateSelected();
+        closeLanguagePopup();
+      }
+
+      function render(query) {
+        const term = query.trim().toLocaleLowerCase();
+        list.replaceChildren();
+        const matches = languages.filter(item => item.name.toLocaleLowerCase().includes(term));
+        matches.forEach(item => list.appendChild(makeOption(item)));
+        empty.hidden = matches.length !== 0;
+      }
+
+      search.addEventListener("input", () => render(search.value));
+      const savedName = selected === "en" ? "English" : (languages.find(item => item.code === selected)?.name || "English");
+      document.documentElement.lang = selected;
       window.MNFGI18N?.apply();
       render("");
       updateSelected();
