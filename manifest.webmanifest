@@ -3,7 +3,7 @@
   "name": "MNFG One Line",
   "short_name": "MNFG",
   "description": "MNFG One Line app",
-  "start_url": "./home.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
