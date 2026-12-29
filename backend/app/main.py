@@ -485,6 +485,46 @@ async def ensure_call_type_column(pool: asyncpg.Pool) -> None:
         )
 
 
+
+
+async def ensure_translation_tables(pool: asyncpg.Pool) -> None:
+    """Create private translation cache and usage counters; additive migration only."""
+    async with pool.acquire() as connection:
+        await connection.execute("""
+            CREATE TABLE IF NOT EXISTS public.mnfg_message_translations (
+                id BIGSERIAL PRIMARY KEY,
+                text_hash CHAR(64) NOT NULL,
+                target_language TEXT NOT NULL,
+                source_language TEXT,
+                original_text TEXT NOT NULL,
+                translated_text TEXT NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                UNIQUE (text_hash, target_language)
+            )
+        """)
+        await connection.execute("""
+            CREATE TABLE IF NOT EXISTS public.mnfg_translation_usage (
+                user_id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+                translation_count BIGINT NOT NULL DEFAULT 0,
+                api_request_count BIGINT NOT NULL DEFAULT 0,
+                api_characters BIGINT NOT NULL DEFAULT 0,
+                last_translated_at TIMESTAMPTZ
+            )
+        """)
+        await connection.execute("""
+            CREATE TABLE IF NOT EXISTS public.mnfg_translation_daily_usage (
+                usage_date DATE PRIMARY KEY,
+                api_request_count BIGINT NOT NULL DEFAULT 0,
+                api_characters BIGINT NOT NULL DEFAULT 0
+            )
+        """)
+        await connection.execute("""
+            ALTER TABLE public.mnfg_message_translations ENABLE ROW LEVEL SECURITY;
+            ALTER TABLE public.mnfg_translation_usage ENABLE ROW LEVEL SECURITY;
+            ALTER TABLE public.mnfg_translation_daily_usage ENABLE ROW LEVEL SECURITY;
+        """)
+
+
 async def create_otp_table(pool: asyncpg.Pool) -> None:
     # Additive only: creates the OTP table if absent. No existing table/data
     # is dropped, truncated, or deleted.
@@ -836,6 +876,7 @@ async def lifespan(app: FastAPI):
     try:
         await create_otp_table(pool)
         await ensure_call_type_column(pool)
+        await ensure_translation_tables(pool)
         await ensure_post_images_bucket(http, settings)
         yield
     finally:
@@ -2391,6 +2432,131 @@ class ConversationCreateRequest(BaseModel):
 class MessageCreateRequest(BaseModel):
     body: str = Field(min_length=1, max_length=5000)
 
+
+
+class MessageTranslationRequest(BaseModel):
+    target_language: str = Field(min_length=2, max_length=12)
+
+
+TRANSLATION_LANGUAGES = {
+    "en", "ar", "bn", "hi", "es", "fr", "de", "it", "pt", "ru", "tr", "th",
+    "ja", "zh", "id", "ko", "ur", "ta", "te", "vi", "ms", "fil", "nl", "sv",
+    "pl", "ml", "kn", "mr", "gu", "pa", "as", "or", "ne", "si", "dv", "fa",
+    "ps", "ku", "he", "hy", "az", "ka", "km", "lo", "my", "brx", "sat", "mai",
+    "yue", "dz",
+}
+MYMEMORY_TARGET_CODES = {"zh": "zh-CN", "yue": "zh-CN", "fil": "tl"}
+MYMEMORY_DAILY_SAFE_LIMIT = 4800  # MyMemory anonymous allowance is 5,000 chars/day.
+MYMEMORY_MAX_CHUNK_BYTES = 450
+
+
+def translation_text_skip_reason(value: str, target_language: str) -> str | None:
+    text = value.strip()
+    if not text:
+        return "empty"
+    if re.fullmatch(r"[\d\s.,:+\-()/]+", text):
+        return "short"
+    letters = [char for char in text if char.isalpha()]
+    if not letters:
+        return "short"
+    words = re.findall(r"[^\W\d_]+", text, flags=re.UNICODE)
+    if len(letters) <= 2 or (len(words) <= 1 and len(letters) <= 8):
+        return "short"
+
+    script = None
+    for char in text:
+        cp = ord(char)
+        if 0x0980 <= cp <= 0x09FF: script = "bn"; break
+        if 0x0B00 <= cp <= 0x0B7F: script = "or"; break
+        if 0x0B80 <= cp <= 0x0BFF: script = "ta"; break
+        if 0x0C00 <= cp <= 0x0C7F: script = "te"; break
+        if 0x0C80 <= cp <= 0x0CFF: script = "kn"; break
+        if 0x0D00 <= cp <= 0x0D7F: script = "ml"; break
+        if 0x0E00 <= cp <= 0x0E7F: script = "th"; break
+        if 0x3040 <= cp <= 0x30FF: script = "ja"; break
+        if 0x4E00 <= cp <= 0x9FFF: script = "zh"; break
+        if 0xAC00 <= cp <= 0xD7AF: script = "ko"; break
+        if 0x0590 <= cp <= 0x05FF: script = "he"; break
+        if 0x0600 <= cp <= 0x06FF: script = "arabic"; break
+        if 0x0400 <= cp <= 0x04FF: script = "ru"; break
+        if 0x0A00 <= cp <= 0x0A7F: script = "pa"; break
+        if 0x0A80 <= cp <= 0x0AFF: script = "gu"; break
+        if 0x0900 <= cp <= 0x097F: script = "devanagari"; break
+        if 0x10A0 <= cp <= 0x10FF: script = "ka"; break
+        if 0x0530 <= cp <= 0x058F: script = "hy"; break
+        if 0x1780 <= cp <= 0x17FF: script = "km"; break
+        if 0x1000 <= cp <= 0x109F: script = "my"; break
+        if 0x0F00 <= cp <= 0x0FFF: script = "dz"; break
+        if 0xA800 <= cp <= 0xA82F: script = "brx"; break
+        if 0x1C50 <= cp <= 0x1C7F: script = "sat"; break
+    same_script_groups = {
+        "arabic": {"ar", "ur", "fa", "ps"},
+        "devanagari": {"hi", "mr", "mai", "brx"},
+        "bn": {"bn", "as"},
+        "zh": {"zh", "yue"},
+    }
+    if script == target_language or target_language in same_script_groups.get(script, set()):
+        return "same_language"
+    if script:
+        return None
+
+    # Cheap Latin-script same-language guard; no network detector is needed.
+    words_lower = set(re.findall(r"[a-zÀ-ÿ]+", text.casefold()))
+    common = {
+        "en": {"the", "and", "you", "are", "this", "that", "is", "what", "how", "hello", "please", "with", "i", "we", "they", "it", "love", "like", "am", "my", "your", "have", "do", "good", "morning", "night", "thanks", "thank", "hi"},
+        "es": {"el", "la", "los", "las", "que", "de", "y", "hola", "gracias", "para", "como"},
+        "fr": {"le", "la", "les", "des", "et", "est", "vous", "bonjour", "merci", "pour"},
+        "de": {"der", "die", "das", "und", "ist", "ich", "nicht", "hallo", "danke", "bitte"},
+        "it": {"il", "lo", "la", "gli", "che", "e", "ciao", "grazie", "per", "sono"},
+        "pt": {"o", "a", "os", "as", "que", "de", "e", "olá", "obrigado", "para"},
+        "nl": {"de", "het", "een", "en", "is", "niet", "hallo", "bedankt"},
+        "sv": {"och", "att", "det", "är", "jag", "hej", "tack"},
+        "pl": {"jest", "nie", "tak", "że", "i", "dzień", "dobry", "dziękuję"},
+        "tr": {"ve", "bir", "bu", "için", "değil", "merhaba", "teşekkür"},
+        "id": {"dan", "yang", "ini", "itu", "tidak", "halo", "terima", "kasih"},
+        "ms": {"dan", "yang", "ini", "itu", "tidak", "selamat", "terima", "kasih"},
+        "vi": {"và", "của", "là", "không", "xin", "chào", "cảm", "ơn"},
+        "fil": {"ang", "ng", "mga", "at", "ito", "hindi", "salamat", "kamusta"},
+    }
+    if target_language in common and len(words_lower.intersection(common[target_language])) >= 2:
+        return "same_language"
+    return None
+
+
+def split_translation_text(value: str) -> list[str]:
+    chunks: list[str] = []
+    remaining = value
+    while remaining:
+        if len(remaining.encode("utf-8")) <= MYMEMORY_MAX_CHUNK_BYTES:
+            chunks.append(remaining)
+            break
+        end = min(len(remaining), MYMEMORY_MAX_CHUNK_BYTES)
+        while end > 0 and len(remaining[:end].encode("utf-8")) > MYMEMORY_MAX_CHUNK_BYTES:
+            end -= 1
+        boundary = max(remaining.rfind(" ", 0, end), remaining.rfind("\n", 0, end))
+        if boundary > end // 2:
+            end = boundary + 1
+        chunks.append(remaining[:end])
+        remaining = remaining[end:]
+    return chunks
+
+
+async def record_translation_usage(
+    connection: asyncpg.Connection, user_id: uuid.UUID,
+    api_requests: int = 0, api_characters: int = 0,
+) -> None:
+    await connection.execute("""
+        INSERT INTO public.mnfg_translation_usage
+            (user_id, translation_count, api_request_count, api_characters, last_translated_at)
+        VALUES ($1, 1, $2, $3, NOW())
+        ON CONFLICT (user_id) DO UPDATE SET
+            translation_count = public.mnfg_translation_usage.translation_count + 1,
+            api_request_count = public.mnfg_translation_usage.api_request_count + EXCLUDED.api_request_count,
+            api_characters = public.mnfg_translation_usage.api_characters + EXCLUDED.api_characters,
+            last_translated_at = NOW()
+    """, user_id, api_requests, api_characters)
+
+
 class CallCreateRequest(BaseModel):
     callee_id: str = Field(min_length=36, max_length=36)
     call_type: Literal["audio", "video"] = "audio"
@@ -2546,6 +2712,173 @@ async def audio_get_messages(
             item["body"]=""
         messages.append(item)
     return {"messages":messages}
+
+
+
+
+@app.get("/audio/translations/usage")
+async def audio_translation_usage(
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    async with pool.acquire() as connection:
+        row = await connection.fetchrow("""
+            SELECT translation_count, api_request_count, api_characters, last_translated_at
+            FROM public.mnfg_translation_usage WHERE user_id=$1
+        """, uuid.UUID(current.user_id))
+    return {
+        "translation_count": int(row["translation_count"]) if row else 0,
+        "api_request_count": int(row["api_request_count"]) if row else 0,
+        "api_characters": int(row["api_characters"]) if row else 0,
+        "last_translated_at": row["last_translated_at"].isoformat() if row and row["last_translated_at"] else None,
+    }
+
+
+@app.post("/audio/conversations/{conversation_id}/messages/{message_id}/translate")
+async def audio_translate_message(
+    conversation_id: str,
+    message_id: str,
+    body: MessageTranslationRequest,
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+    http: Annotated[httpx.AsyncClient, Depends(get_http)],
+):
+    try:
+        cid = uuid.UUID(conversation_id)
+        mid = uuid.UUID(message_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="মেসেজ পাওয়া যায়নি।")
+    target = body.target_language.strip().lower()
+    if target not in TRANSLATION_LANGUAGES:
+        raise HTTPException(status_code=422, detail="এই ভাষায় অনুবাদ সমর্থিত নয়।")
+    uid = uuid.UUID(current.user_id)
+
+    async with pool.acquire() as connection:
+        if not await audio_member(connection, cid, uid):
+            raise HTTPException(status_code=404, detail="মেসেজ পাওয়া যায়নি।")
+        message = await connection.fetchrow("""
+            SELECT id, sender_id, body FROM public.mnfg_messages
+            WHERE id=$1 AND conversation_id=$2
+        """, mid, cid)
+        if not message or message["sender_id"] == uid:
+            raise HTTPException(status_code=404, detail="এই মেসেজ অনুবাদ করা যাবে না।")
+        original = str(message["body"] or "")
+        if original.startswith("MNFG_IMAGE:"):
+            raise HTTPException(status_code=422, detail="শুধু লেখা মেসেজ অনুবাদ করা যায়।")
+        skip_reason = translation_text_skip_reason(original, target)
+        if skip_reason == "same_language":
+            return {"skipped": True, "reason": skip_reason, "message": "এই মেসেজটি ইতিমধ্যে আপনার ভাষায় লেখা।"}
+        if skip_reason:
+            return {"skipped": True, "reason": skip_reason, "message": "এই ছোট লেখাটি অনুবাদের প্রয়োজন নেই।"}
+
+        normalized = re.sub(r"\s+", " ", original.strip())
+        text_hash = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+        target_code = MYMEMORY_TARGET_CODES.get(target, target)
+        lock_key = text_hash + ":" + target
+        failure_status = None
+        failure_detail = None
+        result_data = None
+
+        # Transaction-scoped advisory lock works with Supavisor transaction pooling.
+        # Cache lookup, quota reservation and cache insert are serialized per text/language.
+        async with connection.transaction():
+            await connection.execute("SELECT pg_advisory_xact_lock(hashtext($1))", lock_key)
+            cached = await connection.fetchrow("""
+                SELECT source_language, translated_text
+                FROM public.mnfg_message_translations
+                WHERE text_hash=$1 AND target_language=$2
+            """, text_hash, target)
+            if cached:
+                await record_translation_usage(connection, uid)
+                result_data = {
+                    "translated_text": cached["translated_text"],
+                    "source_language": cached["source_language"],
+                    "target_language": target,
+                    "cached": True,
+                }
+            else:
+                chunks = split_translation_text(normalized)
+                total_chars = len(normalized)
+                daily = await connection.fetchrow("""
+                    INSERT INTO public.mnfg_translation_daily_usage
+                        (usage_date, api_request_count, api_characters)
+                    VALUES ((NOW() AT TIME ZONE 'UTC')::date, $1, $2)
+                    ON CONFLICT (usage_date) DO UPDATE SET
+                        api_request_count = public.mnfg_translation_daily_usage.api_request_count + EXCLUDED.api_request_count,
+                        api_characters = public.mnfg_translation_daily_usage.api_characters + EXCLUDED.api_characters
+                    WHERE public.mnfg_translation_daily_usage.api_characters + EXCLUDED.api_characters <= $3
+                    RETURNING api_characters
+                """, len(chunks), total_chars, MYMEMORY_DAILY_SAFE_LIMIT)
+                if not daily:
+                    await record_translation_usage(connection, uid)
+                    failure_status = 429
+                    failure_detail = "আজকের ফ্রি অনুবাদ সীমা শেষ হয়েছে। পরে আবার চেষ্টা করুন।"
+                else:
+                    translated_parts: list[str] = []
+                    detected_source = None
+                    api_failed = False
+                    api_calls_made = 0
+                    for chunk in chunks:
+                        try:
+                            api_calls_made += 1
+                            response = await http.get(
+                                "https://api.mymemory.translated.net/get",
+                                params={"q": chunk, "langpair": f"autodetect|{target_code}"},
+                                timeout=15.0,
+                            )
+                            payload = response.json() if response.content else {}
+                            if not isinstance(payload, dict):
+                                payload = {}
+                        except (httpx.HTTPError, ValueError):
+                            failure_status = 503
+                            failure_detail = "ফ্রি অনুবাদ সেবা এখন পাওয়া যাচ্ছে না।"
+                            api_failed = True
+                            break
+                        status_code = payload.get("responseStatus")
+                        if response.is_error or str(status_code) != "200" or payload.get("quotaFinished"):
+                            detail = str(payload.get("responseDetails") or "")
+                            failure_status = 429 if ("limit" in detail.lower() or "quota" in detail.lower() or "used all" in detail.lower() or response.status_code == 429) else 502
+                            failure_detail = "আজকের ফ্রি অনুবাদ সীমা শেষ হয়েছে। পরে আবার চেষ্টা করুন।" if failure_status == 429 else "এই লেখাটি এখন অনুবাদ করা যাচ্ছে না।"
+                            api_failed = True
+                            break
+                        part = str((payload.get("responseData") or {}).get("translatedText") or "").strip()
+                        if not part or part.casefold() == chunk.strip().casefold():
+                            failure_status = 502
+                            failure_detail = "অনুবাদ পাওয়া যায়নি। আসল মেসেজ অপরিবর্তিত আছে।"
+                            api_failed = True
+                            break
+                        translated_parts.append(part)
+                        if not detected_source:
+                            matches = payload.get("matches") or []
+                            if matches:
+                                detected_source = matches[0].get("source")
+
+                    # The daily quota reservation is committed even after a failed request:
+                    # the provider may already have counted that request against its quota.
+                    await record_translation_usage(connection, uid, api_calls_made, total_chars)
+                    if not api_failed:
+                        translated = "".join(translated_parts)
+                        await connection.execute("""
+                            INSERT INTO public.mnfg_message_translations
+                                (text_hash, target_language, source_language, original_text, translated_text)
+                            VALUES ($1, $2, $3, $4, $5)
+                            ON CONFLICT (text_hash, target_language) DO NOTHING
+                        """, text_hash, target, detected_source, normalized, translated)
+                        saved = await connection.fetchrow("""
+                            SELECT source_language, translated_text
+                            FROM public.mnfg_message_translations
+                            WHERE text_hash=$1 AND target_language=$2
+                        """, text_hash, target)
+                        result_data = {
+                            "translated_text": saved["translated_text"],
+                            "source_language": saved["source_language"],
+                            "target_language": target,
+                            "cached": False,
+                        }
+
+        if failure_status:
+            raise HTTPException(status_code=failure_status, detail=failure_detail)
+        return result_data
 
 
 @app.post("/audio/conversations/{conversation_id}/messages",status_code=201)

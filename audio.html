@@ -32,6 +32,7 @@ body{margin:0;background-color:var(--paper);background-image:radial-gradient(cir
 .bubble{position:relative;max-width:84%;width:max-content;padding:10px 13px;border:1px solid #83dedb;border-left:4px solid #23e8e7;border-radius:16px 16px 16px 5px;background:#fffdf0d9;color:#102a3d;margin:8px 0 13px;overflow-wrap:anywhere;white-space:pre-wrap;box-shadow:0 2px 8px #00bfc51c;font-size:17px;line-height:1.55}
 .bubble.mine{margin-left:auto;margin-right:0;border-left:1px solid #83dedb;border-right:4px solid #23e8e7;border-radius:16px 16px 5px 16px;background:#e6f8f2;color:#102a3d;box-shadow:0 0 9px #00dadd25}
 .bubble-time{display:block;text-align:right;color:#6d8888;font-size:10px;margin-top:3px}
+.message-translate-btn{display:block;margin:5px 0 0 auto;padding:2px 7px;border:0;border-radius:7px;background:transparent;color:#087d83;box-shadow:none;text-shadow:none;font-size:11px;font-weight:700;line-height:1.4;min-height:22px;cursor:pointer}.message-translate-btn:disabled{opacity:.7;cursor:default}.message-translate-btn:focus-visible{outline:2px solid #087d83;outline-offset:2px}
 .chat-head{display:flex;align-items:center;gap:10px;background:linear-gradient(120deg,#02232e,#064a55);color:#efffff;margin:0 -18px;padding:12px 14px;border-bottom:1px solid #29e7e9;box-shadow:0 3px 13px #00dfe755}
 .chat-head .avatar{width:43px;height:43px;border:1px solid #6bffff;background:#0a3c47;color:#d9ffff}
 .chat-head-info{min-width:0;flex:1}.chat-head-info b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chat-head-info small{color:#9ef8ed}
@@ -731,7 +732,33 @@ async function primeMessageNotifications(){
 async function checkNewChatMessages(){try{const d=await api('/audio/conversations');knownConversations=d.conversations||[];await MNFGCache.set('audio:conversations',d);for(const c of knownConversations){const id=c.last_message_id?String(c.last_message_id):null;if(!id)continue;const old=knownMessageIds.get(c.id);if(old&&old!==id&&c.last_message_sender_id!==me)playMessageTone();knownMessageIds.set(c.id,id)}}catch{}}
 if(window.visualViewport){const updateChatViewport=()=>{const vv=window.visualViewport;document.documentElement.style.setProperty('--chat-viewport-height',Math.max(1,Math.round(vv.height))+'px');document.documentElement.style.setProperty('--chat-viewport-top',Math.max(0,Math.round(vv.offsetTop))+'px');document.body.classList.toggle('chat-keyboard-open',vv.height<window.innerHeight-120&&!$('chatArea').classList.contains('hidden'))};updateChatViewport();window.visualViewport.addEventListener('resize',updateChatViewport);window.visualViewport.addEventListener('scroll',updateChatViewport);window.addEventListener('resize',updateChatViewport)}else{document.documentElement.style.setProperty('--chat-viewport-height','100dvh');document.documentElement.style.setProperty('--chat-viewport-top','0px')}
 if('serviceWorker'in navigator)navigator.serviceWorker.addEventListener('message',event=>{if(event.data?.type==='mnfg-push'){const p=event.data.payload||{};if(String(p.tag||'').startsWith('mnfg-call-')){showMainTab('chats');poll()}}});
-function renderMessage(m){const el=document.createElement('div');el.className='bubble'+(m.sender_id===me?' mine':'');el.dataset.messageId=m.id;if(m.image_url){const pic=document.createElement('img');pic.className='bubble-image';pic.src=m.image_url;pic.alt='ছবি';pic.loading='lazy';pic.decoding='async';pic.onclick=()=>openImageViewer(pic.currentSrc||pic.src);el.append(pic)}else{const body=document.createElement('span');body.textContent=m.body;el.append(body)}const time=document.createElement('small');time.className='bubble-time';time.textContent=new Date(m.created_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});el.append(time);return el}
+function renderMessage(m){
+ const el=document.createElement('div');el.className='bubble'+(m.sender_id===me?' mine':'');el.dataset.messageId=m.id;let translateButton=null;
+ if(m.image_url){const pic=document.createElement('img');pic.className='bubble-image';pic.src=m.image_url;pic.alt='ছবি';pic.loading='lazy';pic.decoding='async';pic.onclick=()=>openImageViewer(pic.currentSrc||pic.src);el.append(pic)}
+ else{
+  const original=String(m.body||'');const body=document.createElement('span');body.className='message-body';body.textContent=original;el.append(body);
+  if(m.sender_id!==me&&original.trim()){
+   let translatedText='',translatedTarget='',showingTranslation=false;
+   translateButton=document.createElement('button');translateButton.type='button';translateButton.className='message-translate-btn';translateButton.textContent='অনুবাদ';translateButton.setAttribute('aria-label','এই মেসেজ অনুবাদ করুন');
+   translateButton.onclick=async()=>{
+    if(showingTranslation){body.textContent=original;showingTranslation=false;translateButton.textContent='অনুবাদ';return}
+    let target='en';try{target=localStorage.getItem('mnfg_one_line_language')||'en'}catch{}
+    if(translatedText&&translatedTarget===target){body.textContent=translatedText;showingTranslation=true;translateButton.textContent='আসল লেখা';return}
+    translateButton.disabled=true;
+    try{
+     const conversation=activeConversation;
+     const result=await api('/audio/conversations/'+encodeURIComponent(conversation)+'/messages/'+encodeURIComponent(m.id)+'/translate',{method:'POST',body:JSON.stringify({target_language:target})});
+     if(result.skipped){notice(result.message||'এই লেখাটি অনুবাদ করা যায়নি।');return}
+     if(!result.translated_text)throw Error('অনুবাদ পাওয়া যায়নি।');
+     translatedText=result.translated_text;translatedTarget=target;body.textContent=translatedText;showingTranslation=true;translateButton.textContent='আসল লেখা';
+    }catch(error){notice('অনুবাদ করা যায়নি। আসল মেসেজ ঠিক আছে। '+(error.message||''))}
+    finally{translateButton.disabled=false}
+   };
+   // Added after the timestamp so the action sits below the whole message.
+  }
+ }
+ const time=document.createElement('small');time.className='bubble-time';time.textContent=new Date(m.created_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});el.append(time);if(translateButton)el.append(translateButton);return el
+}
 function openImageViewer(url){const wrap=document.createElement('div');wrap.className='image-viewer';wrap.onclick=()=>wrap.remove();const pic=document.createElement('img');pic.src=url;pic.alt='ছবি';wrap.append(pic);document.body.append(wrap)}
 
 function voiceCard(v){
