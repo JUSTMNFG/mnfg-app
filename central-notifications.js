@@ -25,6 +25,7 @@
   bell.innerHTML='<span aria-hidden="true">🔔</span><span class="mnfg-central-badge" hidden>0</span>';
   const style=document.createElement('style');
   style.textContent=`
+    .mnfg-central-request-status{display:block;margin:7px 0 0 49px;color:#587363;font-size:12px;font-weight:700}
     .mnfg-central-header-layout{display:grid!important;grid-template-columns:42px minmax(0,1fr) 42px!important;align-items:center!important;gap:10px!important;justify-content:initial!important}.mnfg-central-header-layout>.back,.mnfg-central-header-layout>.nav-square{grid-column:1;grid-row:1;justify-self:start}.mnfg-central-header-layout>.brand,.mnfg-central-header-layout>div:not(.mnfg-central-bell){grid-column:2;grid-row:1;justify-self:center;min-width:0;text-align:center}.mnfg-central-header-layout>.mnfg-central-bell{grid-column:3;grid-row:1;justify-self:end}
     .mnfg-central-bell{position:relative;flex:none;width:42px;height:42px;margin-left:auto;border:1px solid #dce9df;border-radius:13px;background:#eff8f1;color:#08783d;font-size:21px;display:grid;place-items:center;cursor:pointer;z-index:60}
     .mnfg-central-badge{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 4px;border-radius:99px;background:#dc2626;color:#fff;font:800 10px/18px Inter,Arial,sans-serif;text-align:center;border:1px solid #fff}
@@ -72,24 +73,31 @@
     copy.append(title,body,time);row.append(icon,copy);
     if(!item.read_at){const dot=document.createElement('span');dot.className='mnfg-central-dot';dot.setAttribute('aria-label','Unread');row.append(dot);}
     row.addEventListener('click',()=>openItem(item));entry.append(row);
-    if(['friend_request','home_friend_request'].includes(item.type)&&item.metadata?.request_id){
-      const actions=document.createElement('div');actions.className='mnfg-central-actions';
-      const accept=document.createElement('button');accept.type='button';accept.textContent='Accept';
-      const reject=document.createElement('button');reject.type='button';reject.textContent='Reject';
-      const act=async(action,button)=>{
-        button.disabled=true;
-        try{
-          const requestPath=item.type==='home_friend_request'?'/home-friends/requests/':'/friends/requests/';
-          const response=await fetch(API+requestPath+encodeURIComponent(item.metadata.request_id)+(action==='accept'?'/accept':''),{method:action==='accept'?'POST':'DELETE',credentials:'include',headers:{Accept:'application/json'}});
-          const data=await response.json().catch(()=>({}));
-          if(!response.ok)throw Error(data.detail||'Friend Request update failed');
-          try{await fetch(API+'/notifications/'+encodeURIComponent(item.id)+'/read',{method:'POST',credentials:'include',headers:{Accept:'application/json'}});}catch(_){}
-          item.read_at=new Date().toISOString();serverUnreadCount=Math.max(0,serverUnreadCount-1);await refresh();
-        }catch(error){button.disabled=false;alert(error.message||'Friend Request update failed');}
-      };
-      accept.addEventListener('click',event=>{event.stopPropagation();act('accept',accept);});
-      reject.addEventListener('click',event=>{event.stopPropagation();act('reject',reject);});
-      actions.append(accept,reject);entry.append(actions);
+    const requestId=item.type==='home_friend_request'?(item.target_id||item.metadata?.request_id):item.metadata?.request_id;
+    if(['friend_request','home_friend_request'].includes(item.type)&&requestId){
+      if(item.type==='home_friend_request'&&item.action_status&&item.action_status!=='pending'){
+        const status=document.createElement('span');status.className='mnfg-central-request-status';
+        status.textContent=item.action_status==='accepted'?'ইতিমধ্যে Home Friend হয়েছেন':item.action_status==='rejected'?'Friend Request Reject করা হয়েছে':'এই কাজটি হয়ে গেছে';
+        entry.append(status);
+      }else{
+        const actions=document.createElement('div');actions.className='mnfg-central-actions';
+        const accept=document.createElement('button');accept.type='button';accept.textContent='Accept';
+        const reject=document.createElement('button');reject.type='button';reject.textContent='Reject';
+        const act=async(action,button)=>{
+          button.disabled=true;
+          try{
+            const requestPath=item.type==='home_friend_request'?'/home-friends/requests/':'/friends/requests/';
+            const response=await fetch(API+requestPath+encodeURIComponent(requestId)+(action==='accept'?'/accept':''),{method:action==='accept'?'POST':'DELETE',credentials:'include',headers:{Accept:'application/json'}});
+            const data=await response.json().catch(()=>({}));
+            if(!response.ok)throw Error(data.detail||'Friend Request update failed');
+            try{await fetch(API+'/notifications/'+encodeURIComponent(item.id)+'/read',{method:'POST',credentials:'include',headers:{Accept:'application/json'}});}catch(_){}
+            await refresh();
+          }catch(error){button.disabled=false;alert(error.message||'Friend Request update failed');}
+        };
+        accept.addEventListener('click',event=>{event.stopPropagation();act('accept',accept);});
+        reject.addEventListener('click',event=>{event.stopPropagation();act('reject',reject);});
+        actions.append(accept,reject);entry.append(actions);
+      }
     }
     return entry;
   };
