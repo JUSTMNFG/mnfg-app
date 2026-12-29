@@ -467,7 +467,7 @@
   if(!response.ok)throw Error('প্রোফাইল আপডেট পাওয়া যায়নি।');
   const profileData=await response.json();await MNFGCache.set('account:profile',profileData);paint(profileData.profile||{});
  }catch(error){if(!cached)console.warn('Settings profile cache unavailable:',error)}
-})();</script>  <script src="central-notifications.js?v=1"></script>
+})();</script>  <script src="central-notifications.js?v=2"></script>
   <script src="presence-heartbeat.js?v=1"></script>
 </body>
 </html>
