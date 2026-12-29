@@ -733,7 +733,7 @@ async function checkNewChatMessages(){try{const d=await api('/audio/conversation
 if(window.visualViewport){const updateChatViewport=()=>{const vv=window.visualViewport;document.documentElement.style.setProperty('--chat-viewport-height',Math.max(1,Math.round(vv.height))+'px');document.documentElement.style.setProperty('--chat-viewport-top',Math.max(0,Math.round(vv.offsetTop))+'px');document.body.classList.toggle('chat-keyboard-open',vv.height<window.innerHeight-120&&!$('chatArea').classList.contains('hidden'))};updateChatViewport();window.visualViewport.addEventListener('resize',updateChatViewport);window.visualViewport.addEventListener('scroll',updateChatViewport);window.addEventListener('resize',updateChatViewport)}else{document.documentElement.style.setProperty('--chat-viewport-height','100dvh');document.documentElement.style.setProperty('--chat-viewport-top','0px')}
 if('serviceWorker'in navigator)navigator.serviceWorker.addEventListener('message',event=>{if(event.data?.type==='mnfg-push'){const p=event.data.payload||{};if(String(p.tag||'').startsWith('mnfg-call-')){showMainTab('chats');poll()}}});
 function renderMessage(m){
- const el=document.createElement('div');el.className='bubble'+(m.sender_id===me?' mine':'');el.dataset.messageId=m.id;
+ const el=document.createElement('div');el.className='bubble'+(m.sender_id===me?' mine':'');el.dataset.messageId=m.id;let translateButton=null;
  if(m.image_url){const pic=document.createElement('img');pic.className='bubble-image';pic.src=m.image_url;pic.alt='ছবি';pic.loading='lazy';pic.decoding='async';pic.onclick=()=>openImageViewer(pic.currentSrc||pic.src);el.append(pic)}
  else{
   const original=String(m.body||'');const body=document.createElement('span');body.className='message-body';body.textContent=original;el.append(body);
@@ -754,10 +754,10 @@ function renderMessage(m){
     }catch(error){notice('অনুবাদ করা যায়নি। আসল মেসেজ ঠিক আছে। '+(error.message||''))}
     finally{translateButton.disabled=false}
    };
-   el.append(translateButton);
+   // Added after the timestamp so the action sits below the whole message.
   }
  }
- const time=document.createElement('small');time.className='bubble-time';time.textContent=new Date(m.created_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});el.append(time);return el
+ const time=document.createElement('small');time.className='bubble-time';time.textContent=new Date(m.created_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});el.append(time);if(translateButton)el.append(translateButton);return el
 }
 function openImageViewer(url){const wrap=document.createElement('div');wrap.className='image-viewer';wrap.onclick=()=>wrap.remove();const pic=document.createElement('img');pic.src=url;pic.alt='ছবি';wrap.append(pic);document.body.append(wrap)}
 
