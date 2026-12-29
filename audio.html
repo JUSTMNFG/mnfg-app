@@ -32,6 +32,7 @@ body{margin:0;background-color:var(--paper);background-image:radial-gradient(cir
 .bubble{position:relative;max-width:84%;width:max-content;padding:10px 13px;border:1px solid #83dedb;border-left:4px solid #23e8e7;border-radius:16px 16px 16px 5px;background:#fffdf0d9;color:#102a3d;margin:8px 0 13px;overflow-wrap:anywhere;white-space:pre-wrap;box-shadow:0 2px 8px #00bfc51c;font-size:17px;line-height:1.55}
 .bubble.mine{margin-left:auto;margin-right:0;border-left:1px solid #83dedb;border-right:4px solid #23e8e7;border-radius:16px 16px 5px 16px;background:#e6f8f2;color:#102a3d;box-shadow:0 0 9px #00dadd25}
 .bubble-time{display:block;text-align:right;color:#6d8888;font-size:10px;margin-top:3px}
+.voice-translation-result{margin-top:7px;padding:8px 10px;border-radius:10px;background:#eaf7f3;border:1px solid #b9ded5;color:#123b40;font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}.voice-translation-result[hidden],.voice-original-text[hidden]{display:none!important}.voice-original-text{margin-top:7px;padding-top:7px;border-top:1px solid #c8ded7;color:#526b64;font-size:13px}
 .message-translate-btn{display:block;margin:5px 0 0 auto;padding:2px 7px;border:0;border-radius:7px;background:transparent;color:#087d83;box-shadow:none;text-shadow:none;font-size:11px;font-weight:700;line-height:1.4;min-height:22px;cursor:pointer}.message-translate-btn:disabled{opacity:.7;cursor:default}.message-translate-btn:focus-visible{outline:2px solid #087d83;outline-offset:2px}
 .chat-head{display:flex;align-items:center;gap:10px;background:linear-gradient(120deg,#02232e,#064a55);color:#efffff;margin:0 -18px;padding:12px 14px;border-bottom:1px solid #29e7e9;box-shadow:0 3px 13px #00dfe755}
 .chat-head .avatar{width:43px;height:43px;border:1px solid #6bffff;background:#0a3c47;color:#d9ffff}
@@ -774,7 +775,33 @@ function voiceCard(v){
  player.onended=()=>{setPlaying(false);duration.textContent=formatVoiceClock(v.duration_ms||0)};
  player.onpause=()=>setPlaying(false);
  play.onclick=()=>{if(player.paused){player.play().then(()=>setPlaying(true)).catch(()=>notice('Voice Message চালানো যায়নি।'))}else{player.pause();setPlaying(false)}};
- box.append(play,duration,wave,stamp);box.addEventListener('contextmenu',e=>e.preventDefault());box.addEventListener('dragstart',e=>e.preventDefault());return box;
+ box.append(play,duration,wave,stamp);
+ if(v.sender_id!==me){
+  const translate=document.createElement('button');translate.type='button';translate.className='message-translate-btn';translate.textContent='অনুবাদ';
+  const resultWrap=document.createElement('div');resultWrap.className='voice-translation-result';resultWrap.hidden=true;
+  const translated=document.createElement('div');translated.className='voice-translated-text';
+  const original=document.createElement('div');original.className='voice-original-text';original.hidden=true;
+  const originalToggle=document.createElement('button');originalToggle.type='button';originalToggle.className='message-translate-btn';originalToggle.textContent='আসল লেখা';originalToggle.hidden=true;
+  let loadedTarget='',showing=false,paid=false,originalShowing=false;
+  translate.onclick=async()=>{
+   if(showing){resultWrap.hidden=true;showing=false;translate.textContent='অনুবাদ';return}
+   let target='en';try{target=localStorage.getItem('mnfg_one_line_language')||'en'}catch{}
+   translate.disabled=true;
+   try{
+    const result=await api('/audio/conversations/'+encodeURIComponent(v.conversation_id)+'/voice/'+encodeURIComponent(v.id)+'/translate',{method:'POST',body:JSON.stringify({target_language:target})});
+    translated.textContent=result.translated_text||'';
+    paid=result.plan_tier==='paid'&&!!result.original_text;
+    original.textContent=paid?result.original_text:'';
+    originalToggle.hidden=!paid;original.hidden=true;originalShowing=false;
+    originalToggle.textContent='আসল লেখা';
+    resultWrap.hidden=false;showing=true;loadedTarget=target;translate.textContent='লুকান';
+   }catch(error){notice(error.message||'ভয়েস অনুবাদ করা যায়নি।')}
+   finally{translate.disabled=false}
+  };
+  originalToggle.onclick=()=>{originalShowing=!originalShowing;original.hidden=!originalShowing;originalToggle.textContent=originalShowing?'আসল লেখা লুকান':'আসল লেখা'};
+  box.append(translate,resultWrap);resultWrap.append(translated,originalToggle,original);
+ }
+ box.addEventListener('contextmenu',e=>e.preventDefault());box.addEventListener('dragstart',e=>e.preventDefault());return box;
 }
 function formatVoiceClock(ms){const sec=Math.max(0,Math.floor(ms/1000));return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')}
 async function loadVoiceMessages(voiceMessageId=null){
