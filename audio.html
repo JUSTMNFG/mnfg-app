@@ -659,7 +659,7 @@ async function openChat(id,name){
   activeContact={id,name:conversation?.other_name||name||'MNFG Contact',photo:conversation?.other_photo||''};
   $('chatTitle').textContent=activeContact.name;setChatContactAvatar(activeContact.name,activeContact.photo);$('conversationListView').classList.add('hidden');
   setChatComposerEnabled(true);updateCallTargetButton();showMainTab('chats');
-  await loadMessages(true);await loadVoiceMessages();await loadConversationList({autoOpen:false})
+  await loadMessages(true);await loadConversationList({autoOpen:false})
  }catch(e){notice(e.message)}
 }
 function applyFriendSearch(){
