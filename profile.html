@@ -126,8 +126,8 @@ el('saveName').addEventListener('click',async()=>{
   if(button.disabled)return;
   if(!name||name.length>120){status.textContent='নাম ১ থেকে ১২০ অক্ষরের মধ্যে লিখুন।';return;}
   clearTimeout(saveFeedbackTimer);
-  button.disabled=true;button.classList.remove('is-dirty','is-saved');button.classList.add('is-saving');button.textContent='Saving...';
-  status.textContent='নাম আপডেট হচ্ছে...';
+  button.disabled=true;button.classList.remove('is-dirty','is-saved');button.classList.add('is-saving');button.textContent='Save Name';
+  status.textContent='';
   try{
     const r=await fetch(API+'/account/profile-name',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({full_name:name})});
     const d=await r.json().catch(()=>({}));
@@ -147,18 +147,18 @@ el('changePhoto').addEventListener('click',()=>{
 el('photoInput').addEventListener('change',async()=>{
   const file=el('photoInput').files?.[0],button=el('changePhoto');
   if(!file)return;
-  button.classList.remove('photo-uploaded');button.classList.add('photo-selected');button.textContent='Photo Selected — Uploading...';
-  button.disabled=true;button.classList.add('photo-uploading');status.textContent='Updating profile photo...';
+  button.classList.remove('photo-uploaded');button.classList.add('photo-selected');button.textContent='ছবি আপডেট করুন';
+  button.disabled=true;button.classList.add('photo-uploading');status.textContent='';
   try{
     const photo=await compressPhoto(file);
     const r=await fetch(API+'/account/profile-photo',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({profile_photo:photo})});
     const d=await r.json().catch(()=>({}));
     if(!r.ok||d.updated!==true)throw Error(d.detail||'Profile photo update failed.');
     profilePhoto=photo;renderProfileAvatar(savedName,profilePhoto);
-    status.textContent='Profile photo updated.';
+    status.textContent='প্রোফাইলের ছবি আপডেট হয়েছে।';
     button.classList.remove('photo-selected','photo-uploading');button.classList.add('photo-uploaded');button.textContent='Photo Uploaded ✓';
   }catch(e){
-    status.textContent=e.message||'Could not update photo.';
+    status.textContent='ছবি আপডেট করা যায়নি। আবার চেষ্টা করুন।';
     button.classList.remove('photo-uploading');button.classList.add('photo-selected');button.textContent='Photo Selected — Retry';
   }finally{button.disabled=false;el('photoInput').value='';}
 });
