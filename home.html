@@ -332,32 +332,30 @@
         const heartGroup=document.createElement('div');heartGroup.className='post-action-group';
         const heartButton=document.createElement('button');heartButton.type='button';heartButton.className='post-like-heart'+(p.is_hearted?' is-liked':'');heartButton.textContent='♥';heartButton.setAttribute('aria-label','Heart');heartButton.setAttribute('aria-pressed',p.is_hearted?'true':'false');
         const heartCount=document.createElement('span');heartCount.className='post-action-count';heartCount.textContent=String(p.heart_count||0);
-        const toggleHeart=async()=>{
-          if(heartButton.disabled)return;heartButton.disabled=true;
-          try{
-            const response=await fetch(api+'/posts/'+encodeURIComponent(p.id)+'/heart',{method:p.is_hearted?'DELETE':'POST',credentials:'include',headers:{Accept:'application/json'}});
-            if(response.status===401){location.replace('login.html');return;}
-            if(!response.ok)throw Error();
-            const result=await response.json();p.is_hearted=!!result.is_hearted;p.heart_count=Number(result.heart_count)||0;
-            heartButton.classList.toggle('is-liked',p.is_hearted);heartButton.setAttribute('aria-pressed',p.is_hearted?'true':'false');heartCount.textContent=String(p.heart_count);
-          }catch(_){alert('Heart দিতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');}
-          finally{heartButton.disabled=false;}
+        const toggleHeart=()=>{
+          if(heartButton.disabled)return;const previous=p.is_hearted,previousCount=Number(p.heart_count)||0;
+          p.is_hearted=!previous;p.heart_count=Math.max(0,previousCount+(p.is_hearted?1:-1));
+          const paint=()=>{heartButton.classList.toggle('is-liked',p.is_hearted);heartButton.setAttribute('aria-pressed',p.is_hearted?'true':'false');heartCount.textContent=String(p.heart_count)};
+          paint();heartButton.disabled=true;MNFGCache.set(window.__mnfgHomeFeedCacheKey||'home:feed:latest',{posts}).catch(()=>{});
+          fetch(api+'/posts/'+encodeURIComponent(p.id)+'/heart',{method:previous?'DELETE':'POST',credentials:'include',headers:{Accept:'application/json'}})
+            .then(async response=>{if(response.status===401){location.replace('login.html');return}if(!response.ok)throw Error();const result=await response.json();p.is_hearted=!!result.is_hearted;p.heart_count=Number(result.heart_count)||0;paint();return MNFGCache.set(window.__mnfgHomeFeedCacheKey||'home:feed:latest',{posts})})
+            .catch(()=>{p.is_hearted=previous;p.heart_count=previousCount;paint();alert('Heart দিতে সমস্যা হয়েছে। আবার চেষ্টা করুন।')})
+            .finally(()=>{heartButton.disabled=false});
         };
         heartButton.addEventListener('click',toggleHeart);heartGroup.append(heartButton,heartCount);
 
         const likeGroup=document.createElement('div');likeGroup.className='post-action-group';
         const likeLabelButton=document.createElement('button');likeLabelButton.type='button';likeLabelButton.className='post-like-label'+(p.is_liked?' is-liked':'');likeLabelButton.textContent='Like';likeLabelButton.setAttribute('aria-label','Like');likeLabelButton.setAttribute('aria-pressed',p.is_liked?'true':'false');
         const likeCount=document.createElement('span');likeCount.className='post-action-count';likeCount.textContent=String(p.like_count||0);
-        const toggleLike=async()=>{
-          if(likeLabelButton.disabled)return;likeLabelButton.disabled=true;
-          try{
-            const response=await fetch(api+'/posts/'+encodeURIComponent(p.id)+'/like',{method:p.is_liked?'DELETE':'POST',credentials:'include',headers:{Accept:'application/json'}});
-            if(response.status===401){location.replace('login.html');return;}
-            if(!response.ok)throw Error();
-            const result=await response.json();p.is_liked=!!result.is_liked;p.like_count=Number(result.like_count)||0;
-            likeLabelButton.classList.toggle('is-liked',p.is_liked);likeLabelButton.setAttribute('aria-pressed',p.is_liked?'true':'false');likeCount.textContent=String(p.like_count);
-          }catch(_){alert('Like দিতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');}
-          finally{likeLabelButton.disabled=false;}
+        const toggleLike=()=>{
+          if(likeLabelButton.disabled)return;const previous=p.is_liked,previousCount=Number(p.like_count)||0;
+          p.is_liked=!previous;p.like_count=Math.max(0,previousCount+(p.is_liked?1:-1));
+          const paint=()=>{likeLabelButton.classList.toggle('is-liked',p.is_liked);likeLabelButton.setAttribute('aria-pressed',p.is_liked?'true':'false');likeCount.textContent=String(p.like_count)};
+          paint();likeLabelButton.disabled=true;MNFGCache.set(window.__mnfgHomeFeedCacheKey||'home:feed:latest',{posts}).catch(()=>{});
+          fetch(api+'/posts/'+encodeURIComponent(p.id)+'/like',{method:previous?'DELETE':'POST',credentials:'include',headers:{Accept:'application/json'}})
+            .then(async response=>{if(response.status===401){location.replace('login.html');return}if(!response.ok)throw Error();const result=await response.json();p.is_liked=!!result.is_liked;p.like_count=Number(result.like_count)||0;paint();return MNFGCache.set(window.__mnfgHomeFeedCacheKey||'home:feed:latest',{posts})})
+            .catch(()=>{p.is_liked=previous;p.like_count=previousCount;paint();alert('Like দিতে সমস্যা হয়েছে। আবার চেষ্টা করুন।')})
+            .finally(()=>{likeLabelButton.disabled=false});
         };
         likeLabelButton.addEventListener('click',toggleLike);likeGroup.append(likeLabelButton,likeCount);
 
@@ -422,7 +420,7 @@
     };
     const load=async()=>{
  if(!window.__mnfgAuthReadyFlag)await new Promise(resolve=>document.addEventListener('mnfg:auth-ready',resolve,{once:true}));
- const params=new URLSearchParams(location.search),target=params.get('post_id'),cacheKey='home:feed:'+(target||'latest');
+ const params=new URLSearchParams(location.search),target=params.get('post_id'),cacheKey='home:feed:'+(target||'latest');window.__mnfgHomeFeedCacheKey=cacheKey;
  const renderFeed=d=>{posts=Array.isArray(d.posts)?d.posts:[];render();if(!window.__mnfgNotificationPostHandled&&target){window.__mnfgNotificationPostHandled=true;const card=[...feed.querySelectorAll('.post-card')].find(x=>x.dataset.postId===target);if(card){card.scrollIntoView({behavior:'smooth',block:'center'});if(params.get('open_comments')==='1'){const toggle=card.querySelector('.post-comment-toggle');if(toggle&&!card.querySelector('.post-comments-panel:not([hidden])'))toggle.click();}}}};
  const cached=await MNFGCache.get(cacheKey);if(cached)renderFeed(cached);else showState('loading','postLoading');
  const freshCache=cached?await MNFGCache.isFresh(cacheKey,20000):false;
