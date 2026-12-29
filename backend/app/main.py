@@ -2533,7 +2533,7 @@ def split_translation_text(value: str) -> list[str]:
         end = min(len(remaining), MYMEMORY_MAX_CHUNK_BYTES)
         while end > 0 and len(remaining[:end].encode("utf-8")) > MYMEMORY_MAX_CHUNK_BYTES:
             end -= 1
-        boundary = max(remaining.rfind(" ", 0, end), remaining.rfind("\\n", 0, end))
+        boundary = max(remaining.rfind(" ", 0, end), remaining.rfind("\n", 0, end))
         if boundary > end // 2:
             end = boundary + 1
         chunks.append(remaining[:end])
@@ -2753,12 +2753,12 @@ async def audio_translate_message(
         if skip_reason:
             return {"skipped": True, "reason": skip_reason, "message": "এই ছোট লেখাটি অনুবাদের প্রয়োজন নেই।"}
 
-        normalized = re.sub(r"\\s+", " ", original.strip())
+        normalized = re.sub(r"\s+", " ", original.strip())
         text_hash = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
         target_code = MYMEMORY_TARGET_CODES.get(target, target)
         lock_key = text_hash + ":" + target
-        async with connection.transaction():
-            await connection.execute("SELECT pg_advisory_xact_lock(hashtext($1))", lock_key)
+        await connection.execute("SELECT pg_advisory_lock(hashtext($1))", lock_key)
+        try:
             cached = await connection.fetchrow("""
                 SELECT source_language, translated_text
                 FROM public.mnfg_message_translations
@@ -2838,6 +2838,8 @@ async def audio_translate_message(
                 "target_language": target,
                 "cached": False,
             }
+        finally:
+            await connection.execute("SELECT pg_advisory_unlock(hashtext($1))", lock_key)
 
 
 @app.post("/audio/conversations/{conversation_id}/messages",status_code=201)
