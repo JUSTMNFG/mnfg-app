@@ -519,9 +519,49 @@ async def ensure_translation_tables(pool: asyncpg.Pool) -> None:
             )
         """)
         await connection.execute("""
+            CREATE TABLE IF NOT EXISTS public.mnfg_voice_transcripts (
+                voice_message_id UUID PRIMARY KEY REFERENCES public.mnfg_voice_messages(id) ON DELETE CASCADE,
+                conversation_id UUID NOT NULL,
+                original_text TEXT NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        """)
+        await connection.execute("""
+            CREATE TABLE IF NOT EXISTS public.mnfg_voice_message_translations (
+                voice_message_id UUID NOT NULL REFERENCES public.mnfg_voice_messages(id) ON DELETE CASCADE,
+                target_language TEXT NOT NULL,
+                original_text TEXT NOT NULL,
+                translated_text TEXT NOT NULL,
+                source_language TEXT,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                PRIMARY KEY (voice_message_id, target_language)
+            )
+        """)
+        await connection.execute("""
+            CREATE TABLE IF NOT EXISTS public.mnfg_voice_translation_usage (
+                user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+                usage_date DATE NOT NULL,
+                voice_message_id UUID NOT NULL REFERENCES public.mnfg_voice_messages(id) ON DELETE CASCADE,
+                plan_tier TEXT NOT NULL CHECK (plan_tier IN ('free','paid')),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                PRIMARY KEY (user_id, usage_date, voice_message_id)
+            )
+        """)
+        await connection.execute("""
+            CREATE TABLE IF NOT EXISTS public.mnfg_voice_translation_entitlements (
+                user_id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+                is_paid BOOLEAN NOT NULL DEFAULT FALSE,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        """)
+        await connection.execute("""
             ALTER TABLE public.mnfg_message_translations ENABLE ROW LEVEL SECURITY;
             ALTER TABLE public.mnfg_translation_usage ENABLE ROW LEVEL SECURITY;
             ALTER TABLE public.mnfg_translation_daily_usage ENABLE ROW LEVEL SECURITY;
+            ALTER TABLE public.mnfg_voice_transcripts ENABLE ROW LEVEL SECURITY;
+            ALTER TABLE public.mnfg_voice_message_translations ENABLE ROW LEVEL SECURITY;
+            ALTER TABLE public.mnfg_voice_translation_usage ENABLE ROW LEVEL SECURITY;
+            ALTER TABLE public.mnfg_voice_translation_entitlements ENABLE ROW LEVEL SECURITY;
         """)
 
 
@@ -2879,6 +2919,261 @@ async def audio_translate_message(
         if failure_status:
             raise HTTPException(status_code=failure_status, detail=failure_detail)
         return result_data
+
+
+
+VOICE_TRANSLATION_FREE_DAILY_LIMIT = 5
+VOICE_TRANSLATION_PAID_DAILY_LIMIT = 100
+GROQ_WHISPER_MODEL = "whisper-large-v3-turbo"
+
+
+def voice_translation_plan_enabled(user_id: uuid.UUID, is_paid_in_db: bool) -> bool:
+    test_ids = {
+        item.strip() for item in os.getenv("VOICE_TRANSLATION_TEST_PAID_USER_IDS", "").split(",")
+        if item.strip()
+    }
+    test_override = str(user_id) in test_ids
+    paid_switch = os.getenv("VOICE_TRANSLATION_PAID_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+    return test_override or (paid_switch and is_paid_in_db)
+
+
+@app.get("/audio/voice-translations/usage")
+async def audio_voice_translation_usage(
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    uid = uuid.UUID(current.user_id)
+    async with pool.acquire() as connection:
+        entitlement = await connection.fetchval(
+            "SELECT is_paid FROM public.mnfg_voice_translation_entitlements WHERE user_id=$1", uid
+        )
+        paid = voice_translation_plan_enabled(uid, bool(entitlement))
+        rows = await connection.fetchval("""
+            SELECT COUNT(*) FROM public.mnfg_voice_translation_usage
+            WHERE user_id=$1 AND usage_date=(NOW() AT TIME ZONE 'UTC')::date
+        """, uid)
+    limit = VOICE_TRANSLATION_PAID_DAILY_LIMIT if paid else VOICE_TRANSLATION_FREE_DAILY_LIMIT
+    return {"plan_tier": "paid" if paid else "free", "daily_limit": limit, "used_today": int(rows or 0), "remaining_today": max(0, limit-int(rows or 0))}
+
+
+@app.post("/audio/conversations/{conversation_id}/voice/{voice_message_id}/translate")
+async def audio_translate_voice_message(
+    conversation_id: str,
+    voice_message_id: str,
+    body: MessageTranslationRequest,
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+    http: Annotated[httpx.AsyncClient, Depends(get_http)],
+):
+    try:
+        cid, vid = uuid.UUID(conversation_id), uuid.UUID(voice_message_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="ভয়েস মেসেজ পাওয়া যায়নি।")
+    target = body.target_language.strip().lower()
+    if target not in TRANSLATION_LANGUAGES:
+        raise HTTPException(status_code=422, detail="এই ভাষায় অনুবাদ সমর্থিত নয়।")
+    uid = uuid.UUID(current.user_id)
+    async with pool.acquire() as connection:
+        if not await audio_member(connection, cid, uid):
+            raise HTTPException(status_code=404, detail="ভয়েস মেসেজ পাওয়া যায়নি।")
+        voice = await connection.fetchrow("""
+            SELECT id, sender_id, storage_path, mime_type, duration_ms
+            FROM public.mnfg_voice_messages WHERE id=$1 AND conversation_id=$2
+        """, vid, cid)
+        if not voice or voice["sender_id"] == uid:
+            raise HTTPException(status_code=404, detail="শুধু অপরজনের ভয়েস অনুবাদ করা যাবে।")
+        if int(voice["duration_ms"] or 0) > 120000:
+            raise HTTPException(status_code=422, detail="২ মিনিটের বেশি লম্বা ভয়েস অনুবাদ করা যাবে না।")
+        entitlement = await connection.fetchval(
+            "SELECT is_paid FROM public.mnfg_voice_translation_entitlements WHERE user_id=$1", uid
+        )
+        paid = voice_translation_plan_enabled(uid, bool(entitlement))
+        limit = VOICE_TRANSLATION_PAID_DAILY_LIMIT if paid else VOICE_TRANSLATION_FREE_DAILY_LIMIT
+        cached_voice = await connection.fetchrow("""
+            SELECT original_text, translated_text, source_language
+            FROM public.mnfg_voice_message_translations
+            WHERE voice_message_id=$1 AND target_language=$2
+        """, vid, target)
+        transcript = await connection.fetchval(
+            "SELECT original_text FROM public.mnfg_voice_transcripts WHERE voice_message_id=$1", vid
+        )
+        if cached_voice:
+            # Cached translations still count once per user/message/day, but repeated
+            # taps and reloads for that same message do not consume extra quota.
+            async with connection.transaction():
+                await connection.execute(
+                    "SELECT pg_advisory_xact_lock(hashtext($1))",
+                    f"voice:{uid}:{datetime.now(timezone.utc).date()}",
+                )
+                already_counted = await connection.fetchval("""
+                    SELECT EXISTS(
+                        SELECT 1 FROM public.mnfg_voice_translation_usage
+                        WHERE user_id=$1 AND usage_date=(NOW() AT TIME ZONE 'UTC')::date
+                          AND voice_message_id=$2
+                    )
+                """, uid, vid)
+                used = await connection.fetchval("""
+                    SELECT COUNT(*) FROM public.mnfg_voice_translation_usage
+                    WHERE user_id=$1 AND usage_date=(NOW() AT TIME ZONE 'UTC')::date
+                """, uid)
+                if not already_counted and int(used or 0) >= limit:
+                    raise HTTPException(
+                        status_code=429,
+                        detail="আজকের ৫টি ফ্রি ভয়েস অনুবাদ শেষ হয়েছে। আগামীকাল আবার চেষ্টা করুন।" if not paid
+                        else "আজকের ১০০টি ভয়েস অনুবাদের সীমা শেষ হয়েছে। আগামীকাল আবার চেষ্টা করুন।",
+                    )
+                await connection.execute("""
+                    INSERT INTO public.mnfg_voice_translation_usage(user_id,usage_date,voice_message_id,plan_tier)
+                    VALUES($1,(NOW() AT TIME ZONE 'UTC')::date,$2,$3)
+                    ON CONFLICT DO NOTHING
+                """, uid, vid, "paid" if paid else "free")
+            result = {"translated_text": cached_voice["translated_text"], "cached": True}
+            if paid:
+                result["original_text"] = cached_voice["original_text"]
+            return {**result, "plan_tier": "paid" if paid else "free"}
+
+        # Reserve one daily voice translation before any external API request.
+        async with connection.transaction():
+            await connection.execute(
+                "SELECT pg_advisory_xact_lock(hashtext($1))", f"voice:{uid}:{datetime.now(timezone.utc).date()}"
+            )
+            already_counted = await connection.fetchval("""
+                SELECT EXISTS(
+                    SELECT 1 FROM public.mnfg_voice_translation_usage
+                    WHERE user_id=$1 AND usage_date=(NOW() AT TIME ZONE 'UTC')::date
+                      AND voice_message_id=$2
+                )
+            """, uid, vid)
+            used = await connection.fetchval("""
+                SELECT COUNT(*) FROM public.mnfg_voice_translation_usage
+                WHERE user_id=$1 AND usage_date=(NOW() AT TIME ZONE 'UTC')::date
+            """, uid)
+            if not already_counted and int(used or 0) >= limit:
+                raise HTTPException(
+                    status_code=429,
+                    detail="আজকের ৫টি ফ্রি ভয়েস অনুবাদ শেষ হয়েছে। আগামীকাল আবার চেষ্টা করুন।" if not paid
+                    else "আজকের ১০০টি ভয়েস অনুবাদের সীমা শেষ হয়েছে। আগামীকাল আবার চেষ্টা করুন।",
+                )
+            await connection.execute("""
+                INSERT INTO public.mnfg_voice_translation_usage(user_id,usage_date,voice_message_id,plan_tier)
+                VALUES($1,(NOW() AT TIME ZONE 'UTC')::date,$2,$3)
+                ON CONFLICT DO NOTHING
+            """, uid, vid, "paid" if paid else "free")
+
+        try:
+            if not transcript:
+                groq_key = os.getenv("GROQ_API_KEY", "").strip()
+                if not groq_key:
+                    raise HTTPException(status_code=503, detail="ভয়েস থেকে লেখা তৈরি করার সেবা এখন প্রস্তুত নয়। Render-এ GROQ_API_KEY বসান।")
+                playback_url = await voice_signed_url(http, settings, voice["storage_path"])
+                audio_response = await http.get(playback_url, timeout=30.0)
+                if audio_response.is_error:
+                    raise HTTPException(status_code=502, detail="ভয়েস ফাইল আনা যায়নি। আবার চেষ্টা করুন।")
+                extension = {"audio/webm":"webm","audio/ogg":"ogg","audio/mp4":"m4a","audio/mpeg":"mp3","audio/wav":"wav","audio/aac":"aac"}.get(voice["mime_type"],"webm")
+                transcription_response = await http.post(
+                    "https://api.groq.com/openai/v1/audio/transcriptions",
+                    headers={"Authorization": f"Bearer {groq_key}"},
+                    data={"model": GROQ_WHISPER_MODEL, "response_format": "json", "temperature": "0"},
+                    files={"file": (f"voice.{extension}", audio_response.content, voice["mime_type"])},
+                    timeout=60.0,
+                )
+                if transcription_response.status_code == 401:
+                    raise HTTPException(status_code=503, detail="Groq API Key সঠিক নয়। Render-এর GROQ_API_KEY পরীক্ষা করুন।")
+                if transcription_response.is_error:
+                    logger.warning("Groq transcription failed with status %s", transcription_response.status_code)
+                    raise HTTPException(status_code=502, detail="ভয়েস থেকে লেখা তৈরি করা যায়নি। পরে আবার চেষ্টা করুন।")
+                payload = transcription_response.json()
+                transcript = str(payload.get("text") or "").strip()
+                if not transcript:
+                    raise HTTPException(status_code=422, detail="ভয়েসে বোঝার মতো কথা পাওয়া যায়নি।")
+                async with pool.acquire() as connection:
+                    await connection.execute("""
+                        INSERT INTO public.mnfg_voice_transcripts(voice_message_id,conversation_id,original_text)
+                        VALUES($1,$2,$3) ON CONFLICT(voice_message_id) DO NOTHING
+                    """, vid, cid, transcript)
+                    transcript = await connection.fetchval(
+                        "SELECT original_text FROM public.mnfg_voice_transcripts WHERE voice_message_id=$1", vid
+                    )
+
+            normalized = re.sub(r"\s+", " ", transcript.strip())
+            text_hash = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+            target_code = MYMEMORY_TARGET_CODES.get(target, target)
+            translated = None
+            source_language = None
+            async with pool.acquire() as connection:
+                async with connection.transaction():
+                    await connection.execute("SELECT pg_advisory_xact_lock(hashtext($1))", text_hash+":"+target)
+                    shared = await connection.fetchrow("""
+                        SELECT source_language,translated_text FROM public.mnfg_message_translations
+                        WHERE text_hash=$1 AND target_language=$2
+                    """, text_hash, target)
+                    if shared:
+                        translated, source_language = shared["translated_text"], shared["source_language"]
+                    else:
+                        chunks = split_translation_text(normalized)
+                        chars = len(normalized)
+                        reserved = await connection.fetchrow("""
+                            INSERT INTO public.mnfg_translation_daily_usage(usage_date,api_request_count,api_characters)
+                            VALUES((NOW() AT TIME ZONE 'UTC')::date,$1,$2)
+                            ON CONFLICT(usage_date) DO UPDATE SET
+                              api_request_count=public.mnfg_translation_daily_usage.api_request_count+EXCLUDED.api_request_count,
+                              api_characters=public.mnfg_translation_daily_usage.api_characters+EXCLUDED.api_characters
+                            WHERE public.mnfg_translation_daily_usage.api_characters+EXCLUDED.api_characters <= $3
+                            RETURNING api_characters
+                        """,len(chunks),chars,MYMEMORY_DAILY_SAFE_LIMIT)
+                        if not reserved:
+                            raise HTTPException(status_code=429,detail="আজকের ফ্রি লেখা-অনুবাদ সেবা সীমা শেষ হয়েছে।")
+                        parts=[]
+                        for chunk in chunks:
+                            response=await http.get(
+                                "https://api.mymemory.translated.net/get",
+                                params={"q":chunk,"langpair":f"autodetect|{target_code}"},
+                                timeout=15.0,
+                            )
+                            payload=response.json() if response.content else {}
+                            if response.is_error or str(payload.get("responseStatus"))!="200" or payload.get("quotaFinished"):
+                                raise HTTPException(status_code=503,detail="লেখা অনুবাদ সেবা এখন পাওয়া যাচ্ছে না।")
+                            part=str((payload.get("responseData") or {}).get("translatedText") or "").strip()
+                            if not part:
+                                raise HTTPException(status_code=502,detail="অনুবাদ পাওয়া যায়নি।")
+                            parts.append(part)
+                            if not source_language and payload.get("matches"):
+                                source_language=payload["matches"][0].get("source")
+                        translated="".join(parts)
+                        await connection.execute("""
+                            INSERT INTO public.mnfg_message_translations(text_hash,target_language,source_language,original_text,translated_text)
+                            VALUES($1,$2,$3,$4,$5) ON CONFLICT(text_hash,target_language) DO NOTHING
+                        """,text_hash,target,source_language,normalized,translated)
+                        shared=await connection.fetchrow("""
+                            SELECT source_language,translated_text FROM public.mnfg_message_translations
+                            WHERE text_hash=$1 AND target_language=$2
+                        """,text_hash,target)
+                        translated,source_language=shared["translated_text"],shared["source_language"]
+            async with pool.acquire() as connection:
+                await connection.execute("""
+                    INSERT INTO public.mnfg_voice_message_translations
+                      (voice_message_id,target_language,original_text,translated_text,source_language)
+                    VALUES($1,$2,$3,$4,$5) ON CONFLICT(voice_message_id,target_language) DO NOTHING
+                """,vid,target,normalized,translated,source_language)
+                saved=await connection.fetchrow("""
+                    SELECT original_text,translated_text FROM public.mnfg_voice_message_translations
+                    WHERE voice_message_id=$1 AND target_language=$2
+                """,vid,target)
+            result={"translated_text":saved["translated_text"],"cached":False,"plan_tier":"paid" if paid else "free"}
+            if paid:
+                result["original_text"]=saved["original_text"]
+            return result
+        except Exception:
+            # Failed first attempts do not consume quota; keep an earlier successful
+            # count if this user already translated the same voice into another language.
+            if not already_counted:
+                async with pool.acquire() as connection:
+                    await connection.execute("""
+                        DELETE FROM public.mnfg_voice_translation_usage
+                        WHERE user_id=$1 AND usage_date=(NOW() AT TIME ZONE 'UTC')::date AND voice_message_id=$2
+                    """,uid,vid)
+            raise
 
 
 @app.post("/audio/conversations/{conversation_id}/messages",status_code=201)
