@@ -801,6 +801,8 @@ async function loadMessages(reset=false,messageId=null){
  if(messageId){const [d,v]=await Promise.all([api(base+'/messages?message_id='+encodeURIComponent(messageId)),api(base+'/voice')]);renderConversationMessages(d,v,reset);return}
  const cached=await MNFGCache.get(cacheKey);
  if(cached&&reset)renderConversationMessages(cached.messages,cached.voice,true);
+ const cacheIsFresh=cached?await MNFGCache.isFresh(cacheKey,5000):false;
+ if(cached&&cacheIsFresh)return;
  const refresh=async()=>{
   const [d,v]=await Promise.all([api(base+'/messages'),api(base+'/voice')]);
   await MNFGCache.set(cacheKey,{messages:d,voice:v});
@@ -1024,8 +1026,9 @@ function cleanupCall(message='কল শেষ হয়েছে',persistScreen
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&activeCall)endActiveCall('অ্যাপ/পেজ ব্যাকগ্রাউন্ডে যাওয়ায় কল শেষ হয়েছে।','ended',true)});
 window.addEventListener('pagehide',()=>{if(activeCall)endActiveCall('পেজ বন্ধ হওয়ায় কল শেষ হয়েছে।','ended',true)});
+let lastChatRefreshAt=0;
 async function poll(){try{
- await checkNewChatMessages();if(activeConversation&&$('chatArea').classList.contains('hidden')===false)await loadMessages();
+ if(Date.now()-lastChatRefreshAt>=6000){lastChatRefreshAt=Date.now();await checkNewChatMessages();if(activeConversation&&$('chatArea').classList.contains('hidden')===false)await loadMessages()}
  const d=await api('/audio/calls');const allCalls=d.calls||[];const incoming=allCalls.filter(c=>c.callee_id===me&&c.status==='ringing');
  if(pendingIncomingCall&&!activeCall){const pendingRecord=allCalls.find(c=>c.id===pendingIncomingCall.id);if(pendingRecord&&['missed','rejected','ended'].includes(pendingRecord.status)){cleanupCall(pendingRecord.status==='missed'?'৬০ সেকেন্ডেও সাড়া পাওয়া যায়নি।':pendingRecord.status==='rejected'?'অপর পক্ষ কলটি প্রত্যাখ্যান করেছে।':'কলটি শেষ হয়েছে।')}else if(pendingRecord){incomingPollMisses=0}else{incomingPollMisses++;if(incomingPollMisses>=3)cleanupCall('কলের তথ্য বারবার পাওয়া যায়নি—সার্ভারের সঙ্গে সংযোগ সমস্যা।')}}
  else if(!activeCall&&incoming.length){const next=incoming.find(c=>c.id===pendingIncomingCall?.id)||incoming[0];if(!pendingIncomingCall||pendingIncomingCall.id!==next.id)await showIncomingCall(next)}
