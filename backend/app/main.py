@@ -3066,24 +3066,32 @@ async def audio_translate_voice_message(
                 groq_key = os.getenv("GROQ_API_KEY", "").strip()
                 if not groq_key:
                     raise HTTPException(status_code=503, detail="ভয়েস থেকে লেখা তৈরি করার সেবা এখন প্রস্তুত নয়। Render-এ GROQ_API_KEY বসান।")
-                playback_url = await voice_signed_url(http, settings, voice["storage_path"])
-                audio_response = await http.get(playback_url, timeout=30.0)
-                if audio_response.is_error:
-                    raise HTTPException(status_code=502, detail="ভয়েস ফাইল আনা যায়নি। আবার চেষ্টা করুন।")
-                extension = {"audio/webm":"webm","audio/ogg":"ogg","audio/mp4":"m4a","audio/mpeg":"mp3","audio/wav":"wav","audio/aac":"aac"}.get(voice["mime_type"],"webm")
-                transcription_response = await http.post(
-                    "https://api.groq.com/openai/v1/audio/transcriptions",
-                    headers={"Authorization": f"Bearer {groq_key}"},
-                    data={"model": GROQ_WHISPER_MODEL, "response_format": "json", "temperature": "0"},
-                    files={"file": (f"voice.{extension}", audio_response.content, voice["mime_type"])},
-                    timeout=60.0,
-                )
+                try:
+                    playback_url = await voice_signed_url(http, settings, voice["storage_path"])
+                    audio_response = await http.get(playback_url, timeout=30.0)
+                    if audio_response.is_error:
+                        raise HTTPException(status_code=502, detail="ভয়েস ফাইল আনা যায়নি। আবার চেষ্টা করুন।")
+                    extension = {"audio/webm":"webm","audio/ogg":"ogg","audio/mp4":"m4a","audio/mpeg":"mp3","audio/wav":"wav","audio/aac":"aac"}.get(voice["mime_type"],"webm")
+                    transcription_response = await http.post(
+                        "https://api.groq.com/openai/v1/audio/transcriptions",
+                        headers={"Authorization": f"Bearer {groq_key}"},
+                        data={"model": GROQ_WHISPER_MODEL, "response_format": "json", "temperature": "0"},
+                        files={"file": (f"voice.{extension}", audio_response.content, voice["mime_type"])},
+                        timeout=60.0,
+                    )
+                except httpx.HTTPError:
+                    raise HTTPException(status_code=503, detail="ভয়েস থেকে লেখা তৈরির সেবা সাময়িকভাবে পাওয়া যাচ্ছে না।")
                 if transcription_response.status_code == 401:
                     raise HTTPException(status_code=503, detail="Groq API Key সঠিক নয়। Render-এর GROQ_API_KEY পরীক্ষা করুন।")
+                if transcription_response.status_code == 429:
+                    raise HTTPException(status_code=429, detail="Groq-এর ফ্রি ভয়েস প্রসেসিং সীমা আপাতত শেষ। পরে আবার চেষ্টা করুন।")
                 if transcription_response.is_error:
                     logger.warning("Groq transcription failed with status %s", transcription_response.status_code)
                     raise HTTPException(status_code=502, detail="ভয়েস থেকে লেখা তৈরি করা যায়নি। পরে আবার চেষ্টা করুন।")
-                payload = transcription_response.json()
+                try:
+                    payload = transcription_response.json()
+                except ValueError:
+                    raise HTTPException(status_code=502, detail="Groq থেকে সঠিক লেখা পাওয়া যায়নি। আবার চেষ্টা করুন।")
                 transcript = str(payload.get("text") or "").strip()
                 if not transcript:
                     raise HTTPException(status_code=422, detail="ভয়েসে বোঝার মতো কথা পাওয়া যায়নি।")
@@ -3126,12 +3134,15 @@ async def audio_translate_voice_message(
                             raise HTTPException(status_code=429,detail="আজকের ফ্রি লেখা-অনুবাদ সেবা সীমা শেষ হয়েছে।")
                         parts=[]
                         for chunk in chunks:
-                            response=await http.get(
-                                "https://api.mymemory.translated.net/get",
-                                params={"q":chunk,"langpair":f"autodetect|{target_code}"},
-                                timeout=15.0,
-                            )
-                            payload=response.json() if response.content else {}
+                            try:
+                                response=await http.get(
+                                    "https://api.mymemory.translated.net/get",
+                                    params={"q":chunk,"langpair":f"autodetect|{target_code}"},
+                                    timeout=15.0,
+                                )
+                                payload=response.json() if response.content else {}
+                            except (httpx.HTTPError, ValueError):
+                                raise HTTPException(status_code=503,detail="লেখা অনুবাদ সেবা সাময়িকভাবে পাওয়া যাচ্ছে না।")
                             if response.is_error or str(payload.get("responseStatus"))!="200" or payload.get("quotaFinished"):
                                 raise HTTPException(status_code=503,detail="লেখা অনুবাদ সেবা এখন পাওয়া যাচ্ছে না।")
                             part=str((payload.get("responseData") or {}).get("translatedText") or "").strip()
