@@ -127,9 +127,14 @@ el('saveName').addEventListener('click',async()=>{
   if(button.disabled)return;
   if(!name||name.length>120){status.textContent='নাম ১ থেকে ১২০ অক্ষরের মধ্যে লিখুন।';return;}
   clearTimeout(saveFeedbackTimer);
+  const previousName=savedName;
+  savedName=name;put('profileName',name);renderProfileAvatar(name,profilePhoto);
   button.disabled=true;button.classList.remove('is-dirty','is-saved');button.classList.add('is-saving');button.textContent='Save Name';
   status.textContent='';
   try{
+    const cachedProfile=await MNFGCache.get('account:profile').catch(()=>null);
+    if(cachedProfile?.profile){cachedProfile.profile.full_name=name;await MNFGCache.set('account:profile',cachedProfile);}
+
     const r=await fetch(API+'/account/profile-name',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({full_name:name})});
     const d=await r.json().catch(()=>({}));
     if(!r.ok||d.updated!==true)throw Error(d.detail||'নাম আপডেট করা যায়নি।');
@@ -138,7 +143,8 @@ el('saveName').addEventListener('click',async()=>{
     status.textContent='নাম আপডেট হয়েছে।';
     saveFeedbackTimer=setTimeout(()=>{button.classList.remove('is-saved');button.textContent='Save Name';updateNameFieldState();},2200);
   }catch(e){
-    button.classList.remove('is-saving','is-saved');status.textContent=e.message||'নাম আপডেট করা যায়নি।';updateNameFieldState();
+    savedName=previousName;put('profileName',previousName);el('editFullName').value=previousName;renderProfileAvatar(previousName,profilePhoto);
+    button.classList.remove('is-saving','is-saved');status.textContent='নাম আপডেট করা যায়নি। আবার চেষ্টা করুন।';updateNameFieldState();
   }
 });
 el('changePhoto').addEventListener('click',()=>{
