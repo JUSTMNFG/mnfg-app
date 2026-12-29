@@ -138,7 +138,7 @@
       items.forEach(friend=>root.append(personNode(friend,"আপনার Home Friend","",null,true)));
     }
     async function cachedList(key,path,render,emptyText){
-      return MNFGCache.cacheFirst(key,()=>api(path),render,()=>showState($(key.includes("people")?"peopleList":key.includes("incoming")?"requestList":"friendList"),emptyText));
+      return MNFGCache.cacheFirst(key,()=>api(path),render,()=>{});
     }
     async function loadPeople(query=""){
       const key="home-friends:people:"+query;
