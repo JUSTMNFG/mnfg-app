@@ -50,7 +50,7 @@
 .nav-square:active{opacity:.72!important}
 </style>
 </head>
-<body style="visibility:hidden">
+<body>
   <div class="shell">
     <header class="topbar">
       <div class="brand">
@@ -210,6 +210,11 @@
       window.MNFGI18N?.setLanguage(selectedLanguage);
       window.MNFGI18N?.apply();
 
+      render();
+      const cacheScript = document.createElement("script");
+      cacheScript.src = "./mnfg-cache.js?v=2";
+      cacheScript.onload = () => window.MNFGCache?.trackPage?.();
+      document.head.append(cacheScript);
       (async () => {
         try {
           const response = await fetch(API_BASE_URL + "/auth/me", {
@@ -223,15 +228,15 @@
             return;
           }
           const account = await response.json();
+          window.MNFGCache?.init?.(account.user?.id || account.id);
           if (!account.profile_complete) {
             location.replace("account-complete.html");
             return;
           }
           render();
-          document.body.style.visibility = "visible";
         } catch (error) {
-          console.error("MNFG Saved Items auth error:", error);
-          location.replace("login.html");
+          console.warn("MNFG Saved Items is showing device-saved content while offline:", error);
+          render();
         }
       })();
     })();
