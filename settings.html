@@ -283,15 +283,6 @@
 
       const backButton = document.getElementById("settingsBackButton");
       backButton.addEventListener("click", () => {
-        const previousUrl = document.referrer;
-        if (previousUrl) {
-          try {
-            if (new URL(previousUrl).origin === window.location.origin) {
-              window.history.back();
-              return;
-            }
-          } catch (_) {}
-        }
         window.location.assign("home.html");
       });
 
