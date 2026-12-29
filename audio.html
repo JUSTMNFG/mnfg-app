@@ -648,7 +648,7 @@ async function openExisting(c){
  activeConversation=c.id;activeContact={id:c.other_id,name:c.other_name||'MNFG Contact',photo:c.other_photo||''};
  $('chatTitle').textContent=activeContact.name;setChatContactAvatar(activeContact.name,activeContact.photo);$('conversationListView').classList.add('hidden');
  setChatComposerEnabled(true);updateCallTargetButton();showMainTab('chats');
- await loadMessages(true);await loadVoiceMessages()
+ await loadMessages(true)
 }
 async function openChat(id,name){
  try{
@@ -786,28 +786,28 @@ function scrollChatToBottom(){const scroller=$('chatHistoryScroll');if(scroller)
 const chatEventNodes=new Map();
 function chatEventKey(event){return event._kind+':'+event.id}
 function createChatEventNode(event){return event._kind==='voice'?voiceCard(event):renderMessage(event)}
-async function loadMessages(reset=false,messageId=null){
- if(!activeConversation)return;
- const query=messageId?'?message_id='+encodeURIComponent(messageId):'';
- const [d,v]=await Promise.all([api('/audio/conversations/'+activeConversation+'/messages'+query),api('/audio/conversations/'+activeConversation+'/voice')]);
+function renderConversationMessages(d,v,reset=false){
  const root=$('messages');
  if(reset){root.replaceChildren();chatEventNodes.clear();lastMessageTime=null;lastChatEventKey=''}
  const events=[...d.messages.map(x=>({...x,_kind:'message'})),...v.voice_messages.map(x=>({...x,_kind:'voice'}))];
- events.sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
- let added=0;
- for(const event of events){
-  const key=chatEventKey(event);
-  if(chatEventNodes.has(key))continue;
-  const node=createChatEventNode(event);
-  const stamp=Date.parse(event.created_at)||0;
-  node.dataset.chatSort=String(stamp);
-  const before=[...root.children].find(child=>(Number(child.dataset.chatSort)||0)>stamp);
-  root.insertBefore(node,before||null);
-  chatEventNodes.set(key,node);added++;
- }
+ events.sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));let added=0;
+ for(const event of events){const key=chatEventKey(event);if(chatEventNodes.has(key))continue;const node=createChatEventNode(event),stamp=Date.parse(event.created_at)||0;node.dataset.chatSort=String(stamp);const before=[...root.children].find(child=>(Number(child.dataset.chatSort)||0)>stamp);root.insertBefore(node,before||null);chatEventNodes.set(key,node);added++}
  if(d.messages.length)lastMessageTime=d.messages[d.messages.length-1].created_at;
- lastChatEventKey=events.map(chatEventKey).join('|');
- if(reset||added>0)scrollChatToBottom();
+ lastChatEventKey=events.map(chatEventKey).join('|');if(reset||added>0)scrollChatToBottom();
+}
+async function loadMessages(reset=false,messageId=null){
+ if(!activeConversation)return;
+ const conversation=activeConversation,base='/audio/conversations/'+encodeURIComponent(conversation),cacheKey='audio:messages:'+conversation;
+ if(messageId){const [d,v]=await Promise.all([api(base+'/messages?message_id='+encodeURIComponent(messageId)),api(base+'/voice')]);renderConversationMessages(d,v,reset);return}
+ const cached=await MNFGCache.get(cacheKey);
+ if(cached&&reset)renderConversationMessages(cached.messages,cached.voice,true);
+ const refresh=async()=>{
+  const [d,v]=await Promise.all([api(base+'/messages'),api(base+'/voice')]);
+  await MNFGCache.set(cacheKey,{messages:d,voice:v});
+  renderConversationMessages(d,v,!cached&&reset);
+ };
+ if(cached){MNFGCache.dedupe('audio:messages:'+conversation,refresh).catch(()=>{});return}
+ await MNFGCache.dedupe('audio:messages:'+conversation,refresh);
 }
 let pendingImageFile=null,pendingImageUrl=null;
 function clearPendingImage(){pendingImageFile=null;if(pendingImageUrl){URL.revokeObjectURL(pendingImageUrl);pendingImageUrl=null}$('imageFile').value='';$('imagePreviewThumb').removeAttribute('src');$('imagePreviewName').textContent='';$('imagePreview').classList.add('hidden')}
@@ -1025,7 +1025,7 @@ function cleanupCall(message='কল শেষ হয়েছে',persistScreen
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&activeCall)endActiveCall('অ্যাপ/পেজ ব্যাকগ্রাউন্ডে যাওয়ায় কল শেষ হয়েছে।','ended',true)});
 window.addEventListener('pagehide',()=>{if(activeCall)endActiveCall('পেজ বন্ধ হওয়ায় কল শেষ হয়েছে।','ended',true)});
 async function poll(){try{
- await checkNewChatMessages();if(activeConversation&&$('chatArea').classList.contains('hidden')===false)await loadMessages();await loadVoiceMessages();
+ await checkNewChatMessages();if(activeConversation&&$('chatArea').classList.contains('hidden')===false)await loadMessages();
  const d=await api('/audio/calls');const allCalls=d.calls||[];const incoming=allCalls.filter(c=>c.callee_id===me&&c.status==='ringing');
  if(pendingIncomingCall&&!activeCall){const pendingRecord=allCalls.find(c=>c.id===pendingIncomingCall.id);if(pendingRecord&&['missed','rejected','ended'].includes(pendingRecord.status)){cleanupCall(pendingRecord.status==='missed'?'৬০ সেকেন্ডেও সাড়া পাওয়া যায়নি।':pendingRecord.status==='rejected'?'অপর পক্ষ কলটি প্রত্যাখ্যান করেছে।':'কলটি শেষ হয়েছে।')}else if(pendingRecord){incomingPollMisses=0}else{incomingPollMisses++;if(incomingPollMisses>=3)cleanupCall('কলের তথ্য বারবার পাওয়া যায়নি—সার্ভারের সঙ্গে সংযোগ সমস্যা।')}}
  else if(!activeCall&&incoming.length){const next=incoming.find(c=>c.id===pendingIncomingCall?.id)||incoming[0];if(!pendingIncomingCall||pendingIncomingCall.id!==next.id)await showIncomingCall(next)}
