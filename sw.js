@@ -1,3 +1,56 @@
+const MNFG_STATIC_CACHE = 'mnfg-static-v2';
+const MNFG_APP_SHELL = [
+  './', './home.html', './audio.html', './settings.html', './profile.html',
+  './home-contacts.html', './notifications.html', './saved-items.html',
+  './gallery.html', './online-gallery.html', './tourist.html',
+  './login.html', './account-complete.html', './mnfg-cache.js',
+  './central-notifications.js', './presence-heartbeat.js', './i18n.js',
+  './manifest.webmanifest'
+];
+
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(MNFG_STATIC_CACHE);
+    await Promise.allSettled(MNFG_APP_SHELL.map(async path => {
+      const response = await fetch(path, { credentials: 'same-origin', cache: 'reload' });
+      if (response.ok && response.type === 'basic') await cache.put(path, response);
+    }));
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(key => key.startsWith('mnfg-static-') && key !== MNFG_STATIC_CACHE).map(key => caches.delete(key)));
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  if (request.method !== 'GET' || request.mode !== 'navigate') return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(MNFG_STATIC_CACHE);
+    const cacheKey = url.pathname === '/' ? './' : url.pathname.slice(url.pathname.lastIndexOf('/') + 1) || './';
+    const cached = await cache.match(cacheKey) || await cache.match('./' + cacheKey);
+    const update = fetch(request).then(response => {
+      if (response.ok && response.type === 'basic') {
+        cache.put(cacheKey, response.clone()).catch(() => {});
+      }
+      return response;
+    });
+    if (cached) {
+      event.waitUntil(update.catch(() => {}));
+      return cached;
+    }
+    try { return await update; }
+    catch (_) { return new Response('Offline — এই পেজটি এখনো ক্যাশে নেই।', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } }); }
+  })());
+});
+
 self.addEventListener('push', event => {
   let payload = {};
   try { payload = event.data ? event.data.json() : {}; } catch (_) {}
