@@ -518,7 +518,7 @@
       try{
         let imagePath=null;
         if(file){
-          publish.textContent=t('postUploading');
+          publish.textContent=t('postPublish');
           const compressed=await compressImage(file);
           const upload=await fetch(api+'/posts/image-upload',{method:'POST',credentials:'include',headers:{'Content-Type':'image/webp',Accept:'application/json'},body:compressed});
           if(upload.status===401){location.replace('login.html');return;}
@@ -535,7 +535,7 @@
     });
     window.addEventListener('mnfg:languagechange',()=>{
       window.MNFGI18N?.apply();
-      count.textContent=input.value.length+' / 5000';previewImage.alt=t('postImagePreview');publish.textContent=submitting&&selectedImage?t('postUploading'):t('postPublish');updateDeleteDialogText();
+      count.textContent=input.value.length+' / 5000';previewImage.alt=t('postImagePreview');publish.textContent=t('postPublish');updateDeleteDialogText();
       if(state==='ready')render();else if(state==='loading'){}else if(state==='empty')showState('empty','postEmpty');else if(state==='error')showState('error','postLoadError');
     });
     publish.disabled=true;load();
