@@ -184,6 +184,7 @@
         Object.keys(localStorage).filter(key => key.startsWith("mnfg-cache:")).forEach(key => localStorage.removeItem(key));
       } catch (_) {}
       accountId = "";
+      try { localStorage.removeItem("mnfg_cache_account"); } catch (_) {}
     },
     clearAccount: async () => {
       if (!accountId) return;
@@ -204,6 +205,7 @@
         } catch (_) { resolve(); }
       });
       accountId = "";
+      try { localStorage.removeItem("mnfg_cache_account"); } catch (_) {}
     }
   };
   if ("serviceWorker" in navigator && location.protocol === "https:") {
