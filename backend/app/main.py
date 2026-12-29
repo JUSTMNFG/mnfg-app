@@ -2503,7 +2503,7 @@ def translation_text_skip_reason(value: str, target_language: str) -> str | None
     # Cheap Latin-script same-language guard; no network detector is needed.
     words_lower = set(re.findall(r"[a-zÀ-ÿ]+", text.casefold()))
     common = {
-        "en": {"the", "and", "you", "are", "this", "that", "is", "what", "how", "hello", "please", "with"},
+        "en": {"the", "and", "you", "are", "this", "that", "is", "what", "how", "hello", "please", "with", "i", "we", "they", "it", "love", "like", "am", "my", "your", "have", "do", "good", "morning", "night", "thanks", "thank", "hi"},
         "es": {"el", "la", "los", "las", "que", "de", "y", "hola", "gracias", "para", "como"},
         "fr": {"le", "la", "les", "des", "et", "est", "vous", "bonjour", "merci", "pour"},
         "de": {"der", "die", "das", "und", "ist", "ich", "nicht", "hallo", "danke", "bitte"},
@@ -2716,6 +2716,24 @@ async def audio_get_messages(
 
 
 
+@app.get("/audio/translations/usage")
+async def audio_translation_usage(
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    async with pool.acquire() as connection:
+        row = await connection.fetchrow("""
+            SELECT translation_count, api_request_count, api_characters, last_translated_at
+            FROM public.mnfg_translation_usage WHERE user_id=$1
+        """, uuid.UUID(current.user_id))
+    return {
+        "translation_count": int(row["translation_count"]) if row else 0,
+        "api_request_count": int(row["api_request_count"]) if row else 0,
+        "api_characters": int(row["api_characters"]) if row else 0,
+        "last_translated_at": row["last_translated_at"].isoformat() if row and row["last_translated_at"] else None,
+    }
+
+
 @app.post("/audio/conversations/{conversation_id}/messages/{message_id}/translate")
 async def audio_translate_message(
     conversation_id: str,
@@ -2799,8 +2817,10 @@ async def audio_translate_message(
                     translated_parts: list[str] = []
                     detected_source = None
                     api_failed = False
+                    api_calls_made = 0
                     for chunk in chunks:
                         try:
+                            api_calls_made += 1
                             response = await http.get(
                                 "https://api.mymemory.translated.net/get",
                                 params={"q": chunk, "langpair": f"autodetect|{target_code}"},
@@ -2817,7 +2837,7 @@ async def audio_translate_message(
                         status_code = payload.get("responseStatus")
                         if response.is_error or str(status_code) != "200" or payload.get("quotaFinished"):
                             detail = str(payload.get("responseDetails") or "")
-                            failure_status = 429 if ("limit" in detail.lower() or "quota" in detail.lower() or response.status_code == 429) else 502
+                            failure_status = 429 if ("limit" in detail.lower() or "quota" in detail.lower() or "used all" in detail.lower() or response.status_code == 429) else 502
                             failure_detail = "আজকের ফ্রি অনুবাদ সীমা শেষ হয়েছে। পরে আবার চেষ্টা করুন।" if failure_status == 429 else "এই লেখাটি এখন অনুবাদ করা যাচ্ছে না।"
                             api_failed = True
                             break
@@ -2835,7 +2855,7 @@ async def audio_translate_message(
 
                     # The daily quota reservation is committed even after a failed request:
                     # the provider may already have counted that request against its quota.
-                    await record_translation_usage(connection, uid, len(chunks) if api_failed else len(chunks), total_chars)
+                    await record_translation_usage(connection, uid, api_calls_made, total_chars)
                     if not api_failed:
                         translated = "".join(translated_parts)
                         await connection.execute("""
