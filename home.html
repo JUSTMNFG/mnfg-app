@@ -425,8 +425,9 @@
  const params=new URLSearchParams(location.search),target=params.get('post_id'),cacheKey='home:feed:'+(target||'latest');
  const renderFeed=d=>{posts=Array.isArray(d.posts)?d.posts:[];render();if(!window.__mnfgNotificationPostHandled&&target){window.__mnfgNotificationPostHandled=true;const card=[...feed.querySelectorAll('.post-card')].find(x=>x.dataset.postId===target);if(card){card.scrollIntoView({behavior:'smooth',block:'center'});if(params.get('open_comments')==='1'){const toggle=card.querySelector('.post-comment-toggle');if(toggle&&!card.querySelector('.post-comments-panel:not([hidden])'))toggle.click();}}}};
  const cached=await MNFGCache.get(cacheKey);if(cached)renderFeed(cached);else showState('loading','postLoading');
+ const freshCache=cached?await MNFGCache.isFresh(cacheKey,20000):false;
  const refresh=async()=>{const feedUrl=api+'/posts/feed?limit=20&offset=0'+(target?'&post_id='+encodeURIComponent(target):'');const r=await fetch(feedUrl,{credentials:'include',headers:{Accept:'application/json'}});if(r.status===401){location.replace('login.html');return null;}if(!r.ok)throw Error();const d=await r.json();await MNFGCache.set(cacheKey,d);renderFeed(d);return d};
- try{if(cached){MNFGCache.dedupe('home-feed:'+cacheKey,refresh).catch(()=>{});return;}await MNFGCache.dedupe('home-feed:'+cacheKey,refresh)}
+ try{if(cached){if(!freshCache)MNFGCache.dedupe('home-feed:'+cacheKey,refresh).catch(()=>{});return;}await MNFGCache.dedupe('home-feed:'+cacheKey,refresh)}
  catch(_){if(!cached)showState('error','postLoadError')}
 };
     const confirmBackdrop=document.createElement('div');confirmBackdrop.className='post-confirm-backdrop';confirmBackdrop.hidden=true;
