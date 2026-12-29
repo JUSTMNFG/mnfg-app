@@ -3089,7 +3089,7 @@ async def audio_translate_voice_message(
                         "SELECT original_text FROM public.mnfg_voice_transcripts WHERE voice_message_id=$1", vid
                     )
 
-            normalized = re.sub(r"\\s+", " ", transcript.strip())
+            normalized = re.sub(r"\s+", " ", transcript.strip())
             text_hash = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
             target_code = MYMEMORY_TARGET_CODES.get(target, target)
             translated = None
