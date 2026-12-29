@@ -3165,12 +3165,14 @@ async def audio_translate_voice_message(
                 result["original_text"]=saved["original_text"]
             return result
         except Exception:
-            # Failed provider calls do not consume a user's daily voice allowance.
-            async with pool.acquire() as connection:
-                await connection.execute("""
-                    DELETE FROM public.mnfg_voice_translation_usage
-                    WHERE user_id=$1 AND usage_date=(NOW() AT TIME ZONE 'UTC')::date AND voice_message_id=$2
-                """,uid,vid)
+            # Failed first attempts do not consume quota; keep an earlier successful
+            # count if this user already translated the same voice into another language.
+            if not already_counted:
+                async with pool.acquire() as connection:
+                    await connection.execute("""
+                        DELETE FROM public.mnfg_voice_translation_usage
+                        WHERE user_id=$1 AND usage_date=(NOW() AT TIME ZONE 'UTC')::date AND voice_message_id=$2
+                    """,uid,vid)
             raise
 
 
