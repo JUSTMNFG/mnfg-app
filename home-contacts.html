@@ -166,13 +166,14 @@
     $("peopleSearch").addEventListener("submit",event=>{event.preventDefault();loadPeople($("peopleQuery").value.trim())});
     (async()=>{
       try{
+        MNFGCache.init();MNFGCache.trackPage();
         const auth=await api("/auth/me");
         if(!auth.profile_complete){location.replace("account-complete.html");return}
         if(!MNFGCache.init(auth.user?.id||auth.id))throw Error("Account identity পাওয়া যায়নি।");
         MNFGCache.trackPage();await refreshAll();
       }catch(e){
         if(e.status===401||e.status===403){location.replace("login.html");return}
-        showState($("peopleList"),e.message,true);showState($("requestList"),"লগইন যাচাই করা যায়নি।",true);showState($("friendList"),"লগইন যাচাই করা যায়নি।",true);
+        await refreshAll();
       }
     })();
   </script>  <script src="central-notifications.js?v=1"></script>
