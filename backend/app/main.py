@@ -1776,6 +1776,9 @@ async def list_home_friend_people(
                     WHERE f.pair_low = LEAST($1, u.id)
                       AND f.pair_high = GREATEST($1, u.id)
                 ) AS is_friend,
+                (SELECT r.id FROM public.mnfg_home_friend_requests r
+                    WHERE r.sender_id = $1 AND r.recipient_id = u.id
+                    LIMIT 1) AS request_id,
                 EXISTS(
                     SELECT 1 FROM public.mnfg_home_friend_requests r
                     WHERE r.sender_id = $1 AND r.recipient_id = u.id
@@ -1807,6 +1810,7 @@ async def list_home_friend_people(
             "profile_photo": metadata.get("profile_photo") or "",
             "is_friend": bool(row["is_friend"]),
             "request_sent": bool(row["request_sent"]),
+            "request_id": str(row["request_id"]) if row["request_id"] else None,
             "request_received": bool(row["request_received"]),
         })
     return {"people": people}
@@ -1870,6 +1874,27 @@ async def send_home_friend_request(
             if inserted.endswith(" 0"):
                 raise HTTPException(status_code=409, detail="এই Home Friend Request আগেই আছে।")
     return {"sent": True, "message": "Home Friend Request পাঠানো হয়েছে।"}
+
+
+@app.delete("/home-friends/requests/sent/{request_id}")
+async def cancel_sent_home_friend_request(
+    request_id: uuid.UUID,
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    async with pool.acquire() as connection:
+        async with connection.transaction():
+            row = await connection.fetchrow(
+                """
+                DELETE FROM public.mnfg_home_friend_requests
+                WHERE id=$1 AND sender_id=$2
+                RETURNING id
+                """,
+                request_id, uuid.UUID(current.user_id),
+            )
+            if not row:
+                raise HTTPException(status_code=404, detail="আপনার পাঠানো Pending Home Friend Request পাওয়া যায়নি।")
+    return {"cancelled": True, "message": "Home Friend Request বাতিল করা হয়েছে।"}
 
 
 @app.get("/home-friends/requests/incoming")
@@ -2016,6 +2041,39 @@ async def list_home_friends(
             "online": bool(row["online"]),
         })
     return {"friends": friends}
+
+
+@app.delete("/home-friends/{friend_id}")
+async def remove_home_friend(
+    friend_id: uuid.UUID,
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    user_id = uuid.UUID(current.user_id)
+    if friend_id == user_id:
+        raise HTTPException(status_code=422, detail="নিজেকে Home Friend থেকে বাতিল করা যাবে না।")
+    low_id, high_id = sorted((user_id, friend_id))
+    async with pool.acquire() as connection:
+        async with connection.transaction():
+            deleted = await connection.fetchrow(
+                """
+                DELETE FROM public.mnfg_home_friendships
+                WHERE pair_low=$1 AND pair_high=$2
+                RETURNING pair_low
+                """,
+                low_id, high_id,
+            )
+            if not deleted:
+                raise HTTPException(status_code=404, detail="এই Home Friend সম্পর্ক পাওয়া যায়নি।")
+            await connection.execute(
+                """
+                DELETE FROM public.mnfg_home_friend_request_rejections
+                WHERE (sender_id=$1 AND recipient_id=$2)
+                   OR (sender_id=$2 AND recipient_id=$1)
+                """,
+                user_id, friend_id,
+            )
+    return {"removed": True, "message": "Home Friend বাতিল করা হয়েছে।"}
 
 
 @app.post("/auth/heartbeat")
