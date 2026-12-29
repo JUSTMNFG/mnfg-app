@@ -184,7 +184,7 @@
         Object.keys(localStorage).filter(key => key.startsWith("mnfg-cache:")).forEach(key => localStorage.removeItem(key));
       } catch (_) {}
       accountId = "";
-      try { localStorage.removeItem("mnfg_cache_account"); } catch (_) {}
+      try { localStorage.removeItem("mnfg_cache_account"); localStorage.setItem("mnfg_last_page", "home.html"); } catch (_) {}
     },
     clearAccount: async () => {
       if (!accountId) return;
