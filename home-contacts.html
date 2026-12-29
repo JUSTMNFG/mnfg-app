@@ -54,17 +54,17 @@
     <section class="section">
       <div class="section-head"><h2>মানুষ খুঁজুন</h2><span class="count" id="peopleCount">0</span></div>
       <form class="search" id="peopleSearch"><input id="peopleQuery" type="search" maxlength="80" placeholder="নাম লিখে খুঁজুন"><button class="primary" type="submit">Search</button></form>
-      <div class="list" id="peopleList"><div class="state">মানুষের তালিকা লোড হচ্ছে…</div></div>
+      <div class="list" id="peopleList"></div>
     </section>
 
     <section class="section">
       <div class="section-head"><h2>আমার কাছে আসা Friend Request</h2><span class="count" id="requestCount">0</span></div>
-      <div class="list" id="requestList"><div class="state">Friend Request লোড হচ্ছে…</div></div>
+      <div class="list" id="requestList"></div>
     </section>
 
     <section class="section">
       <div class="section-head"><h2>আমার Friends</h2><span class="count" id="friendCount">0</span></div>
-      <div class="list" id="friendList"><div class="state">Friends লোড হচ্ছে…</div></div>
+      <div class="list" id="friendList"></div>
     </section>
   </main>
 
@@ -142,15 +142,15 @@
     }
     async function loadPeople(query=""){
       const key="home-friends:people:"+query;
-      try{await cachedList(key,"/home-friends/people"+(query?"?q="+encodeURIComponent(query):""),renderPeople,"তালিকা লোড হচ্ছে…")}
+      try{await cachedList(key,"/home-friends/people"+(query?"?q="+encodeURIComponent(query):""),renderPeople,"তালিকা পাওয়া যাচ্ছে না।")}
       catch(e){if(e.status===401||e.status===403){location.replace("login.html");return}showState($("peopleList"),e.message,true)}
     }
     async function loadRequests(){
-      try{await cachedList("home-friends:incoming","/home-friends/requests/incoming",renderRequests,"Friend Request লোড হচ্ছে…")}
+      try{await cachedList("home-friends:incoming","/home-friends/requests/incoming",renderRequests,"Friend Request পাওয়া যাচ্ছে না।")}
       catch(e){showState($("requestList"),e.message,true)}
     }
     async function loadFriends(){
-      try{await cachedList("home-friends:list","/home-friends/list",renderFriends,"Friends লোড হচ্ছে…")}
+      try{await cachedList("home-friends:list","/home-friends/list",renderFriends,"Friends তালিকা পাওয়া যাচ্ছে না।")}
       catch(e){showState($("friendList"),e.message,true)}
     }
     async function refreshAll(force=false){
@@ -169,7 +169,7 @@
         const auth=await api("/auth/me");
         if(!auth.profile_complete){location.replace("account-complete.html");return}
         if(!MNFGCache.init(auth.user?.id||auth.id))throw Error("Account identity পাওয়া যায়নি।");
-        await refreshAll();
+        MNFGCache.trackPage();await refreshAll();
       }catch(e){
         if(e.status===401||e.status===403){location.replace("login.html");return}
         showState($("peopleList"),e.message,true);showState($("requestList"),"লগইন যাচাই করা যায়নি।",true);showState($("friendList"),"লগইন যাচাই করা যায়নি।",true);
