@@ -100,12 +100,19 @@
         data.people.forEach(person=>{
           let label="Add Friend",disabled=false,handler=async button=>{
             button.disabled=true;
-            try{await api("/home-friends/requests",{method:"POST",body:JSON.stringify({recipient_user_id:person.id})});await loadPeople($("peopleQuery").value.trim());await loadRequests();}catch(e){alert(e.message);button.disabled=false}
+            try{await api("/home-friends/requests",{method:"POST",body:JSON.stringify({recipient_user_id:person.id})});await refreshAll();}catch(e){alert(e.message);button.disabled=false}
           };
-          if(person.is_friend){label="Friends";disabled=true}
-          else if(person.request_sent){label="Request Sent";disabled=true}
-          else if(person.request_received){label="Request Received";disabled=true}
-          const row=personNode(person,"MNFG One Line user",label,function(){handler(this)},disabled);
+          let extraButton=null;
+          if(person.is_friend){
+            label="Friends";disabled=true;
+            extraButton=document.createElement("button");extraButton.type="button";extraButton.className="reject";extraButton.textContent="Remove Friend";
+            extraButton.addEventListener("click",async()=>{if(!confirm("এই Home Friend-কে বাতিল করতে চান?"))return;extraButton.disabled=true;try{await api("/home-friends/"+encodeURIComponent(person.id),{method:"DELETE"});await refreshAll();}catch(e){alert(e.message);extraButton.disabled=false}});
+          }else if(person.request_sent){
+            label="Request Sent";disabled=true;
+            extraButton=document.createElement("button");extraButton.type="button";extraButton.className="reject";extraButton.textContent="Cancel Request";
+            extraButton.addEventListener("click",async()=>{if(!confirm("পাঠানো Home Friend Request বাতিল করতে চান?"))return;extraButton.disabled=true;try{await api("/home-friends/requests/sent/"+encodeURIComponent(person.request_id),{method:"DELETE"});await refreshAll();}catch(e){alert(e.message);extraButton.disabled=false}});
+          }else if(person.request_received){label="Request Received";disabled=true}
+          const row=personNode(person,"MNFG One Line user",label,function(){handler(this)},disabled,extraButton);
           root.append(row);
         });
       }catch(e){$("peopleCount").textContent="0";showState(root,e.message,true)}
