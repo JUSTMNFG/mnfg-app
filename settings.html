@@ -455,7 +455,7 @@
  const api='https://mnfg-app.onrender.com',name=document.getElementById('settingsProfileName'),avatar=document.getElementById('settingsAvatar');
  const paint=profile=>{profile=profile||{};name.textContent=profile.full_name||'Customer Name';if(profile.profile_photo){const image=document.createElement('img');image.src=profile.profile_photo;image.alt='Profile photo';image.style.width='100%';image.style.height='100%';image.style.objectFit='cover';image.style.borderRadius='50%';avatar.replaceChildren(image)}else avatar.textContent=(profile.full_name||'C').charAt(0).toUpperCase()};
  MNFGCache.init();MNFGCache.trackPage();
- const cached=await MNFGCache.get('account:profile');if(cached?.profile)paint(cached.profile);
+ let cached=null;try{cached=await MNFGCache.get('account:profile')}catch(_){}if(cached?.profile)paint(cached.profile);
  try{
   const r=await fetch(api+'/auth/me',{credentials:'include',headers:{Accept:'application/json'}});
   if(r.status===401||r.status===403){location.replace('login.html');return}
