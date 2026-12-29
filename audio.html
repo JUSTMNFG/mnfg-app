@@ -484,7 +484,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 </section>
 <section id="voicePanelList" class="hidden"></section><section id="contacts" class="panel hidden"><div class="chat-list-head"><h3>Contacts</h3><button type="button" id="backToChats" class="nav-square" aria-label="চ্যাটের তালিকায় ফিরুন" title="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button></div><p class="muted">শুধু লোকাল ফোন নম্বর লিখুন। দেশ ও Country Code সিস্টেম নিজে শনাক্ত করবে।</p><form id="contactForm" class="row"><input id="phone" class="field" inputmode="tel" autocomplete="tel-national" placeholder="Phone number" required><button class="primary">Find</button></form><div id="contactResults"></div><h3>Saved Contacts</h3><div id="savedContacts"></div></section>
 </main>
-<script src="mnfg-cache.js?v=1"></script>
+<script src="mnfg-cache.js?v=2"></script>
 <script>
 const API='https://mnfg-app.onrender.com';let me=null,activeConversation=null,activeContact=null,activeCall=null,pendingIncomingCall=null,pc=null,muted=false,speakerOn=false,callConnectedAt=0,callTimerInterval=null,lastMessageTime=null,seenRemote=new Set(),pollTimer=null,historyTimer=null,ringTimer=null,localCandidateQueue=[],recorder=null,recordStream=null,recordChunks=[],recordStarted=0,recordTick=null,audioContext=null;
 const pref=(key,fallback)=>{try{return localStorage.getItem('mnfg-audio-'+key)??fallback}catch{return fallback}};
