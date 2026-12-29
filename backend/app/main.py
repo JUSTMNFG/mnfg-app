@@ -468,7 +468,7 @@ async def ensure_call_type_column(pool: asyncpg.Pool) -> None:
         )
         await connection.execute(
             """
-            DO $
+            DO $migration$
             BEGIN
                 IF NOT EXISTS (
                     SELECT 1 FROM pg_constraint
@@ -480,7 +480,7 @@ async def ensure_call_type_column(pool: asyncpg.Pool) -> None:
                     CHECK (call_type IN ('audio', 'video'));
                 END IF;
             END
-            $;
+            $migration$;
             """
         )
 
