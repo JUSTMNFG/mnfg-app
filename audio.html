@@ -739,7 +739,7 @@ function renderMessage(m){
   const original=String(m.body||'');const body=document.createElement('span');body.className='message-body';body.textContent=original;el.append(body);
   if(m.sender_id!==me&&original.trim()){
    let translatedText='',translatedTarget='',showingTranslation=false;
-   const translateButton=document.createElement('button');translateButton.type='button';translateButton.className='message-translate-btn';translateButton.textContent='অনুবাদ';translateButton.setAttribute('aria-label','এই মেসেজ অনুবাদ করুন');
+   translateButton=document.createElement('button');translateButton.type='button';translateButton.className='message-translate-btn';translateButton.textContent='অনুবাদ';translateButton.setAttribute('aria-label','এই মেসেজ অনুবাদ করুন');
    translateButton.onclick=async()=>{
     if(showingTranslation){body.textContent=original;showingTranslation=false;translateButton.textContent='অনুবাদ';return}
     let target='en';try{target=localStorage.getItem('mnfg_one_line_language')||'en'}catch{}
