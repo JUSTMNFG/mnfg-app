@@ -8,6 +8,7 @@
   let accountId = "";
   const inflight = new Map();
   const memory = new Map();
+  const updatedAt = new Map();
 
   function openDb() {
     if (!("indexedDB" in window)) return Promise.resolve(null);
@@ -48,8 +49,10 @@
       try {
         const raw = localStorage.getItem("mnfg-cache:" + id);
         if (!raw) return null;
-        const value = JSON.parse(raw);
+        const parsed = JSON.parse(raw);
+        const value = parsed && Object.prototype.hasOwnProperty.call(parsed, "value") ? parsed.value : parsed;
         memory.set(id, value);
+        updatedAt.set(id, Number(parsed?.updatedAt) || 0);
         return value;
       } catch (_) { return null; }
     }
@@ -58,7 +61,7 @@
         const request = db.transaction(STORE, "readonly").objectStore(STORE).get(id);
         request.onsuccess = () => {
           const value = request.result?.value ?? null;
-          if (value !== null) memory.set(id, value);
+          if (value !== null) { memory.set(id, value); updatedAt.set(id, Number(request.result.updatedAt) || 0); }
           resolve(value);
         };
         request.onerror = () => resolve(null);
@@ -70,9 +73,10 @@
     const id = fullKey(key);
     const safe = clean(value);
     memory.set(id, safe);
+    updatedAt.set(id, Date.now());
     const db = await openDb();
     if (!db) {
-      try { localStorage.setItem("mnfg-cache:" + id, JSON.stringify(safe)); } catch (_) {}
+      try { localStorage.setItem("mnfg-cache:" + id, JSON.stringify({ value: safe, updatedAt: Date.now() })); } catch (_) {}
       return;
     }
     await new Promise(resolve => {
@@ -109,10 +113,12 @@
     return promise;
   }
 
-  async function cacheFirst(key, fetcher, render, onEmpty) {
+  async function cacheFirst(key, fetcher, render, onEmpty, ttlMs = 15000) {
     const cached = await get(key);
     if (cached !== null) render(cached, true);
     else if (onEmpty) onEmpty();
+    const id = fullKey(key);
+    if (cached !== null && Date.now() - (updatedAt.get(id) || 0) < ttlMs) return cached;
     return dedupe("refresh:" + key, async () => {
       const fresh = await fetcher();
       await set(key, fresh);
@@ -127,8 +133,10 @@
   window.MNFGCache = {
     init(id) { accountId = String(id || ""); return !!accountId; },
     get, set, remove, dedupe, cacheFirst,
+    isFresh: async (key, ttlMs = 15000) => { const id = fullKey(key); await get(key); return Date.now() - (updatedAt.get(id) || 0) < ttlMs; },
     clearAll: async () => {
       memory.clear();
+      updatedAt.clear();
       const db = await openDb();
       if (db) await new Promise(resolve => {
         try {
