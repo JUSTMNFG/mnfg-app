@@ -151,6 +151,18 @@
       } catch (_) {}
     }, true);
     window.addEventListener("pagehide", () => rememberPage(), { passive: true });
+    let notice = document.getElementById("mnfgOfflineNotice");
+    if (!notice) {
+      notice = document.createElement("div");
+      notice.id = "mnfgOfflineNotice";
+      notice.textContent = "ইন্টারনেট সংযোগ নেই";
+      notice.style.cssText = "position:fixed;z-index:99999;left:50%;bottom:calc(68px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:6px 11px;border-radius:999px;background:#26352b;color:#fff;font:600 11px/1.3 system-ui,sans-serif;box-shadow:0 3px 12px #0002;pointer-events:none;white-space:nowrap;display:none";
+      document.body.append(notice);
+    }
+    const updateNetworkNotice = () => { notice.style.display = navigator.onLine ? "none" : "block"; };
+    window.addEventListener("online", updateNetworkNotice);
+    window.addEventListener("offline", updateNetworkNotice);
+    updateNetworkNotice();
   }
 
   window.MNFGCache = {
