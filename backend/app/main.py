@@ -2460,7 +2460,7 @@ def translation_text_skip_reason(value: str, target_language: str) -> str | None
     if not letters:
         return "short"
     words = re.findall(r"[^\W\d_]+", text, flags=re.UNICODE)
-    if len(letters) <= 2 or (len(words) <= 1 and len(letters) <= 5):
+    if len(letters) <= 2 or (len(words) <= 1 and len(letters) <= 8):
         return "short"
 
     script = None
@@ -2769,7 +2769,7 @@ async def audio_translate_message(
         if skip_reason == "same_language":
             return {"skipped": True, "reason": skip_reason, "message": "এই মেসেজটি ইতিমধ্যে আপনার ভাষায় লেখা।"}
         if skip_reason:
-            return {"skipped": True, "reason": skip_reason, "message": "এই ছোট লেখাটি অনুবাদের প্রয়োজন নেই。"}
+            return {"skipped": True, "reason": skip_reason, "message": "এই ছোট লেখাটি অনুবাদের প্রয়োজন নেই।"}
 
         normalized = re.sub(r"\s+", " ", original.strip())
         text_hash = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
