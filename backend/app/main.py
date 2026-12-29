@@ -2999,12 +2999,35 @@ async def audio_translate_voice_message(
             "SELECT original_text FROM public.mnfg_voice_transcripts WHERE voice_message_id=$1", vid
         )
         if cached_voice:
-            # Count at most once per user, per voice, per UTC day; repeat views are free.
-            await connection.execute("""
-                INSERT INTO public.mnfg_voice_translation_usage(user_id,usage_date,voice_message_id,plan_tier)
-                VALUES($1,(NOW() AT TIME ZONE 'UTC')::date,$2,$3)
-                ON CONFLICT DO NOTHING
-            """, uid, vid, "paid" if paid else "free")
+            # Cached translations still count once per user/message/day, but repeated
+            # taps and reloads for that same message do not consume extra quota.
+            async with connection.transaction():
+                await connection.execute(
+                    "SELECT pg_advisory_xact_lock(hashtext($1))",
+                    f"voice:{uid}:{datetime.now(timezone.utc).date()}",
+                )
+                already_counted = await connection.fetchval("""
+                    SELECT EXISTS(
+                        SELECT 1 FROM public.mnfg_voice_translation_usage
+                        WHERE user_id=$1 AND usage_date=(NOW() AT TIME ZONE 'UTC')::date
+                          AND voice_message_id=$2
+                    )
+                """, uid, vid)
+                used = await connection.fetchval("""
+                    SELECT COUNT(*) FROM public.mnfg_voice_translation_usage
+                    WHERE user_id=$1 AND usage_date=(NOW() AT TIME ZONE 'UTC')::date
+                """, uid)
+                if not already_counted and int(used or 0) >= limit:
+                    raise HTTPException(
+                        status_code=429,
+                        detail="আজকের ৫টি ফ্রি ভয়েস অনুবাদ শেষ হয়েছে। আগামীকাল আবার চেষ্টা করুন।" if not paid
+                        else "আজকের ১০০টি ভয়েস অনুবাদের সীমা শেষ হয়েছে। আগামীকাল আবার চেষ্টা করুন।",
+                    )
+                await connection.execute("""
+                    INSERT INTO public.mnfg_voice_translation_usage(user_id,usage_date,voice_message_id,plan_tier)
+                    VALUES($1,(NOW() AT TIME ZONE 'UTC')::date,$2,$3)
+                    ON CONFLICT DO NOTHING
+                """, uid, vid, "paid" if paid else "free")
             result = {"translated_text": cached_voice["translated_text"], "cached": True}
             if paid:
                 result["original_text"] = cached_voice["original_text"]
