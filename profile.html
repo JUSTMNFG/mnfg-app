@@ -162,6 +162,7 @@ el('photoInput').addEventListener('change',async()=>{
     const d=await r.json().catch(()=>({}));
     if(!r.ok||d.updated!==true)throw Error(d.detail||'Profile photo update failed.');
     profilePhoto=photo;renderProfileAvatar(savedName,profilePhoto);
+    const cachedProfile=await MNFGCache.get('account:profile').catch(()=>null);if(cachedProfile?.profile){cachedProfile.profile.profile_photo=photo;await MNFGCache.set('account:profile',cachedProfile);}
     status.textContent='প্রোফাইলের ছবি আপডেট হয়েছে।';
     button.classList.remove('photo-selected','photo-uploading');button.classList.add('photo-uploaded');button.textContent='Photo Uploaded ✓';
   }catch(e){
