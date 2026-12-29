@@ -2194,12 +2194,32 @@ async def list_central_notifications(current: Annotated[CurrentSession, Depends(
         rows = await connection.fetch("""
             SELECT n.id,n.notification_type,n.target_type,n.target_id,n.target_url,n.body,n.metadata,n.created_at,n.read_at,n.actor_id,
                    COALESCE(NULLIF(u.raw_user_meta_data->>'full_name',''),'MNFG User') AS actor_name,
-                   NULLIF(u.raw_user_meta_data->>'profile_photo','') AS actor_photo
+                   NULLIF(u.raw_user_meta_data->>'profile_photo','') AS actor_photo,
+                   CASE WHEN n.notification_type='home_friend_request' THEN
+                       CASE
+                           WHEN EXISTS (
+                               SELECT 1 FROM public.mnfg_home_friendships f
+                               WHERE f.pair_low=LEAST(n.actor_id,n.recipient_id)
+                                 AND f.pair_high=GREATEST(n.actor_id,n.recipient_id)
+                           ) THEN 'accepted'
+                           WHEN EXISTS (
+                               SELECT 1 FROM public.mnfg_home_friend_request_rejections r
+                               WHERE r.sender_id=n.actor_id AND r.recipient_id=n.recipient_id
+                           ) THEN 'rejected'
+                           WHEN EXISTS (
+                               SELECT 1 FROM public.mnfg_home_friend_requests r
+                               WHERE r.id=n.target_id
+                                 AND r.sender_id=n.actor_id
+                                 AND r.recipient_id=n.recipient_id
+                           ) THEN 'pending'
+                           ELSE 'processed'
+                       END
+                   ELSE NULL END AS action_status
             FROM public.mnfg_notifications n LEFT JOIN auth.users u ON u.id=n.actor_id
             WHERE n.recipient_id=$1 ORDER BY n.created_at DESC,n.id DESC LIMIT $2
         """, uid, limit)
         unread = await connection.fetchval("SELECT COUNT(*) FROM public.mnfg_notifications WHERE recipient_id=$1 AND read_at IS NULL", uid)
-    return {"notifications":[{"id":str(r["id"]),"type":r["notification_type"],"target_type":r["target_type"],"target_id":str(r["target_id"]) if r["target_id"] else None,"target_url":r["target_url"],"body":r["body"] or "","metadata":(json.loads(r["metadata"]) if isinstance(r["metadata"],str) else (r["metadata"] or {})),"created_at":r["created_at"],"read_at":r["read_at"],"actor_id":str(r["actor_id"]) if r["actor_id"] else None,"actor_name":r["actor_name"],"actor_photo":r["actor_photo"]} for r in rows],"unread_count":int(unread or 0)}
+    return {"notifications":[{"id":str(r["id"]),"type":r["notification_type"],"target_type":r["target_type"],"target_id":str(r["target_id"]) if r["target_id"] else None,"target_url":r["target_url"],"body":r["body"] or "","metadata":(json.loads(r["metadata"]) if isinstance(r["metadata"],str) else (r["metadata"] or {})),"created_at":r["created_at"],"read_at":r["read_at"],"actor_id":str(r["actor_id"]) if r["actor_id"] else None,"actor_name":r["actor_name"],"actor_photo":r["actor_photo"],"action_status":r["action_status"]} for r in rows],"unread_count":int(unread or 0)}
 
 
 @app.post("/notifications/{notification_id}/read")
