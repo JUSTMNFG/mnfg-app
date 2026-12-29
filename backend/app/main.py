@@ -3096,7 +3096,6 @@ async def audio_upload_voice_message(
         raise
 
     result = dict(row)
-    result["audio_url"] = await voice_signed_url(http, settings, storage_path)
     return {"voice_message": result}
 
 
@@ -3127,9 +3126,45 @@ async def audio_list_voice_messages(
     messages = []
     for row in rows:
         item = dict(row)
-        item["audio_url"] = await voice_signed_url(http, settings, item.pop("storage_path"))
+        item.pop("storage_path")
         messages.append(item)
     return {"voice_messages": messages}
+
+
+@app.get("/audio/conversations/{conversation_id}/voice/{voice_message_id}/playback")
+async def audio_play_voice_message(
+    conversation_id: str,
+    voice_message_id: str,
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+    http: Annotated[httpx.AsyncClient, Depends(get_http)],
+):
+    try:
+        cid = uuid.UUID(conversation_id)
+        voice_uuid = uuid.UUID(voice_message_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Voice Message পাওয়া যায়নি।")
+    async with pool.acquire() as connection:
+        if not await audio_member(connection, cid, uuid.UUID(current.user_id)):
+            raise HTTPException(status_code=404, detail="Voice Message পাওয়া যায়নি।")
+        row = await connection.fetchrow(
+            "SELECT storage_path, mime_type FROM public.mnfg_voice_messages WHERE id=$1 AND conversation_id=$2",
+            voice_uuid, cid,
+        )
+    if not row:
+        raise HTTPException(status_code=404, detail="Voice Message পাওয়া যায়নি।")
+    playback_url = await voice_signed_url(http, settings, row["storage_path"])
+    try:
+        audio_response = await http.get(playback_url)
+    except httpx.HTTPError:
+        raise HTTPException(status_code=503, detail="Voice playback সাময়িকভাবে unavailable।")
+    if audio_response.is_error:
+        raise HTTPException(status_code=502, detail="Voice playback লোড করা যায়নি।")
+    return Response(content=audio_response.content, media_type=row["mime_type"], headers={
+        "Content-Disposition": "inline", "Cache-Control": "no-store, private, max-age=0",
+        "Pragma": "no-cache", "X-Content-Type-Options": "nosniff", "Accept-Ranges": "none",
+    })
 
 
 # MNFG text-only posts API
