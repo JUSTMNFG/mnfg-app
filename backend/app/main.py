@@ -457,6 +457,34 @@ async def send_resend_otp(
 # OTP database helpers
 # ---------------------------------------------------------------------------
 
+async def ensure_call_type_column(pool: asyncpg.Pool) -> None:
+    """Add an explicit media type to existing call records without changing old rows."""
+    async with pool.acquire() as connection:
+        await connection.execute(
+            """
+            ALTER TABLE public.mnfg_calls
+            ADD COLUMN IF NOT EXISTS call_type TEXT NOT NULL DEFAULT 'audio'
+            """
+        )
+        await connection.execute(
+            """
+            DO $migration$
+            BEGIN
+                IF NOT EXISTS (
+                    SELECT 1 FROM pg_constraint
+                    WHERE conname = 'mnfg_calls_call_type_check'
+                      AND conrelid = 'public.mnfg_calls'::regclass
+                ) THEN
+                    ALTER TABLE public.mnfg_calls
+                    ADD CONSTRAINT mnfg_calls_call_type_check
+                    CHECK (call_type IN ('audio', 'video'));
+                END IF;
+            END
+            $migration$;
+            """
+        )
+
+
 async def create_otp_table(pool: asyncpg.Pool) -> None:
     # Additive only: creates the OTP table if absent. No existing table/data
     # is dropped, truncated, or deleted.
@@ -807,6 +835,7 @@ async def lifespan(app: FastAPI):
 
     try:
         await create_otp_table(pool)
+        await ensure_call_type_column(pool)
         await ensure_post_images_bucket(http, settings)
         yield
     finally:
@@ -2364,6 +2393,7 @@ class MessageCreateRequest(BaseModel):
 
 class CallCreateRequest(BaseModel):
     callee_id: str = Field(min_length=36, max_length=36)
+    call_type: Literal["audio", "video"] = "audio"
     offer: dict
 
 class CallUpdateRequest(BaseModel):
@@ -2711,11 +2741,11 @@ async def audio_start_call(
                     raise HTTPException(status_code=403, detail="আগে Chat শুরু করুন।")
 
                 retry_call = await c.fetchrow("""
-                    SELECT id,status,created_at FROM public.mnfg_calls
+                    SELECT id,status,created_at,call_type FROM public.mnfg_calls
                     WHERE caller_id=$1 AND callee_id=$2 AND status IN ('ringing','accepted')
-                      AND offer=$3::jsonb
+                      AND call_type=$4 AND offer=$3::jsonb
                     ORDER BY created_at DESC LIMIT 1
-                """, caller, callee, json.dumps(body.offer))
+                """, caller, callee, json.dumps(body.offer), body.call_type)
                 if retry_call:
                     return {"call": dict(retry_call)}
 
@@ -2731,9 +2761,9 @@ async def audio_start_call(
 
                 stage = "insert_call"
                 call = await c.fetchrow("""
-                    INSERT INTO public.mnfg_calls(conversation_id,caller_id,callee_id,offer)
-                    VALUES($1,$2,$3,$4::jsonb) RETURNING id,status,created_at
-                """, conversation, caller, callee, json.dumps(body.offer))
+                    INSERT INTO public.mnfg_calls(conversation_id,caller_id,callee_id,call_type,offer)
+                    VALUES($1,$2,$3,$4,$5::jsonb) RETURNING id,status,created_at,call_type
+                """, conversation, caller, callee, body.call_type, json.dumps(body.offer))
 
                 stage = "load_caller_profile"
                 caller_name = await c.fetchval(
@@ -2748,8 +2778,8 @@ async def audio_start_call(
             delivered = await send_web_push(
                 pool, settings, callee,
                 {
-                    "title": "Incoming Audio Call",
-                    "body": f"{caller_name or 'MNFG User'} আপনাকে অডিও কল দিচ্ছেন।",
+                    "title": "Incoming Video Call" if body.call_type == "video" else "Incoming Audio Call",
+                    "body": f"{caller_name or 'MNFG User'} আপনাকে {'ভিডিও' if body.call_type == 'video' else 'অডিও'} কল দিচ্ছেন।",
                     "caller_name": caller_name or "MNFG User",
                     "call_id": str(call["id"]),
                     "url": "audio.html?call_id=" + str(call["id"]),
@@ -2810,7 +2840,7 @@ async def audio_poll_calls(
             WHERE status='accepted' AND updated_at < now()-interval '2 minutes'
         """)
         rows=await c.fetch("""
-            SELECT id,conversation_id,caller_id,callee_id,status,offer,answer,
+            SELECT id,conversation_id,caller_id,callee_id,status,call_type,offer,answer,
                    caller_candidate,callee_candidate,created_at,updated_at
             FROM public.mnfg_calls
             WHERE (caller_id=$1 OR callee_id=$1)
@@ -2841,7 +2871,7 @@ async def audio_call_history(
             WHERE status='ringing' AND created_at < now()-interval '60 seconds'
         """)
         rows=await c.fetch("""
-            SELECT mc.id, mc.conversation_id, mc.caller_id, mc.callee_id, mc.status,
+            SELECT mc.id, mc.conversation_id, mc.caller_id, mc.callee_id, mc.status, mc.call_type,
                    mc.created_at, mc.answered_at, mc.ended_at,
                    mc.duration_seconds,
                    COALESCE(u.raw_user_meta_data->>'full_name','MNFG User') AS other_name
