@@ -800,7 +800,7 @@ async function loadMessages(reset=false,messageId=null){
  const conversation=activeConversation,base='/audio/conversations/'+encodeURIComponent(conversation),cacheKey='audio:messages:'+conversation;
  if(messageId){const [d,v]=await Promise.all([api(base+'/messages?message_id='+encodeURIComponent(messageId)),api(base+'/voice')]);renderConversationMessages(d,v,reset);return}
  const cached=await MNFGCache.get(cacheKey);
- if(cached&&reset)renderConversationMessages(cached.messages,cached.voice,true);
+ if(cached&&(reset||!chatEventNodes.size))renderConversationMessages(cached.messages,cached.voice,reset||!chatEventNodes.size);
  const cacheIsFresh=cached?await MNFGCache.isFresh(cacheKey,5000):false;
  if(cached&&cacheIsFresh)return;
  const refresh=async()=>{
@@ -818,9 +818,9 @@ $('sendForm').onsubmit=async e=>{
  const body=$('messageText').value.trim(),send=$('sendForm').querySelector('.send-btn');
  if(!pendingImageFile&&!pendingVoiceBlob&&!body)return;send.disabled=true;
  try{
-  if(pendingVoiceBlob){const blob=pendingVoiceBlob,duration=pendingVoiceDuration;const response=await fetch(API+'/audio/conversations/'+activeConversation+'/voice?duration_ms='+Math.max(1,Math.round(duration)),{method:'POST',credentials:'include',headers:{'Content-Type':blob.type.split(';')[0]||'audio/webm'},body:blob});const data=await response.json().catch(()=>({}));if(!response.ok)throw Error(data.detail||'Voice Message পাঠানো যায়নি।');clearPendingVoice();notice('Voice Message পাঠানো হয়েছে।');await loadMessages()}
-  if(pendingImageFile){const file=pendingImageFile,res=await fetch(API+'/audio/conversations/'+activeConversation+'/image',{method:'POST',credentials:'include',headers:{'Content-Type':file.type},body:file}),raw=await res.text();let data={};try{data=raw?JSON.parse(raw):{}}catch{}if(!res.ok)throw Error(data.detail||data.message||raw||'ছবি পাঠানো যায়নি।');clearPendingImage();await loadMessages()}
-  if(body){await api('/audio/conversations/'+activeConversation+'/messages',{method:'POST',body:JSON.stringify({body})});$('messageText').value='';await loadMessages()}
+  if(pendingVoiceBlob){const blob=pendingVoiceBlob,duration=pendingVoiceDuration;const response=await fetch(API+'/audio/conversations/'+activeConversation+'/voice?duration_ms='+Math.max(1,Math.round(duration)),{method:'POST',credentials:'include',headers:{'Content-Type':blob.type.split(';')[0]||'audio/webm'},body:blob});const data=await response.json().catch(()=>({}));if(!response.ok)throw Error(data.detail||'Voice Message পাঠানো যায়নি।');clearPendingVoice();notice('Voice Message পাঠানো হয়েছে।');await MNFGCache.remove('audio:messages:'+activeConversation);await loadMessages()}
+  if(pendingImageFile){const file=pendingImageFile,res=await fetch(API+'/audio/conversations/'+activeConversation+'/image',{method:'POST',credentials:'include',headers:{'Content-Type':file.type},body:file}),raw=await res.text();let data={};try{data=raw?JSON.parse(raw):{}}catch{}if(!res.ok)throw Error(data.detail||data.message||raw||'ছবি পাঠানো যায়নি।');clearPendingImage();await MNFGCache.remove('audio:messages:'+activeConversation);await loadMessages()}
+  if(body){await api('/audio/conversations/'+activeConversation+'/messages',{method:'POST',body:JSON.stringify({body})});$('messageText').value='';await MNFGCache.remove('audio:messages:'+activeConversation);await loadMessages()}
  }catch(e){notice(e.message||'মেসেজ পাঠানো যায়নি।')}finally{send.disabled=false}
 };
 $('chooseImage').onclick=()=>{if(!activeConversation||!activeContact)return;$('imageFile').click()};
