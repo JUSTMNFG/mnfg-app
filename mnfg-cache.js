@@ -127,6 +127,21 @@
   window.MNFGCache = {
     init(id) { accountId = String(id || ""); return !!accountId; },
     get, set, remove, dedupe, cacheFirst,
+    clearAll: async () => {
+      memory.clear();
+      const db = await openDb();
+      if (db) await new Promise(resolve => {
+        try {
+          const tx = db.transaction(STORE, "readwrite");
+          tx.objectStore(STORE).clear();
+          tx.oncomplete = tx.onerror = tx.onabort = () => resolve();
+        } catch (_) { resolve(); }
+      });
+      try {
+        Object.keys(localStorage).filter(key => key.startsWith("mnfg-cache:")).forEach(key => localStorage.removeItem(key));
+      } catch (_) {}
+      accountId = "";
+    },
     clearAccount: async () => {
       if (!accountId) return;
       const prefix = accountId + "::";
@@ -148,4 +163,7 @@
       accountId = "";
     }
   };
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
+    window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {}), { once: true });
+  }
 })();
