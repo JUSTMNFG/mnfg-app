@@ -107,7 +107,7 @@ function renderProfileData(result){
 (async()=>{
  try{
   MNFGCache.init();MNFGCache.trackPage();
-  const cached=await MNFGCache.get('account:profile');
+  let cached=null;try{cached=await MNFGCache.get('account:profile')}catch(_){}
   if(cached)renderProfileData(cached);
   const auth=await fetchJsonWithTimeout(API+'/auth/me',{method:'GET',credentials:'include',headers:{Accept:'application/json'},cache:'no-store'});
   if(auth.profile_complete===false){location.replace('account-complete.html');return;}
@@ -116,7 +116,8 @@ function renderProfileData(result){
   if(renderProfileData(result))await MNFGCache.set('account:profile',result);
   else if(!cached)showError('প্রোফাইলের তথ্য পাওয়া যায়নি।');
  }catch(error){
-  if(!await MNFGCache.get('account:profile'))showError(navigator.onLine?'প্রোফাইল দেখানো যাচ্ছে না। আবার চেষ্টা করুন।':'ইন্টারনেট নেই। আগে সংরক্ষিত তথ্য থাকলে সেটি দেখানো হবে।');
+  let available=null;try{available=await MNFGCache.get('account:profile')}catch(_){}
+  if(!available)showError(navigator.onLine?'প্রোফাইল দেখানো যাচ্ছে না। আবার চেষ্টা করুন।':'ইন্টারনেট নেই। আগে সংরক্ষিত তথ্য থাকলে সেটি দেখানো হবে।');
   console.error('MNFG Profile refresh error:',error);
  }
 })();
