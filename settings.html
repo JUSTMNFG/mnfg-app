@@ -37,22 +37,7 @@
     .item-desc{font-size:11.5px;line-height:1.45;color:#718477;margin:0}
     .chevron{font-size:22px;color:#8a9c8e;padding-left:4px}
     .footer{text-align:center;color:#6b8672;font-size:11px;padding:4px 0 20px}
-    .language-panel{background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px;overflow:hidden}
-    .language-heading{font-size:12px;font-weight:800;color:#64816c;margin:2px 2px 9px}
     .change-heading{margin-top:20px}
-    .language-option{width:100%;display:flex;align-items:center;gap:12px;text-align:left;border:1px solid #e5eee7;background:#fff;border-radius:13px;padding:11px 12px;color:var(--text);font:inherit;cursor:pointer;min-height:54px}
-    .language-option:hover{background:#f5faf5}
-    .language-option[aria-pressed="true"]{border-color:#15934a;background:#eff9f0}
-    .language-number{width:25px;flex:none;font-size:12px;font-weight:700;color:#718477}
-    .language-flag{width:30px;height:21px;object-fit:cover;border-radius:3px;box-shadow:0 1px 3px rgba(0,0,0,.18);flex:none}
-    .language-name{font-size:13px;font-weight:700;flex:1}
-    .language-status{font-size:10px;font-weight:800;color:#08783d;background:#dff3e3;padding:4px 8px;border-radius:20px}
-    .language-list{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-    .language-search-wrap{display:flex;align-items:center;gap:9px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:#f8fbf8;margin:0 0 12px}
-    .language-search-icon{font-size:22px;color:#718477}
-    .language-search{width:100%;height:43px;border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:13px}
-    .language-empty{font-size:12px;color:var(--muted);text-align:center;padding:12px}
-    .language-save-message{font-size:11px;color:#08783d;background:#eff9f0;border-radius:10px;padding:9px 11px;margin:12px 0 0}
 
     .theme-toggle{border:0;border-radius:999px;padding:9px 17px;min-width:76px;background:#e7eee8;color:#365441;font:700 12px Inter,"Noto Sans Bengali",Arial,sans-serif;cursor:pointer;transition:background .2s,color .2s}
     .theme-toggle[aria-pressed="true"]{background:#15934a;color:#fff}
@@ -61,40 +46,17 @@
     body.dark-mode .topbar{background:#192d22;border-color:#2c4435}
     body.dark-mode .brand,body.dark-mode h1{color:#75d995}
     body.dark-mode .back{background:#254532;color:#a5e8b8}
-    body.dark-mode .profile,body.dark-mode .group,body.dark-mode .language-panel{background:#1b3024;border-color:#304a38}
     body.dark-mode .avatar{background:linear-gradient(145deg,#315a40,#24452f);color:#b6efc5}
     body.dark-mode .profile-caption,body.dark-mode .subtitle,body.dark-mode .item-desc,body.dark-mode .footer{color:#a0b5a6}
     body.dark-mode .profile-arrow,body.dark-mode .chevron{color:#91aa98}
-    body.dark-mode .section-label,body.dark-mode .language-heading{color:#a6c8ae}
     body.dark-mode .item{border-color:#2b4333}
     body.dark-mode .item-title{color:#e2eee5}
     body.dark-mode .ico{background:#294936;color:#8ee0a5}
-    body.dark-mode .language-option{background:#20382a;border-color:#385541;color:#e2eee5}
-    body.dark-mode .language-option:hover{background:#294634}
-    body.dark-mode .language-option[aria-pressed="true"]{background:#254b32;border-color:#54b977}
-    body.dark-mode .language-number{color:#a0b5a6}
-    body.dark-mode .language-status{background:#315c3d;color:#b8efc4}
-    body.dark-mode .language-search-wrap{background:#203629;border-color:#385541}
-    body.dark-mode .language-search{color:#e2eee5}
-    body.dark-mode .language-search::placeholder{color:#9db2a2}
-    body.dark-mode .language-save-message{background:#254b32;color:#b8efc4}
     body.dark-mode .theme-toggle{background:#385342;color:#d8e8dc}
     body.dark-mode .theme-toggle[aria-pressed="true"]{background:#15934a;color:#fff}
 
 
-    .language-picker{position:relative;overflow:visible}
-    .language-picker .language-heading{margin:2px 2px 9px}
     .main-language{min-height:50px;padding:10px 12px}
-    .language-chevron{font-size:20px;color:#718477;padding:0 4px}
-    .language-popup{position:absolute;z-index:30;top:calc(100% - 5px);left:10px;right:10px;padding:12px;background:#fff;border:1px solid #dce9df;border-radius:15px;box-shadow:0 16px 38px rgba(10,55,27,.2);max-height:390px;overflow:hidden}
-    .language-popup[hidden]{display:none}
-    .language-popup .language-search-wrap{margin-bottom:10px}
-    .language-popup .language-list{display:grid;grid-template-columns:1fr;gap:6px;max-height:295px;overflow-y:auto;overscroll-behavior:contain;padding-right:3px}
-    .language-popup .language-option{min-height:48px;padding:8px 10px}
-    body.dark-mode .language-popup{background:#172b20;border-color:#385541;box-shadow:0 16px 38px rgba(0,0,0,.48)}
-    body.dark-mode .language-chevron{color:#a0b5a6}
-    body.dark-mode .language-popup .language-option{background:#20382a;border-color:#385541;color:#e2eee5}
-    body.dark-mode .language-popup .language-option[aria-pressed="true"]{background:#254b32;border-color:#54b977}
 
 
     .account-action{width:100%;text-align:left;text-decoration:none;color:inherit;font:inherit;background:#fff;cursor:pointer;border:0;border-bottom:1px solid #edf2ee}
@@ -124,7 +86,6 @@
     body.dark-mode .settings-select{background:#20382a;border-color:#385541;color:#e2eee5}
     body.dark-mode .settings-local-note{color:#a0b5a6}
 
-    @media(max-width:520px){.language-list{grid-template-columns:1fr}.language-option{min-height:51px}}
 
     @media(max-width:420px){body{padding:12px 8px}.shell{border-radius:22px}main{padding:17px}.topbar{padding:16px}.brand{font-size:15px}.item{padding:12px;gap:10px}.ico{width:37px;height:37px}.item-title{font-size:13px}}
   
