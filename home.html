@@ -232,7 +232,7 @@
 
  </script>
   <script src="mnfg-cache.js?v=1"></script>
-  <script>(async()=>{try{const r=await fetch('https://mnfg-app.onrender.com/auth/me',{credentials:'include',headers:{Accept:'application/json'}});if(!r.ok){location.replace('login.html');return;}const d=await r.json();MNFGCache.init(d.user?.id||d.id);if(!d.profile_complete){location.replace('account-complete.html');return;}const profileResponse=await fetch('https://mnfg-app.onrender.com/account/me',{credentials:'include',headers:{Accept:'application/json'}});if(!profileResponse.ok)throw Error('Profile load failed');const profileData=await profileResponse.json(),profile=profileData.profile||{};const composerAvatar=document.getElementById('postComposerAvatar');if(composerAvatar){if(profile.profile_photo){const composerImage=document.createElement('img');composerImage.src=profile.profile_photo;composerImage.alt='';composerAvatar.replaceChildren(composerImage)}else composerAvatar.textContent=(profile.full_name||'C').trim().charAt(0).toUpperCase()||'C';}document.body.style.visibility='visible';window.MNFGI18N?.apply();}catch(_){location.replace('login.html');}})();</script>
+  <script>(async()=>{try{const r=await fetch('https://mnfg-app.onrender.com/auth/me',{credentials:'include',headers:{Accept:'application/json'}});if(!r.ok){location.replace('login.html');return;}const d=await r.json();MNFGCache.init(d.user?.id||d.id);if(!d.profile_complete){location.replace('account-complete.html');return;}const profileResponse=await fetch('https://mnfg-app.onrender.com/account/me',{credentials:'include',headers:{Accept:'application/json'}});if(!profileResponse.ok)throw Error('Profile load failed');const profileData=await profileResponse.json(),profile=profileData.profile||{};const composerAvatar=document.getElementById('postComposerAvatar');if(composerAvatar){if(profile.profile_photo){const composerImage=document.createElement('img');composerImage.src=profile.profile_photo;composerImage.alt='';composerAvatar.replaceChildren(composerImage)}else composerAvatar.textContent=(profile.full_name||'C').trim().charAt(0).toUpperCase()||'C';}document.body.style.visibility='visible';window.MNFGI18N?.apply();window.__mnfgAuthReadyFlag=true;document.dispatchEvent(new Event('mnfg:auth-ready'));}catch(_){location.replace('login.html');}})();</script>
   <script>
   (() => {
     const api='https://mnfg-app.onrender.com', form=document.getElementById('postForm');
@@ -421,6 +421,7 @@
       });
     };
     const load=async()=>{
+ if(!window.__mnfgAuthReadyFlag)await new Promise(resolve=>document.addEventListener('mnfg:auth-ready',resolve,{once:true}));
  const params=new URLSearchParams(location.search),target=params.get('post_id'),cacheKey='home:feed:'+(target||'latest');
  const renderFeed=d=>{posts=Array.isArray(d.posts)?d.posts:[];render();if(!window.__mnfgNotificationPostHandled&&target){window.__mnfgNotificationPostHandled=true;const card=[...feed.querySelectorAll('.post-card')].find(x=>x.dataset.postId===target);if(card){card.scrollIntoView({behavior:'smooth',block:'center'});if(params.get('open_comments')==='1'){const toggle=card.querySelector('.post-comment-toggle');if(toggle&&!card.querySelector('.post-comments-panel:not([hidden])'))toggle.click();}}}};
  const cached=await MNFGCache.get(cacheKey);if(cached)renderFeed(cached);else showState('loading','postLoading');
