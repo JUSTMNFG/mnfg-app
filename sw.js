@@ -1,4 +1,4 @@
-const MNFG_STATIC_CACHE = 'mnfg-static-v2';
+const MNFG_STATIC_CACHE = 'mnfg-static-v3';
 const MNFG_APP_SHELL = [
   './', './home.html', './audio.html', './settings.html', './profile.html',
   './home-contacts.html', './notifications.html', './saved-items.html',
