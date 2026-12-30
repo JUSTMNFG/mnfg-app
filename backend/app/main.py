@@ -2485,9 +2485,76 @@ TRANSLATION_LANGUAGES = {
     "ps", "ku", "he", "hy", "az", "ka", "km", "lo", "my", "brx", "sat", "mai",
     "yue", "dz",
 }
-MYMEMORY_TARGET_CODES = {"zh": "zh-CN", "yue": "zh-CN", "fil": "tl"}
-MYMEMORY_DAILY_SAFE_LIMIT = 4800  # MyMemory anonymous allowance is 5,000 chars/day.
-MYMEMORY_MAX_CHUNK_BYTES = 450
+GEMINI_TRANSLATION_MODEL = "gemini-3.5-flash-lite"
+TRANSLATION_DAILY_CHARACTER_LIMIT = 4800  # Existing application-level daily translation budget.
+
+TRANSLATION_LANGUAGE_NAMES = {
+    "en": "English", "ar": "Arabic", "bn": "Bengali", "hi": "Hindi",
+    "es": "Spanish", "fr": "French", "de": "German", "it": "Italian",
+    "pt": "Portuguese", "ru": "Russian", "tr": "Turkish", "th": "Thai",
+    "ja": "Japanese", "zh": "Chinese (Simplified)", "id": "Indonesian",
+    "ko": "Korean", "ur": "Urdu", "ta": "Tamil", "te": "Telugu",
+    "vi": "Vietnamese", "ms": "Malay", "fil": "Filipino", "nl": "Dutch",
+    "sv": "Swedish", "pl": "Polish", "ml": "Malayalam", "kn": "Kannada",
+    "mr": "Marathi", "gu": "Gujarati", "pa": "Punjabi", "as": "Assamese",
+    "or": "Odia", "ne": "Nepali", "si": "Sinhala", "dv": "Dhivehi",
+    "fa": "Persian", "ps": "Pashto", "ku": "Kurdish", "he": "Hebrew",
+    "hy": "Armenian", "az": "Azerbaijani", "ka": "Georgian",
+    "km": "Khmer", "lo": "Lao", "my": "Burmese", "brx": "Bodo",
+    "sat": "Santali", "mai": "Maithili", "yue": "Cantonese",
+    "dz": "Dzongkha",
+}
+
+
+async def translate_with_gemini(
+    http: httpx.AsyncClient, value: str, target_language: str,
+) -> str:
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        raise HTTPException(
+            status_code=503,
+            detail="অনুবাদ সেবা এখন প্রস্তুত নয়। Render-এ GEMINI_API_KEY পরীক্ষা করুন।",
+        )
+
+    target_name = TRANSLATION_LANGUAGE_NAMES.get(target_language, target_language)
+    prompt = (
+        f"Translate the text below into {target_name}. "
+        "Detect the source language automatically. Preserve the original meaning, "
+        "tone, names, numbers, punctuation, and line breaks. Do not explain, "
+        "summarize, transliterate, or add quotation marks. Return only the translation.\n\n"
+        f"TEXT:\n{value}"
+    )
+    try:
+        response = await http.post(
+            f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_TRANSLATION_MODEL}:generateContent",
+            headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
+            json={
+                "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                "generationConfig": {"temperature": 0.1, "maxOutputTokens": 8192},
+            },
+            timeout=45.0,
+        )
+    except httpx.HTTPError:
+        raise HTTPException(status_code=503, detail="Gemini অনুবাদ সেবা সাময়িকভাবে পাওয়া যাচ্ছে না।")
+
+    if response.status_code in (401, 403):
+        raise HTTPException(status_code=503, detail="Gemini API Key সঠিক নয়। Render-এর GEMINI_API_KEY পরীক্ষা করুন।")
+    if response.status_code == 429:
+        raise HTTPException(status_code=429, detail="Gemini অনুবাদ সেবার সীমা আপাতত শেষ। পরে আবার চেষ্টা করুন।")
+    if response.is_error:
+        logger.warning("Gemini translation failed with status %s", response.status_code)
+        raise HTTPException(status_code=502, detail="এই লেখাটি এখন অনুবাদ করা যাচ্ছে না।")
+
+    try:
+        payload = response.json()
+        candidates = payload.get("candidates") or []
+        parts = (candidates[0].get("content") or {}).get("parts") or []
+        translated = "".join(str(part.get("text") or "") for part in parts).strip()
+    except (ValueError, AttributeError, IndexError, TypeError):
+        translated = ""
+    if not translated or translated.casefold() == value.strip().casefold():
+        raise HTTPException(status_code=502, detail="অনুবাদ পাওয়া যায়নি। আসল লেখা অপরিবর্তিত আছে।")
+    return translated
 
 
 def translation_text_skip_reason(value: str, target_language: str) -> str | None:
@@ -2561,24 +2628,6 @@ def translation_text_skip_reason(value: str, target_language: str) -> str | None
     if target_language in common and len(words_lower.intersection(common[target_language])) >= 2:
         return "same_language"
     return None
-
-
-def split_translation_text(value: str) -> list[str]:
-    chunks: list[str] = []
-    remaining = value
-    while remaining:
-        if len(remaining.encode("utf-8")) <= MYMEMORY_MAX_CHUNK_BYTES:
-            chunks.append(remaining)
-            break
-        end = min(len(remaining), MYMEMORY_MAX_CHUNK_BYTES)
-        while end > 0 and len(remaining[:end].encode("utf-8")) > MYMEMORY_MAX_CHUNK_BYTES:
-            end -= 1
-        boundary = max(remaining.rfind(" ", 0, end), remaining.rfind("\n", 0, end))
-        if boundary > end // 2:
-            end = boundary + 1
-        chunks.append(remaining[:end])
-        remaining = remaining[end:]
-    return chunks
 
 
 async def record_translation_usage(
@@ -2813,7 +2862,6 @@ async def audio_translate_message(
 
         normalized = re.sub(r"\s+", " ", original.strip())
         text_hash = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
-        target_code = MYMEMORY_TARGET_CODES.get(target, target)
         lock_key = text_hash + ":" + target
         failure_status = None
         failure_detail = None
@@ -2837,73 +2885,39 @@ async def audio_translate_message(
                     "cached": True,
                 }
             else:
-                chunks = split_translation_text(normalized)
                 total_chars = len(normalized)
                 daily = await connection.fetchrow("""
                     INSERT INTO public.mnfg_translation_daily_usage
                         (usage_date, api_request_count, api_characters)
-                    VALUES ((NOW() AT TIME ZONE 'UTC')::date, $1, $2)
+                    VALUES ((NOW() AT TIME ZONE 'UTC')::date, 1, $1)
                     ON CONFLICT (usage_date) DO UPDATE SET
                         api_request_count = public.mnfg_translation_daily_usage.api_request_count + EXCLUDED.api_request_count,
                         api_characters = public.mnfg_translation_daily_usage.api_characters + EXCLUDED.api_characters
-                    WHERE public.mnfg_translation_daily_usage.api_characters + EXCLUDED.api_characters <= $3
+                    WHERE public.mnfg_translation_daily_usage.api_characters + EXCLUDED.api_characters <= $2
                     RETURNING api_characters
-                """, len(chunks), total_chars, MYMEMORY_DAILY_SAFE_LIMIT)
+                """, total_chars, TRANSLATION_DAILY_CHARACTER_LIMIT)
                 if not daily:
                     await record_translation_usage(connection, uid)
                     failure_status = 429
                     failure_detail = "আজকের ফ্রি অনুবাদ সীমা শেষ হয়েছে। পরে আবার চেষ্টা করুন।"
                 else:
-                    translated_parts: list[str] = []
-                    detected_source = None
                     api_failed = False
-                    api_calls_made = 0
-                    for chunk in chunks:
-                        try:
-                            api_calls_made += 1
-                            response = await http.get(
-                                "https://api.mymemory.translated.net/get",
-                                params={"q": chunk, "langpair": f"autodetect|{target_code}"},
-                                timeout=15.0,
-                            )
-                            payload = response.json() if response.content else {}
-                            if not isinstance(payload, dict):
-                                payload = {}
-                        except (httpx.HTTPError, ValueError):
-                            failure_status = 503
-                            failure_detail = "ফ্রি অনুবাদ সেবা এখন পাওয়া যাচ্ছে না।"
-                            api_failed = True
-                            break
-                        status_code = payload.get("responseStatus")
-                        if response.is_error or str(status_code) != "200" or payload.get("quotaFinished"):
-                            detail = str(payload.get("responseDetails") or "")
-                            failure_status = 429 if ("limit" in detail.lower() or "quota" in detail.lower() or "used all" in detail.lower() or response.status_code == 429) else 502
-                            failure_detail = "আজকের ফ্রি অনুবাদ সীমা শেষ হয়েছে। পরে আবার চেষ্টা করুন।" if failure_status == 429 else "এই লেখাটি এখন অনুবাদ করা যাচ্ছে না।"
-                            api_failed = True
-                            break
-                        part = str((payload.get("responseData") or {}).get("translatedText") or "").strip()
-                        if not part or part.casefold() == chunk.strip().casefold():
-                            failure_status = 502
-                            failure_detail = "অনুবাদ পাওয়া যায়নি। আসল মেসেজ অপরিবর্তিত আছে।"
-                            api_failed = True
-                            break
-                        translated_parts.append(part)
-                        if not detected_source:
-                            matches = payload.get("matches") or []
-                            if matches:
-                                detected_source = matches[0].get("source")
+                    try:
+                        translated = await translate_with_gemini(http, normalized, target)
+                    except HTTPException as error:
+                        failure_status = error.status_code
+                        failure_detail = str(error.detail)
+                        api_failed = True
 
-                    # The daily quota reservation is committed even after a failed request:
-                    # the provider may already have counted that request against its quota.
-                    await record_translation_usage(connection, uid, api_calls_made, total_chars)
+                    # Keep the existing daily accounting and per-user usage record.
+                    await record_translation_usage(connection, uid, 1, total_chars)
                     if not api_failed:
-                        translated = "".join(translated_parts)
                         await connection.execute("""
                             INSERT INTO public.mnfg_message_translations
                                 (text_hash, target_language, source_language, original_text, translated_text)
                             VALUES ($1, $2, $3, $4, $5)
                             ON CONFLICT (text_hash, target_language) DO NOTHING
-                        """, text_hash, target, detected_source, normalized, translated)
+                        """, text_hash, target, None, normalized, translated)
                         saved = await connection.fetchrow("""
                             SELECT source_language, translated_text
                             FROM public.mnfg_message_translations
@@ -3106,7 +3120,6 @@ async def audio_translate_voice_message(
 
             normalized = re.sub(r"\s+", " ", transcript.strip())
             text_hash = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
-            target_code = MYMEMORY_TARGET_CODES.get(target, target)
             translated = None
             source_language = None
             async with pool.acquire() as connection:
@@ -3119,43 +3132,23 @@ async def audio_translate_voice_message(
                     if shared:
                         translated, source_language = shared["translated_text"], shared["source_language"]
                     else:
-                        chunks = split_translation_text(normalized)
                         chars = len(normalized)
                         reserved = await connection.fetchrow("""
                             INSERT INTO public.mnfg_translation_daily_usage(usage_date,api_request_count,api_characters)
-                            VALUES((NOW() AT TIME ZONE 'UTC')::date,$1,$2)
+                            VALUES((NOW() AT TIME ZONE 'UTC')::date,1,$1)
                             ON CONFLICT(usage_date) DO UPDATE SET
                               api_request_count=public.mnfg_translation_daily_usage.api_request_count+EXCLUDED.api_request_count,
                               api_characters=public.mnfg_translation_daily_usage.api_characters+EXCLUDED.api_characters
-                            WHERE public.mnfg_translation_daily_usage.api_characters+EXCLUDED.api_characters <= $3
+                            WHERE public.mnfg_translation_daily_usage.api_characters+EXCLUDED.api_characters <= $2
                             RETURNING api_characters
-                        """,len(chunks),chars,MYMEMORY_DAILY_SAFE_LIMIT)
+                        """,chars,TRANSLATION_DAILY_CHARACTER_LIMIT)
                         if not reserved:
                             raise HTTPException(status_code=429,detail="আজকের ফ্রি লেখা-অনুবাদ সেবা সীমা শেষ হয়েছে।")
-                        parts=[]
-                        for chunk in chunks:
-                            try:
-                                response=await http.get(
-                                    "https://api.mymemory.translated.net/get",
-                                    params={"q":chunk,"langpair":f"autodetect|{target_code}"},
-                                    timeout=15.0,
-                                )
-                                payload=response.json() if response.content else {}
-                            except (httpx.HTTPError, ValueError):
-                                raise HTTPException(status_code=503,detail="লেখা অনুবাদ সেবা সাময়িকভাবে পাওয়া যাচ্ছে না।")
-                            if response.is_error or str(payload.get("responseStatus"))!="200" or payload.get("quotaFinished"):
-                                raise HTTPException(status_code=503,detail="লেখা অনুবাদ সেবা এখন পাওয়া যাচ্ছে না।")
-                            part=str((payload.get("responseData") or {}).get("translatedText") or "").strip()
-                            if not part:
-                                raise HTTPException(status_code=502,detail="অনুবাদ পাওয়া যায়নি।")
-                            parts.append(part)
-                            if not source_language and payload.get("matches"):
-                                source_language=payload["matches"][0].get("source")
-                        translated="".join(parts)
+                        translated = await translate_with_gemini(http, normalized, target)
                         await connection.execute("""
                             INSERT INTO public.mnfg_message_translations(text_hash,target_language,source_language,original_text,translated_text)
                             VALUES($1,$2,$3,$4,$5) ON CONFLICT(text_hash,target_language) DO NOTHING
-                        """,text_hash,target,source_language,normalized,translated)
+                        """,text_hash,target,None,normalized,translated)
                         shared=await connection.fetchrow("""
                             SELECT source_language,translated_text FROM public.mnfg_message_translations
                             WHERE text_hash=$1 AND target_language=$2
