@@ -5,11 +5,10 @@
 <meta name="theme-color" content="#101522"><title>MNFG Studio</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700;800&family=Noto+Serif+Bengali:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Noto+Serif+Devanagari:wght@400;500;600;700&family=Noto+Sans+Gujarati:wght@400;500;600;700;800&family=Noto+Sans+Gurmukhi:wght@400;500;600;700;800&family=Noto+Sans+Kannada:wght@400;500;600;700;800&family=Noto+Sans+Malayalam:wght@400;500;600;700;800&family=Noto+Sans+Tamil:wght@400;500;600;700;800&family=Noto+Sans+Telugu:wght@400;500;600;700;800&family=Noto+Naskh+Arabic:wght@400;500;600;700;800&family=Noto+Sans+Arabic:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/fabric@5.3.1/dist/fabric.min.js"></script>
 <style>
 :root{color-scheme:dark;--bg:#0b0f18;--panel:#151c29;--panel2:#1d2737;--line:#2b374a;--muted:#98a7bd;--fg:#f3f6fc;--purple:#8b7cff;--mint:#48d7b2}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font:13px Inter,system-ui,"Noto Sans Bengali",sans-serif;overscroll-behavior:none}button,input,select,textarea{font:inherit}button{border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:#202b3d;color:var(--fg);font-weight:650;white-space:nowrap;touch-action:manipulation}button:active{transform:scale(.98)}button.primary{background:var(--purple);border-color:var(--purple)}button:disabled{opacity:.35}input,select,textarea{width:100%;border:1px solid var(--line);border-radius:9px;background:#0e1521;color:var(--fg);padding:9px;min-width:0}input[type=color]{padding:2px;height:36px}input[type=range]{padding:0;accent-color:var(--purple)}input[type=file]{display:none}textarea{resize:vertical;min-height:70px}
-#app{height:100dvh;display:flex;flex-direction:column;min-height:0}.head{height:49px;flex:none;display:flex;align-items:center;gap:10px;padding:0 12px;background:#121a27;border-bottom:1px solid var(--line)}.logo{font-size:15px;font-weight:850;letter-spacing:.2px}.logo b{color:var(--purple)}.grow{flex:1}.head small{color:var(--muted);font-size:10px}
+#app{height:100dvh;display:flex;flex-direction:column;min-height:0}.head{height:49px;flex:none;display:flex;align-items:center;gap:10px;padding:0 12px;background:#121a27;border-bottom:1px solid var(--line)}.logo{font-size:15px;font-weight:850;letter-spacing:.2px}.logo b{color:var(--purple)}.grow{flex:1}.head small{color:var(--muted);font-size:10px}.studio-status{padding:3px 7px;border:1px solid #34765f;border-radius:20px;color:#8ff0c8!important;font-size:10px!important}.studio-error{position:fixed;z-index:99999;top:8px;left:8px;right:8px;max-height:38vh;overflow:auto;padding:12px 14px;background:#7f1d1d;color:#fff;border:2px solid #f87171;border-radius:10px;box-shadow:0 8px 30px #000b;font:12px/1.5 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.studio-error strong{display:block;margin-bottom:5px;font:700 13px Inter,sans-serif}
 .stage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px 8px 4px;background:radial-gradient(ellipse,#253047 0%,#101722 72%);overflow:hidden}.canvas-holder{display:flex;align-items:center;justify-content:center;max-width:100%;max-height:100%;background:#fff;border:1px solid #46536a;box-shadow:0 12px 35px #0007;overflow:hidden}.canvas-container{max-width:100%;max-height:100%}
 .bottom{flex:none;z-index:30;background:#121a27;border-top:1px solid var(--line);padding:7px 6px calc(7px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px}.tools{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:0 1px}.tools::-webkit-scrollbar{display:none}.tools button{min-width:55px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 9px;font-size:10px}.tools button i{font-style:normal;font-size:18px;line-height:1.1}.bottomline{display:flex;align-items:center;gap:6px}.bottomline button{flex:1;font-size:11px;padding:8px 4px}.bottomline span{font-size:10px;color:var(--muted);min-width:52px;text-align:center}
 .panel{position:absolute;z-index:25;left:8px;right:8px;bottom:calc(112px + env(safe-area-inset-bottom));max-height:min(62dvh,520px);overflow:auto;background:#151e2c;border:1px solid #3a4860;border-radius:16px;padding:13px;box-shadow:0 16px 50px #000b;display:none;overscroll-behavior:contain}.panel.open{display:block}.paneltop{display:flex;align-items:center;margin-bottom:10px}.paneltop strong{font-size:14px}.paneltop button{margin-left:auto}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.field{display:flex;flex-direction:column;gap:5px;margin:8px 0}.field label{font-size:11px;color:var(--muted)}.full{grid-column:1/-1}.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}.actions button{flex:1}.hint{font-size:10px;line-height:1.5;color:var(--muted);margin:7px 0}.layerrow{display:flex;align-items:center;gap:6px;padding:7px;margin:5px 0;background:#0f1723;border:1px solid var(--line);border-radius:9px}.layerrow.active{border-color:var(--purple)}.layerrow .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.layerrow button{padding:5px 8px;font-size:11px}.quotes{display:grid;gap:6px}.quotes button{text-align:left;white-space:normal;line-height:1.45;font-weight:500}.tag{font-size:10px;color:var(--muted)}.toast{position:absolute;z-index:50;top:60px;left:50%;transform:translateX(-50%);background:#243249;border:1px solid #50617c;border-radius:20px;padding:8px 13px;display:none;max-width:90%;text-align:center}.toast.show{display:block}
@@ -19,7 +18,7 @@
 @media(min-width:850px){.ready-panel{left:14px;right:14px;top:8px;bottom:8px;height:auto;max-height:none}.ready-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.ready-card img{aspect-ratio:1.5}}
 </style></head>
 <body><div id="app">
-<header class="head"><div class="logo">MNFG <b>STUDIO</b></div><small>Photo & Typography Designer</small><div class="grow"></div><button id="newBtn">New</button><button class="primary" id="exportBtn">Export</button></header><div class="ready-categories" id="readyCategories" aria-label="Ready design categories">
+<header class="head"><div class="logo">MNFG <b>STUDIO</b></div><small>Photo & Typography Designer</small><div class="grow"></div><small id="studioStatus" class="studio-status">Ready</small><button id="newBtn">New</button><button class="primary" id="exportBtn">Export</button></header><div class="ready-categories" id="readyCategories" aria-label="Ready design categories">
   <button class="ready-cat active" data-ready-cat="ইসলামিক">ইসলামিক</button><button class="ready-cat" data-ready-cat="প্রকৃতি">প্রকৃতি</button><button class="ready-cat" data-ready-cat="মোটিভেশন">মোটিভেশন</button><button class="ready-cat" data-ready-cat="ভালোবাসা">ভালোবাসা</button><button class="ready-cat" data-ready-cat="জন্মদিন">জন্মদিন</button><button class="ready-cat" data-ready-cat="ঈদ">ঈদ</button><button class="ready-cat" data-ready-cat="জুমা মোবারক">জুমা মোবারক</button><button class="ready-cat" data-ready-cat="শুভ সকাল">শুভ সকাল</button><button class="ready-cat" data-ready-cat="শুভ রাত্রি">শুভ রাত্রি</button><button class="ready-cat" data-ready-cat="কবিতা">কবিতা</button><button class="ready-cat" data-ready-cat="ব্যবসা">ব্যবসা</button><button class="ready-cat" data-ready-cat="অফার">অফার</button>
 </div>
 
@@ -37,17 +36,55 @@
 <section class="panel" id="exportPanel"><div class="paneltop"><strong>Download design</strong><button data-close>✕</button></div><div class="grid"><div class="field"><label>Format</label><select id="exportFormat"><option value="png">PNG (HD)</option><option value="jpeg">JPG</option></select></div><div class="field"><label>Quality / scale</label><select id="exportScale"><option value="2">2× HD</option><option value="3">3× Ultra HD</option><option value="1">1× Original</option></select></div></div><button class="primary" id="download" style="width:100%;margin-top:8px">Download image</button><p class="hint">Export সম্পূর্ণ ব্রাউজারেই হবে। 3× export বড় ফাইল তৈরি করতে পারে।</p></section>
 </div>
 <script>
-(()=>{'use strict';
+(function(){
+'use strict';
+var status=document.getElementById('studioStatus');
+function showError(error){
+ var message=error&&error.stack?error.stack:(error&&error.message?error.message:String(error));
+ var banner=document.getElementById('studioError');
+ if(!banner){banner=document.createElement('div');banner.id='studioError';banner.className='studio-error';banner.setAttribute('role','alert');document.body.appendChild(banner);}
+ var title=document.createElement('strong');title.textContent='MNFG Studio Error';
+ banner.textContent='';banner.appendChild(title);banner.appendChild(document.createTextNode(message));
+ if(status){status.textContent='Error';status.style.color='#fecaca';status.style.borderColor='#f87171';}
+}
+window.__mnfgShowError=showError;
+window.addEventListener('error',function(e){showError(e.error||e.message||'Unknown JavaScript error');});
+window.addEventListener('unhandledrejection',function(e){showError(e.reason||'Unhandled promise rejection');});
+function openPanel(id){
+ var panel=document.getElementById(id);if(!panel)return;
+ document.querySelectorAll('.panel').forEach(function(p){p.classList.remove('open');});
+ panel.classList.add('open');
+ if(typeof window.__mnfgPanelOpened==='function')window.__mnfgPanelOpened(id);
+}
+document.addEventListener('click',function(e){
+ var b=e.target.closest('[data-panel]');if(b){openPanel(b.dataset.panel);return;}
+ var c=e.target.closest('[data-close]');if(c){var p=c.closest('.panel');if(p)p.classList.remove('open');return;}
+ if(e.target.closest('#readyClose')){var rp=document.getElementById('readyDesignPanel');if(rp){rp.classList.remove('open');rp.setAttribute('aria-hidden','true');}return;}
+ var cat=e.target.closest('[data-ready-cat]');
+ if(cat){
+  window.__mnfgSelectedReadyCategory=cat.dataset.readyCat;
+  document.querySelectorAll('[data-ready-cat]').forEach(function(x){x.classList.toggle('active',x===cat);});
+  var panel=document.getElementById('readyDesignPanel');if(panel){panel.classList.add('open');panel.setAttribute('aria-hidden','false');}
+  var grid=document.getElementById('readyGrid');
+  if(typeof window.__mnfgRenderReadyDesigns==='function')window.__mnfgRenderReadyDesigns();
+  else if(grid)grid.textContent='এডিটর লোড হচ্ছে…';
+ }
+});
+if(status)status.textContent='Ready';
+})();
+</script>
+<script>
+window.__mnfgInitStudio=function(){
+(()=>{'use strict'; try {
 const $=id=>document.getElementById(id), stage=$('stage'), holder=$('canvasHolder');
-const canvas=new fabric.Canvas('artboard',{preserveObjectStacking:true,selection:true,enableRetinaScaling:true});
+let canvas;try{canvas=new fabric.Canvas('artboard',{preserveObjectStacking:true,selection:true,enableRetinaScaling:true});}catch(canvasError){window.__mnfgShowError('fabric.Canvas initialization failed: '+(canvasError&&canvasError.stack?canvasError.stack:canvasError));throw canvasError;}
 canvas.setBackgroundColor('#ffffff',canvas.renderAll.bind(canvas));
 let zoom=1,baseImage=null,cropRect=null,cropMode=false,history=[],hi=-1,restoring=false,saveTimer=0,saveDb=null;
 const langFonts={bn:[['Noto Sans Bengali','Noto Sans Bengali']],en:[['Inter','Inter']],hi:[['Noto Sans Devanagari','Noto Sans Devanagari']],ur:[['Noto Naskh Arabic','Noto Naskh Arabic']],ar:[['Noto Sans Arabic','Noto Sans Arabic']],ta:[['Noto Sans Tamil','Noto Sans Tamil']],te:[['Noto Sans Telugu','Noto Sans Telugu']],mr:[['Noto Serif Devanagari','Noto Serif Devanagari']],gu:[['Noto Sans Gujarati','Noto Sans Gujarati']],pa:[['Noto Sans Gurmukhi','Noto Sans Gurmukhi']],kn:[['Noto Sans Kannada','Noto Sans Kannada']],ml:[['Noto Sans Malayalam','Noto Sans Malayalam']],as:[['Noto Serif Bengali','Noto Serif Bengali']]};
 function toast(s){const t=$('toast');t.textContent=s;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2300)}
 function active(){return canvas.getActiveObject()}
 function openPanel(id){document.querySelectorAll('.panel').forEach(p=>p.classList.remove('open'));$(id).classList.add('open');if(id==='layersPanel')renderLayers();if(id==='textPanel')syncText();if(id==='stylePanel')syncStyle()}
-document.querySelectorAll('[data-panel]').forEach(b=>b.onclick=()=>openPanel(b.dataset.panel));
-document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('.panel').classList.remove('open'));
+window.__mnfgPanelOpened=openPanel;
 function fit(){const w=stage.clientWidth-20,h=stage.clientHeight-20;zoom=Math.min(w/canvas.getWidth(),h/canvas.getHeight(),1);zoom=Math.max(.05,zoom);canvas.setZoom(zoom);holder.style.width=(canvas.getWidth()*zoom)+'px';holder.style.height=(canvas.getHeight()*zoom)+'px';$('zoomText').textContent='Fit '+Math.round(zoom*100)+'%'}
 new ResizeObserver(fit).observe(stage);
 function setSize(w,h){canvas.setDimensions({width:w,height:h});fit();canvas.requestRenderAll();saveHistory()}
@@ -109,11 +146,10 @@ const READY_QUOTES={"ইসলামিক":["আল্লাহর রহমত
 const READY_PHOTOS={"ইসলামিক":["photo-1519817650390-64a93db51149","photo-1564769625905-50e93615e769","photo-1609599006353-e629aaabfeae","photo-1591604129939-f1efa4d9f7fa"],"প্রকৃতি":["photo-1500530855697-b586d89ba3ee","photo-1470770841072-f978cf4d019e","photo-1507525428034-b723cf961d3e","photo-1470252649378-9c29740c9fa8"],"মোটিভেশন":["photo-1519681393784-d120267933ba","photo-1500534623283-312aade485b7","photo-1490730141103-6cac27aaab94","photo-1464822759023-fed622ff2c3b"],"ভালোবাসা":["photo-1516589178581-6cd7833ae3b2","photo-1518199266791-5375a83190b7","photo-1511895426328-dc8714191300","photo-1490750967868-88aa4486c946"],"জন্মদিন":["photo-1530103862676-de8c9debad1d","photo-1464366400600-7168b8af9bc3","photo-1531058020387-3be344556be6","photo-1513151233558-d860c5398176"],"ঈদ":["photo-1564769625905-50e93615e769","photo-1519817650390-64a93db51149","photo-1609599006353-e629aaabfeae","photo-1512632578888-169bbbc64f33"],"জুমা মোবারক":["photo-1519817650390-64a93db51149","photo-1564769625905-50e93615e769","photo-1609599006353-e629aaabfeae","photo-1591604129939-f1efa4d9f7fa"],"শুভ সকাল":["photo-1470252649378-9c29740c9fa8","photo-1500530855697-b586d89ba3ee","photo-1490750967868-88aa4486c946","photo-1470770841072-f978cf4d019e"],"শুভ রাত্রি":["photo-1519681393784-d120267933ba","photo-1475274047050-1d0c0975c63e","photo-1500530855697-b586d89ba3ee","photo-1518837695005-2083093ee35b"],"কবিতা":["photo-1490750967868-88aa4486c946","photo-1470252649378-9c29740c9fa8","photo-1500530855697-b586d89ba3ee","photo-1470770841072-f978cf4d019e"],"ব্যবসা":["photo-1497366754035-f200968a6e72","photo-1497366216548-37526070297c","photo-1497366811353-6870744d04b2","photo-1556761175-b413da4baf72"],"অফার":["photo-1607082349566-187342175e2f","photo-1556742049-0cfed4f6a45d","photo-1555529669-e69e7aa0ba9a","photo-1472851294608-062f824d29cc"]};
 const READY_CATEGORIES=Object.keys(READY_QUOTES);
 const READY_PALETTES={"ইসলামিক":["#f2dfad","#174c42"],"প্রকৃতি":["#eff7dc","#1d513a"],"মোটিভেশন":["#fff0c2","#34264e"],"ভালোবাসা":["#ffe2e8","#64283f"],"জন্মদিন":["#fff0b8","#5b3478"],"ঈদ":["#f6e8b8","#1c5148"],"জুমা মোবারক":["#f3e5b6","#184d42"],"শুভ সকাল":["#fff0c6","#71452c"],"শুভ রাত্রি":["#e2e8ff","#202d58"],"কবিতা":["#fff0e8","#573c59"],"ব্যবসা":["#eff5ff","#1b3558"],"অফার":["#fff0dd","#8c2e27"]};
-let readyCategory='ইসলামিক';
+let readyCategory=window.__mnfgSelectedReadyCategory||'ইসলামিক';
 const unsplashURL=(id,w=1200)=>'https://images.unsplash.com/'+id+'?auto=format&fit=crop&w='+w+'&q='+(w<500?68:86);
 function renderReadyDesigns(){const grid=$('readyGrid');if(!grid)return;grid.innerHTML='';$('readyPanelTitle').textContent=readyCategory+' — রেডি ডিজাইন';$('readyCount').textContent='২০টি ডিজাইন';const quotes=READY_QUOTES[readyCategory]||[];quotes.forEach((quote,index)=>{const photo=READY_PHOTOS[readyCategory][index%READY_PHOTOS[readyCategory].length];const btn=document.createElement('button');btn.type='button';btn.className='ready-card';const img=document.createElement('img');img.loading=index<6?'eager':'lazy';img.decoding='async';img.alt=readyCategory+' design '+(index+1);img.onerror=()=>{img.remove();btn.classList.add('ready-card-noimage')};img.src=unsplashURL(photo,420);const cap=document.createElement('span');cap.textContent=String(index+1).padStart(2,'0')+' · '+quote;btn.append(img,cap);btn.addEventListener('click',()=>applyReadyDesign(readyCategory,index));grid.append(btn)});grid.scrollTop=0}
-document.querySelectorAll('[data-ready-cat]').forEach(btn=>btn.addEventListener('click',()=>{readyCategory=btn.dataset.readyCat;document.querySelectorAll('[data-ready-cat]').forEach(x=>x.classList.toggle('active',x===btn));renderReadyDesigns();const panel=$('readyDesignPanel');panel.classList.add('open');panel.setAttribute('aria-hidden','false');$('readyGrid').scrollTop=0}));
-$('readyClose').addEventListener('click',()=>{const panel=$('readyDesignPanel');panel.classList.remove('open');panel.setAttribute('aria-hidden','true')});
+window.__mnfgRenderReadyDesigns=renderReadyDesigns;
 function applyReadyDesign(category,index){const quote=READY_QUOTES[category][index],photo=READY_PHOTOS[category][index%READY_PHOTOS[category].length],url=unsplashURL(photo,1800);if(canvas.getObjects().length&&!confirm('এই রেডি ডিজাইন বসালে বর্তমান ক্যানভাসের ডিজাইন বদলে যাবে। এগোবেন?'))return;$('readyDesignPanel').classList.remove('open');$('readyLoading').classList.add('show');$('readyLoadingTitle').textContent='ডিজাইন '+(index+1)+' / ২০ তৈরি হচ্ছে';$('readyLoadingSub').textContent='Unsplash থেকে ব্যাকগ্রাউন্ড ছবি লোড হচ্ছে…';fabric.Image.fromURL(url,img=>{if(!img){$('readyLoading').classList.remove('show');toast('ছবি লোড হয়নি। আবার চেষ্টা করুন।');return}try{canvas.clear();baseImage=img;const cw=canvas.getWidth(),ch=canvas.getHeight(),scale=Math.max(cw/img.width,ch/img.height);img.set({left:cw/2,top:ch/2,originX:'center',originY:'center',scaleX:scale,scaleY:scale,selectable:true,evented:true});canvas.add(img);img.sendToBack();const layout=index%5,colors=READY_PALETTES[category]||['#ffffff','#222222'];
 const overlayStops=layout===1?[{offset:0,color:'rgba(0,0,0,.42)'},{offset:1,color:'rgba(0,0,0,.42)'}]:layout===2?[{offset:0,color:'rgba(0,0,0,.78)'},{offset:1,color:'rgba(0,0,0,.04)'}]:layout===4?[{offset:0,color:'rgba(0,0,0,.82)'},{offset:1,color:'rgba(0,0,0,.04)'}]:[{offset:0,color:'rgba(0,0,0,.03)'},{offset:.42,color:'rgba(0,0,0,.12)'},{offset:1,color:'rgba(0,0,0,.80)'}];
 const gradientCoords=layout===4?{x1:0,y1:0,x2:cw,y2:0}:{x1:0,y1:0,x2:0,y2:ch};
@@ -127,6 +163,34 @@ const main=new fabric.Textbox(quote,{left,top:mainTop,width,fontFamily:'Noto San
 const sub=new fabric.Text('MNFG STUDIO  •  YOUR WORDS, YOUR DESIGN',{left,top:layout===1?ch*.67:layout===2?ch*.31:layout===4?ch*.76:ch*.91,fontFamily:'Inter',fontSize:Math.max(12,cw*.014),fontWeight:600,fill:colors[0],charSpacing:80});
 canvas.add(accent,label,main,sub);canvas.setActiveObject(main);canvas.requestRenderAll();history=[];hi=-1;saveHistory();renderLayers();fit();$('readyLoading').classList.remove('show');}catch(err){$('readyLoading').classList.remove('show');toast('ডিজাইন তৈরি করা যায়নি')}} ,{crossOrigin:'anonymous'})}
 
-fit();buttons();
+fit();buttons();renderReadyDesigns();
+document.querySelectorAll('.panel.open').forEach(p=>openPanel(p.id));
+} catch(initError) { window.__mnfgShowError(initError); }
+})();
+};
+</script>
+<script>
+(function(){
+'use strict';
+var sources=[
+ 'https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js',
+ 'https://cdn.jsdelivr.net/npm/fabric@5.3.1/dist/fabric.min.js',
+ 'https://unpkg.com/fabric@5.3.1/dist/fabric.min.js'
+];
+var status=document.getElementById('studioStatus');
+function load(index){
+ if(window.fabric&&window.fabric.Canvas){
+  try{window.__mnfgInitStudio();if(status){status.textContent='Ready';status.style.color='#8ff0c8';}}
+  catch(error){window.__mnfgShowError(error);}
+  return;
+ }
+ if(index>=sources.length){window.__mnfgShowError('Fabric.js could not load from any CDN. Tried: '+sources.join(' → '));return;}
+ if(status)status.textContent='Loading editor '+(index+1)+'/3…';
+ var script=document.createElement('script');script.src=sources[index];script.async=true;
+ script.onload=function(){if(window.fabric&&window.fabric.Canvas)load(sources.length);else load(index+1);};
+ script.onerror=function(){load(index+1);};
+ document.head.appendChild(script);
+}
+load(0);
 })();
 </script></body></html>
