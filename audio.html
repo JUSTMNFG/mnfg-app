@@ -738,7 +738,7 @@ function renderMessage(m){
  if(m.image_url){const pic=document.createElement('img');pic.className='bubble-image';pic.src=m.image_url;pic.alt='ছবি';pic.loading='lazy';pic.decoding='async';pic.onclick=()=>openImageViewer(pic.currentSrc||pic.src);el.append(pic)}
  else{
   const original=String(m.body||'');const body=document.createElement('span');body.className='message-body';body.textContent=original;el.append(body);
-  if(m.sender_id!==me&&original.trim()){
+  if(original.trim()){
    let translatedText='',translatedTarget='',showingTranslation=false;
    translateButton=document.createElement('button');translateButton.type='button';translateButton.className='message-translate-btn';translateButton.textContent='অনুবাদ';translateButton.setAttribute('aria-label','এই মেসেজ অনুবাদ করুন');
    translateButton.onclick=async()=>{
@@ -776,7 +776,7 @@ function voiceCard(v){
  player.onpause=()=>setPlaying(false);
  play.onclick=()=>{if(player.paused){player.play().then(()=>setPlaying(true)).catch(()=>notice('Voice Message চালানো যায়নি।'))}else{player.pause();setPlaying(false)}};
  box.append(play,duration,wave,stamp);
- if(v.sender_id!==me){
+ {
   const translate=document.createElement('button');translate.type='button';translate.className='message-translate-btn';translate.textContent='অনুবাদ';
   const resultWrap=document.createElement('div');resultWrap.className='voice-translation-result';resultWrap.hidden=true;
   const translated=document.createElement('div');translated.className='voice-translated-text';
