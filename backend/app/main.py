@@ -2849,7 +2849,7 @@ async def audio_translate_message(
             SELECT id, sender_id, body FROM public.mnfg_messages
             WHERE id=$1 AND conversation_id=$2
         """, mid, cid)
-        if not message or message["sender_id"] == uid:
+        if not message:
             raise HTTPException(status_code=404, detail="এই মেসেজ অনুবাদ করা যাবে না।")
         original = str(message["body"] or "")
         if original.startswith("MNFG_IMAGE:"):
@@ -2995,8 +2995,8 @@ async def audio_translate_voice_message(
             SELECT id, sender_id, storage_path, mime_type, duration_ms
             FROM public.mnfg_voice_messages WHERE id=$1 AND conversation_id=$2
         """, vid, cid)
-        if not voice or voice["sender_id"] == uid:
-            raise HTTPException(status_code=404, detail="শুধু অপরজনের ভয়েস অনুবাদ করা যাবে।")
+        if not voice:
+            raise HTTPException(status_code=404, detail="ভয়েস মেসেজ পাওয়া যায়নি।")
         if int(voice["duration_ms"] or 0) > 120000:
             raise HTTPException(status_code=422, detail="২ মিনিটের বেশি লম্বা ভয়েস অনুবাদ করা যাবে না।")
         entitlement = await connection.fetchval(
