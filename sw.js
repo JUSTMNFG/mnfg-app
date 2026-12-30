@@ -1,4 +1,4 @@
-const MNFG_STATIC_CACHE = 'mnfg-static-v6';
+const MNFG_STATIC_CACHE = 'mnfg-static-v7';
 const MNFG_APP_SHELL = [
   './', './index.html', './home.html', './audio.html', './settings.html', './profile.html',
   './home-contacts.html', './notifications.html', './saved-items.html',
@@ -35,19 +35,17 @@ self.addEventListener('fetch', event => {
   event.respondWith((async () => {
     const cache = await caches.open(MNFG_STATIC_CACHE);
     const cacheKey = url.pathname === '/' ? './' : url.pathname.slice(url.pathname.lastIndexOf('/') + 1) || './';
-    const cached = await cache.match(cacheKey) || await cache.match('./' + cacheKey);
-    const update = fetch(request).then(response => {
+    try {
+      const response = await fetch(request, { cache: 'no-cache' });
       if (response.ok && response.type === 'basic') {
-        cache.put(cacheKey, response.clone()).catch(() => {});
+        await cache.put(cacheKey, response.clone()).catch(() => {});
       }
       return response;
-    });
-    if (cached) {
-      event.waitUntil(update.catch(() => {}));
-      return cached;
+    } catch (_) {
+      const cached = await cache.match(cacheKey) || await cache.match('./' + cacheKey);
+      if (cached) return cached;
+      return new Response('Offline — এই পেজটি এখনো ক্যাশে নেই।', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
     }
-    try { return await update; }
-    catch (_) { return new Response('Offline — এই পেজটি এখনো ক্যাশে নেই।', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } }); }
   })());
 });
 
