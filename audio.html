@@ -424,7 +424,32 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
   #chatArea .chat-composer button{flex-basis:39px!important;width:39px!important;min-width:39px!important;height:39px!important;min-height:39px!important}
   #chatArea .chat-composer #messageText{height:42px!important;min-height:42px!important;padding-left:13px!important;padding-right:13px!important}
 }
-.voice-preview,.voice-recording-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 12px 0;padding:9px 11px;border:1px solid #25bfc0;border-radius:15px;background:#eaf8f5;color:#123b40;min-height:56px}.voice-preview.hidden,.voice-recording-bar.hidden{display:none!important}.voice-preview button,.voice-play-button{width:38px;height:38px;min-width:38px;border-radius:50%;border:1px solid #087c83;background:#06404a;color:#fff;padding:0}.voice-preview-hint{font-size:12px;color:#42666a}.voice-playback{display:flex;align-items:center;gap:10px;margin-top:8px}.voice-play-time{font-size:12px;opacity:.85;font-variant-numeric:tabular-nums}.voice-bubble{display:flex;align-items:center;gap:5px;flex-wrap:nowrap;width:max-content;max-width:65%;min-width:0;padding:4px 8px;min-height:34px;white-space:nowrap;overflow:hidden;line-height:1.1;font-size:12px}.voice-bubble:not(.mine){margin-left:0;margin-right:auto;background:#fff;border-color:#d7e3e8;border-left:1px solid #d7e3e8;color:#18323a;box-shadow:0 2px 7px #163b4812}.voice-bubble.mine{margin-left:auto;margin-right:0;background:#e6f3ff;border-color:#c5ddf5;border-right:3px solid #8bbce9;color:#18364b;box-shadow:0 2px 7px #2875b51a}.voice-bubble .voice-play-button{width:23px;height:23px;min-width:23px;flex:0 0 23px;font-size:10px;border-radius:50%;padding:0}.voice-duration{flex:0 0 auto;min-width:22px;font-size:10px;font-variant-numeric:tabular-nums;color:#29494c}.voice-waveform{height:22px;width:48px;min-width:48px;max-width:48px;flex:0 0 48px;display:flex;align-items:center;justify-content:space-between;gap:1px;overflow:hidden}.voice-waveform i{display:block;flex:1 1 0;min-width:1px;max-width:3px;height:var(--bar-height);border-radius:3px;background:#148f91;transform:scaleY(.48);transform-origin:center;opacity:.85}.voice-bubble.is-playing .voice-waveform i{animation:voice-wave-bounce .62s ease-in-out infinite alternate;animation-delay:var(--bar-delay)}@keyframes voice-wave-bounce{from{transform:scaleY(.28)}to{transform:scaleY(1)}}.voice-stamp{flex:none;font-size:9px;color:#6d8888;white-space:nowrap;margin:0 0 0 auto}.voice-bubble .voice-play-button:focus-visible{outline:2px solid #078c9a;outline-offset:2px}.voice-recording-bar{border-color:#e35a5a;background:#fff0ed;color:#6e2020;font-weight:800}.voice-recording-dot{width:12px;height:12px;flex:none;border-radius:50%;background:#e32636;box-shadow:0 0 0 0 #e3263666;animation:voice-record-pulse 1s infinite}.voice-recording-label{font-size:13px}.voice-recording-time{margin-left:auto;font-size:17px;font-variant-numeric:tabular-nums;letter-spacing:.5px;color:#8c2028}@keyframes voice-record-pulse{0%{opacity:1;box-shadow:0 0 0 0 #e3263666}50%{opacity:.35;box-shadow:0 0 0 6px #e3263622}100%{opacity:1;box-shadow:0 0 0 0 #e3263600}}#chatArea .chat-composer #recordVoice.recording{background:#b83232!important;border-color:#ff8b8b!important;box-shadow:0 0 0 4px #e44a4a33!important}#chatArea .chat-composer #recordVoice{touch-action:none!important;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#chatArea .chat-composer #recordTimer{display:inline!important;color:#fff!important;font-size:12px!important;font-variant-numeric:tabular-nums}#chatArea audio{display:none!important}#chatArea .bubble{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}</style></head><body><main class="app">
+.voice-preview,.voice-recording-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 12px 0;padding:9px 11px;border:1px solid #25bfc0;border-radius:15px;background:#eaf8f5;color:#123b40;min-height:56px}.voice-preview.hidden,.voice-recording-bar.hidden{display:none!important}.voice-preview button,.voice-play-button{width:38px;height:38px;min-width:38px;border-radius:50%;border:1px solid #087c83;background:#06404a;color:#fff;padding:0}.voice-preview-hint{font-size:12px;color:#42666a}.voice-playback{display:flex;align-items:center;gap:10px;margin-top:8px}.voice-play-time{font-size:12px;opacity:.85;font-variant-numeric:tabular-nums}.voice-bubble{display:flex;align-items:center;gap:5px;flex-wrap:nowrap;width:max-content;max-width:65%;min-width:0;padding:4px 8px;min-height:34px;white-space:nowrap;overflow:hidden;line-height:1.1;font-size:12px}.voice-bubble:not(.mine){margin-left:0;margin-right:auto;background:#fff;border-color:#d7e3e8;border-left:1px solid #d7e3e8;color:#18323a;box-shadow:0 2px 7px #163b4812}.voice-bubble.mine{margin-left:auto;margin-right:0;background:#e6f3ff;border-color:#c5ddf5;border-right:3px solid #8bbce9;color:#18364b;box-shadow:0 2px 7px #2875b51a}.voice-bubble .voice-play-button{width:23px;height:23px;min-width:23px;flex:0 0 23px;font-size:10px;border-radius:50%;padding:0}.voice-duration{flex:0 0 auto;min-width:22px;font-size:10px;font-variant-numeric:tabular-nums;color:#29494c}.voice-waveform{height:22px;width:48px;min-width:48px;max-width:48px;flex:0 0 48px;display:flex;align-items:center;justify-content:space-between;gap:1px;overflow:hidden}.voice-waveform i{display:block;flex:1 1 0;min-width:1px;max-width:3px;height:var(--bar-height);border-radius:3px;background:#148f91;transform:scaleY(.48);transform-origin:center;opacity:.85}.voice-bubble.is-playing .voice-waveform i{animation:voice-wave-bounce .62s ease-in-out infinite alternate;animation-delay:var(--bar-delay)}@keyframes voice-wave-bounce{from{transform:scaleY(.28)}to{transform:scaleY(1)}}.voice-stamp{flex:none;font-size:9px;color:#6d8888;white-space:nowrap;margin:0 0 0 auto}.voice-bubble .voice-play-button:focus-visible{outline:2px solid #078c9a;outline-offset:2px}.voice-recording-bar{border-color:#e35a5a;background:#fff0ed;color:#6e2020;font-weight:800}.voice-recording-dot{width:12px;height:12px;flex:none;border-radius:50%;background:#e32636;box-shadow:0 0 0 0 #e3263666;animation:voice-record-pulse 1s infinite}.voice-recording-label{font-size:13px}.voice-recording-time{margin-left:auto;font-size:17px;font-variant-numeric:tabular-nums;letter-spacing:.5px;color:#8c2028}@keyframes voice-record-pulse{0%{opacity:1;box-shadow:0 0 0 0 #e3263666}50%{opacity:.35;box-shadow:0 0 0 6px #e3263622}100%{opacity:1;box-shadow:0 0 0 0 #e3263600}}#chatArea .chat-composer #recordVoice.recording{background:#b83232!important;border-color:#ff8b8b!important;box-shadow:0 0 0 4px #e44a4a33!important}#chatArea .chat-composer #recordVoice{touch-action:none!important;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#chatArea .chat-composer #recordTimer{display:inline!important;color:#fff!important;font-size:12px!important;font-variant-numeric:tabular-nums}#chatArea audio{display:none!important}#chatArea .bubble{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+/* Chat translation preferences in the chat settings panel. */
+.translation-settings{margin-top:18px;padding-top:16px;border-top:1px solid #d9e8e3}
+.translation-settings h4{margin:0 0 12px;color:#123b40;font-size:19px}
+.translation-setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:62px;padding:10px 0;border-bottom:1px solid #e1ebe6}
+.translation-setting-copy{min-width:0;flex:1}
+.translation-setting-copy b{display:block;font-size:14px;color:#123b40;line-height:1.4}
+.translation-setting-copy small{display:block;margin-top:3px;color:#607a79;font-size:11px;line-height:1.4}
+.translation-switch{position:relative;display:inline-flex;flex:none;align-items:center;cursor:pointer}
+.translation-switch input{position:absolute;width:1px;height:1px;opacity:0}
+.translation-switch-track{width:50px;height:29px;border-radius:20px;background:#cbd8d1;position:relative;transition:background .18s}
+.translation-switch-track:after{content:"";position:absolute;top:4px;left:4px;width:21px;height:21px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #0003;transition:transform .18s}
+.translation-switch input:checked+.translation-switch-track{background:#08783d}
+.translation-switch input:checked+.translation-switch-track:after{transform:translateX(21px)}
+.translation-switch input:focus-visible+.translation-switch-track{outline:2px solid #08783d;outline-offset:3px}
+.translation-language-search{width:100%;height:46px;margin:14px 0 10px;padding:0 13px;border:1px solid #b8dedb;border-radius:12px;background:#fffefa;color:#123b40;font:inherit;font-size:14px}
+.translation-language-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;max-height:310px;overflow:auto;padding:2px 2px 5px}
+.translation-language-option{display:flex;align-items:center;justify-content:space-between;gap:7px;min-height:46px;padding:9px 10px;border:1px solid #d8e6df;border-radius:11px;background:#fff;color:#173c27;text-align:left;font:600 12px Inter,"Noto Sans Bengali",Arial,sans-serif;box-shadow:none;text-shadow:none}
+.translation-language-option[aria-pressed="true"]{border-color:#08783d;background:#eaf7ed;color:#075e31}
+.translation-language-option small{font-size:10px;color:#688074}
+.translation-language-option .selected-mark{font-size:11px;font-weight:800;color:#08783d}
+.translation-language-note{margin:8px 0 0;color:#607a79;font-size:11px;line-height:1.5}
+.translation-language-empty{padding:12px;text-align:center;color:#607a79;font-size:12px}
+@media(max-width:420px){.translation-language-list{grid-template-columns:1fr}.translation-setting-copy b{font-size:13px}.translation-settings h4{font-size:18px}}
+
+</style></head><body><main class="app">
 <div id="notice" class="status hidden"></div>
 
 <section id="callHistoryScreen" class="panel hidden">
@@ -447,6 +472,21 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 <div class="setting-group"><label class="setting-label"><input type="checkbox" id="ringEnabled"> Call Ringtone চালু</label><select id="ringTone" class="field"><option value="classic">Classic Ring</option><option value="pulse">Pulse</option><option value="soft">Soft Bell</option></select><button type="button" id="previewRing">▶ Preview Ringtone</button></div>
 <div class="setting-group"><label class="setting-label"><input type="checkbox" id="messageToneEnabled"> Message Tone চালু</label><select id="messageTone" class="field"><option value="chime">Chime</option><option value="pop">Pop</option><option value="bell">Bell</option></select><button type="button" id="previewMessage">▶ Preview Message Tone</button></div>
 <div class="setting-group push-setting"><button type="button" class="primary" id="enablePush">Enable Notifications</button><p class="muted" id="pushStatus">Notifications</p></div>
+<div class="translation-settings" id="chatTranslationSettings">
+<h4>ভাষা / Language</h4>
+<div class="translation-setting-row">
+ <div class="translation-setting-copy"><b>অনুবাদ বাটন দেখাও / Show Translate Button</b><small>চালু থাকলে প্রতিটি টেক্সট ও ভয়েস মেসেজের নিচে অনুবাদ বাটন দেখা যাবে।</small></div>
+ <label class="translation-switch"><input type="checkbox" id="showChatTranslateButton" checked><span class="translation-switch-track"></span></label>
+</div>
+<div class="translation-setting-row">
+ <div class="translation-setting-copy"><b>পুরা চ্যাট অনুবাদ করো / Translate Entire Chats</b><small>চালু করলে খোলা চ্যাটের সব টেক্সট ও ভয়েস মেসেজ স্বয়ংক্রিয়ভাবে অনুবাদ হবে।</small></div>
+ <label class="translation-switch"><input type="checkbox" id="translateEntireChat"><span class="translation-switch-track"></span></label>
+</div>
+<input id="chatTranslationLanguageSearch" class="translation-language-search" type="search" placeholder="ভাষা খুঁজুন / Search language..." autocomplete="off" aria-label="Search translation language">
+<div id="chatTranslationLanguageList" class="translation-language-list" aria-live="polite"></div>
+<p id="chatTranslationLanguageEmpty" class="translation-language-empty" hidden>কোনো ভাষা পাওয়া যায়নি।</p>
+<p class="translation-language-note">যে ভাষাটি নির্বাচন করবেন, চ্যাটের অনুবাদ সেই ভাষায় হবে। সেটিংস এই ডিভাইসে সংরক্ষিত থাকবে।</p>
+</div>
 </div></section>
 <section id="chats" class="panel"><div id="conversationListView">
 <div class="friend-list-head"><button type="button" id="friendListBack" class="nav-square" aria-label="আগের পেজে ফিরুন" title="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><div class="brand friend-list-brand"><svg viewBox="0 0 120 80" fill="none" role="img" aria-label="MNFG M logo"><path d="M27 62V19C27 16.5 29.5 15 31.8 16.2L60 36L49 44.5L39 36.5V62H27Z" fill="#f7fffb"/><path d="M93 62V19C93 16.5 90.5 15 88.2 16.2L60 36L71 44.5L81 36.5V62H93Z" fill="#d9fff0"/><path d="M23 36C12 44 10 58 24 66C42 76 78 66 102 35C82 58 46 65 29 57C20 53 19 45 23 36Z" fill="#b8f5d3"/></svg><h1>MNFG <span>One Line</span></h1></div><button type="button" id="friendSearchToggle" aria-label="বন্ধুদের মধ্যে খুঁজুন" aria-expanded="false">⌕</button></div>
@@ -491,6 +531,76 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 const API='https://mnfg-app.onrender.com';let me=null,activeConversation=null,activeContact=null,activeCall=null,pendingIncomingCall=null,pc=null,muted=false,speakerOn=false,callConnectedAt=0,callTimerInterval=null,lastMessageTime=null,seenRemote=new Set(),pollTimer=null,historyTimer=null,ringTimer=null,localCandidateQueue=[],recorder=null,recordStream=null,recordChunks=[],recordStarted=0,recordTick=null,audioContext=null;
 const pref=(key,fallback)=>{try{return localStorage.getItem('mnfg-audio-'+key)??fallback}catch{return fallback}};
 const savePref=(key,value)=>{try{localStorage.setItem('mnfg-audio-'+key,value)}catch{}};
+const CHAT_TRANSLATION_KEYS={show:'mnfg_chat_translation_show_button',entire:'mnfg_chat_translation_entire_chat',language:'mnfg_chat_translation_target_language'};
+const chatTranslationPrefs=()=>{
+ let language='en';
+ try{language=localStorage.getItem(CHAT_TRANSLATION_KEYS.language)||localStorage.getItem('mnfg_one_line_language')||'en'}catch{}
+ return {showButton:(()=>{try{return localStorage.getItem(CHAT_TRANSLATION_KEYS.show)!=='false'}catch{return true}})(),entireChat:(()=>{try{return localStorage.getItem(CHAT_TRANSLATION_KEYS.entire)==='true'}catch{return false}})(),language};
+};
+const chatTranslationLanguages=[
+ ['বাংলা','Bengali','bn'],['English','English','en'],['العربية','Arabic','ar'],['हिन्दी','Hindi','hi'],['اردو','Urdu','ur'],
+ ['Español','Spanish','es'],['Français','French','fr'],['Italiano','Italian','it'],['Türkçe','Turkish','tr'],['ไทย','Thai','th'],
+ ['日本語','Japanese','ja'],['中文','Chinese','zh'],['Deutsch','German','de'],['Português','Portuguese','pt'],['Bahasa Indonesia','Indonesian','id'],
+ ['한국어','Korean','ko'],['தமிழ்','Tamil','ta'],['తెలుగు','Telugu','te'],['മലയാളം','Malayalam','ml'],['ಕನ್ನಡ','Kannada','kn'],
+ ['मराठी','Marathi','mr'],['ગુજરાતી','Gujarati','gu'],['ਪੰਜਾਬੀ','Punjabi','pa'],['অসমীয়া','Assamese','as'],['ଓଡ଼ିଆ','Odia','or'],
+ ['नेपाली','Nepali','ne'],['සිංහල','Sinhala','si'],['ދިވެހި','Dhivehi','dv'],['རྫོང་ཁ','Dzongkha','dz'],['बड़ो','Bodo','brx'],
+ ['ᱥᱟᱱᱛᱟᱲᱤ','Santali','sat'],['मैथिली','Maithili','mai'],['فارسی','Persian','fa'],['پښتو','Pashto','ps'],['Kurdî','Kurdish','ku'],
+ ['עברית','Hebrew','he'],['Հայերեն','Armenian','hy'],['Azərbaycanca','Azerbaijani','az'],['ქართული','Georgian','ka'],['廣東話','Cantonese','yue'],
+ ['Русский','Russian','ru'],['Tiếng Việt','Vietnamese','vi'],['Bahasa Melayu','Malay','ms'],['Wikang Filipino','Filipino','fil'],['ខ្មែរ','Khmer','km'],
+ ['ລາວ','Lao','lo'],['မြန်မာ','Burmese','my'],['Nederlands','Dutch','nl'],['Svenska','Swedish','sv'],['Polski','Polish','pl']
+];
+let chatTranslationRunId=0;
+function applyChatTranslationButtonVisibility(){
+ const visible=chatTranslationPrefs().showButton;
+ document.querySelectorAll('[data-chat-translation-action="main"]').forEach(button=>{button.hidden=!visible});
+}
+function renderChatTranslationLanguageList(query=''){
+ const list=$('chatTranslationLanguageList'),empty=$('chatTranslationLanguageEmpty');if(!list||!empty)return;
+ const term=String(query||'').trim().toLocaleLowerCase();
+ const selected=chatTranslationPrefs().language;
+ const matches=chatTranslationLanguages.filter(([native,english])=>(native+' '+english).toLocaleLowerCase().includes(term));
+ list.replaceChildren();
+ matches.forEach(([native,english,code])=>{
+  const button=document.createElement('button');button.type='button';button.className='translation-language-option';button.setAttribute('aria-pressed',String(code===selected));
+  const name=document.createElement('span');name.textContent=native;
+  const englishName=document.createElement('small');englishName.textContent=english;
+  const copy=document.createElement('span');copy.style.display='flex';copy.style.flexDirection='column';copy.style.gap='2px';copy.append(name,englishName);
+  const mark=document.createElement('span');mark.className='selected-mark';mark.textContent=code===selected?'✓':'';
+  button.append(copy,mark);button.addEventListener('click',()=>{
+   try{localStorage.setItem(CHAT_TRANSLATION_KEYS.language,code)}catch{notice('ভাষার সেটিং সংরক্ষণ করা যায়নি।');return}
+   renderChatTranslationLanguageList($('chatTranslationLanguageSearch').value);
+   if(chatTranslationPrefs().entireChat&&activeConversation)loadMessages(true).catch(error=>notice('চ্যাট আবার অনুবাদ করা যায়নি: '+error.message));
+  });list.append(button);
+ });
+ empty.hidden=matches.length>0;
+}
+function initChatTranslationSettings(){
+ const show=$('showChatTranslateButton'),entire=$('translateEntireChat'),search=$('chatTranslationLanguageSearch');
+ if(!show||!entire||!search)return;
+ const prefs=chatTranslationPrefs();show.checked=prefs.showButton;entire.checked=prefs.entireChat;
+ show.addEventListener('change',()=>{
+  try{localStorage.setItem(CHAT_TRANSLATION_KEYS.show,String(show.checked))}catch{notice('সেটিং সংরক্ষণ করা যায়নি।');show.checked=!show.checked;return}
+  applyChatTranslationButtonVisibility();
+ });
+ entire.addEventListener('change',()=>{
+  try{localStorage.setItem(CHAT_TRANSLATION_KEYS.entire,String(entire.checked))}catch{notice('সেটিং সংরক্ষণ করা যায়নি।');entire.checked=!entire.checked;return}
+  if(entire.checked&&activeConversation)loadMessages(true).catch(error=>notice('পুরো চ্যাট অনুবাদ করা যায়নি: '+error.message));
+ });
+ search.addEventListener('input',()=>renderChatTranslationLanguageList(search.value));
+ renderChatTranslationLanguageList();
+ applyChatTranslationButtonVisibility();
+}
+async function autoTranslateChatNodes(nodes){
+ if(!chatTranslationPrefs().entireChat)return;
+ const runId=++chatTranslationRunId,conversation=activeConversation,target=chatTranslationPrefs().language;
+ for(const node of nodes){
+  if(runId!==chatTranslationRunId||conversation!==activeConversation||!chatTranslationPrefs().entireChat||chatTranslationPrefs().language!==target)return;
+  const button=node.querySelector?.('[data-chat-translation-action="main"]');
+  if(button&&typeof button._mnfgTranslate==='function'&&button.textContent==='অনুবাদ'){
+   try{await button._mnfgTranslate()}catch(error){notice('চ্যাটের কিছু মেসেজ অনুবাদ করা যায়নি: '+(error.message||''))}
+  }
+ }
+}
 let ringEnabled=pref('ring-enabled','true')==='true',messageToneEnabled=pref('message-enabled','true')==='true',ringTone=pref('ring-tone','classic'),messageTone=pref('message-tone','chime');const knownMessageIds=new Map();
 let callPollMisses=0,callPollErrors=0,incomingPollMisses=0,callFinishTimer=null,iceRecoveryTimer=null,ringbackTimer=null,vibrationTimer=null,ringNoteTimers=[],callTimeoutTimer=null,callHeartbeatTimer=null;
 const $=id=>document.getElementById(id);
@@ -740,10 +850,10 @@ function renderMessage(m){
   const original=String(m.body||'');const body=document.createElement('span');body.className='message-body';body.textContent=original;el.append(body);
   if(original.trim()){
    let translatedText='',translatedTarget='',showingTranslation=false;
-   translateButton=document.createElement('button');translateButton.type='button';translateButton.className='message-translate-btn';translateButton.textContent='অনুবাদ';translateButton.setAttribute('aria-label','এই মেসেজ অনুবাদ করুন');
+   translateButton=document.createElement('button');translateButton.type='button';translateButton.className='message-translate-btn';translateButton.dataset.chatTranslationAction='main';translateButton.textContent='অনুবাদ';translateButton.setAttribute('aria-label','এই মেসেজ অনুবাদ করুন');translateButton.hidden=!chatTranslationPrefs().showButton;
    translateButton.onclick=async()=>{
     if(showingTranslation){body.textContent=original;showingTranslation=false;translateButton.textContent='অনুবাদ';return}
-    let target='en';try{target=localStorage.getItem('mnfg_one_line_language')||'en'}catch{}
+    let target=chatTranslationPrefs().language;
     if(translatedText&&translatedTarget===target){body.textContent=translatedText;showingTranslation=true;translateButton.textContent='আসল লেখা';return}
     translateButton.disabled=true;
     try{
@@ -755,6 +865,7 @@ function renderMessage(m){
     }catch(error){notice('অনুবাদ করা যায়নি। আসল মেসেজ ঠিক আছে। '+(error.message||''))}
     finally{translateButton.disabled=false}
    };
+   translateButton._mnfgTranslate=()=>translateButton.onclick();
    // Added after the timestamp so the action sits below the whole message.
   }
  }
@@ -777,7 +888,7 @@ function voiceCard(v){
  play.onclick=()=>{if(player.paused){player.play().then(()=>setPlaying(true)).catch(()=>notice('Voice Message চালানো যায়নি।'))}else{player.pause();setPlaying(false)}};
  box.append(play,duration,wave,stamp);
  {
-  const translate=document.createElement('button');translate.type='button';translate.className='message-translate-btn';translate.textContent='অনুবাদ';
+  const translate=document.createElement('button');translate.type='button';translate.className='message-translate-btn';translate.dataset.chatTranslationAction='main';translate.textContent='অনুবাদ';translate.hidden=!chatTranslationPrefs().showButton;
   const resultWrap=document.createElement('div');resultWrap.className='voice-translation-result';resultWrap.hidden=true;
   const translated=document.createElement('div');translated.className='voice-translated-text';
   const original=document.createElement('div');original.className='voice-original-text';original.hidden=true;
@@ -785,7 +896,7 @@ function voiceCard(v){
   let loadedTarget='',showing=false,paid=false,originalShowing=false;
   translate.onclick=async()=>{
    if(showing){resultWrap.hidden=true;showing=false;original.hidden=true;originalShowing=false;originalToggle.textContent='আসল লেখা';translate.textContent='অনুবাদ';return}
-   let target='en';try{target=localStorage.getItem('mnfg_one_line_language')||'en'}catch{}
+   let target=chatTranslationPrefs().language;
    translate.disabled=true;
    try{
     const result=await api('/audio/conversations/'+encodeURIComponent(v.conversation_id)+'/voice/'+encodeURIComponent(v.id)+'/translate',{method:'POST',body:JSON.stringify({target_language:target})});
@@ -798,6 +909,7 @@ function voiceCard(v){
    }catch(error){notice(error.message||'ভয়েস অনুবাদ করা যায়নি।')}
    finally{translate.disabled=false}
   };
+  translate._mnfgTranslate=()=>translate.onclick();
   originalToggle.onclick=()=>{originalShowing=!originalShowing;original.hidden=!originalShowing;originalToggle.textContent=originalShowing?'আসল লেখা লুকান':'আসল লেখা'};
   box.append(translate,resultWrap);resultWrap.append(translated,originalToggle,original);
  }
@@ -856,8 +968,10 @@ function renderConversationMessages(d,v,reset=false){
  if(reset){root.replaceChildren();chatEventNodes.clear();lastMessageTime=null;lastChatEventKey=''}
  const events=[...d.messages.map(x=>({...x,_kind:'message'})),...v.voice_messages.map(x=>({...x,_kind:'voice'}))];
  events.sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));let added=0;
- for(const event of events){const key=chatEventKey(event);if(chatEventNodes.has(key))continue;const node=createChatEventNode(event),stamp=Date.parse(event.created_at)||0;node.dataset.chatSort=String(stamp);const before=[...root.children].find(child=>(Number(child.dataset.chatSort)||0)>stamp);root.insertBefore(node,before||null);chatEventNodes.set(key,node);added++}
+ const newlyAddedNodes=[];
+ for(const event of events){const key=chatEventKey(event);if(chatEventNodes.has(key))continue;const node=createChatEventNode(event),stamp=Date.parse(event.created_at)||0;node.dataset.chatSort=String(stamp);const before=[...root.children].find(child=>(Number(child.dataset.chatSort)||0)>stamp);root.insertBefore(node,before||null);chatEventNodes.set(key,node);newlyAddedNodes.push(node);added++}
  if(d.messages.length)lastMessageTime=d.messages[d.messages.length-1].created_at;
+ if(newlyAddedNodes.length)autoTranslateChatNodes(newlyAddedNodes);
  lastChatEventKey=events.map(chatEventKey).join('|');if(reset||added>0)scrollChatToBottom();
 }
 async function loadMessages(reset=false,messageId=null){
@@ -1114,7 +1228,7 @@ async function loadCallHistory(){
  try{await MNFGCache.cacheFirst(key,()=>api('/audio/call-history'),renderCallHistory,()=>{});}
  catch(e){if(!cached)$('history').textContent=navigator.onLine?'কলের ইতিহাস পাওয়া যাচ্ছে না।':'ইন্টারনেট নেই।'}
 }
-(async()=>{try{MNFGCache.init();MNFGCache.trackPage();const warmFriends=MNFGCache.get('audio:home-friends').then(data=>{if(data)renderConversationFriends(data)}).catch(()=>{});const warmContacts=MNFGCache.get('audio:saved-contacts').then(data=>{if(data)renderSavedContacts(data)}).catch(()=>{});await Promise.all([warmFriends,warmContacts]);const d=await api('/auth/me');if(!d.profile_complete){location.replace('account-complete.html');return}me=d.user.id;MNFGCache.init(me);MNFGCache.trackPage();syncAudioSettings();await refreshPushStatus();$('chatTitle').textContent='চ্যাট';setChatComposerEnabled(false);showConversationChooser();const deepParams=new URLSearchParams(location.search),deepConversation=deepParams.get('conversation_id');await Promise.allSettled([primeMessageNotifications(),loadSavedContacts(),loadCallHistory(),loadConversationList()]);if(deepConversation){const deepData=await api('/audio/conversations?conversation_id='+encodeURIComponent(deepConversation));const target=deepData.conversations?.[0];if(target){await openExisting(target);if(deepParams.get('message_id')){await loadMessages(true,deepParams.get('message_id'));const item=document.querySelector('[data-message-id="'+CSS.escape(deepParams.get('message_id'))+'"]');item?.scrollIntoView({behavior:'smooth',block:'center'});}if(deepParams.get('voice_message_id')){await loadVoiceMessages(deepParams.get('voice_message_id'));showMainTab('chats');const item=document.querySelector('#voiceList [data-voice-message-id="'+CSS.escape(deepParams.get('voice_message_id'))+'"]');item?.scrollIntoView({behavior:'smooth',block:'center'});}}}if(deepParams.get('call_id')){const pushedCallId=deepParams.get('call_id');try{const live=await api('/audio/calls');const incomingCall=(live.calls||[]).find(c=>String(c.id)===pushedCallId&&c.callee_id===me&&c.status==='ringing');if(incomingCall){showMainTab('chats');await showIncomingCall(incomingCall)}else{showMainTab('chats');notice('এই কলটি আর চালু নেই। কলের সময় শেষ হয়েছে অথবা অপর পক্ষ কলটি কেটে দিয়েছেন।')}}catch(e){showMainTab('chats');notice('কলের অবস্থা যাচাই করা যায়নি: '+e.message)}}await poll();pollTimer=setInterval(poll,2200);historyTimer=setInterval(loadCallHistory,30000);setInterval(()=>{if(!$('conversationListView').classList.contains('hidden')&&!$('chats').classList.contains('hidden'))loadConversationList()},30000);if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){$('callStatus').textContent='This browser does not support WebRTC audio calling.'}}catch(e){if(e.status===401||e.status===403){location.replace('login.html');return}$('callStatus').textContent='সাময়িক সংযোগ সমস্যা হয়েছে। আপনার লগইন সেশন মুছে যায়নি। ইন্টারনেট পরীক্ষা করে পেজ Refresh করুন।';notice('ইন্টারনেট সংযোগ নেই। সংরক্ষিত চ্যাট ও কন্টাক্ট দেখানো হচ্ছে।')}})();
+(async()=>{try{MNFGCache.init();MNFGCache.trackPage();const warmFriends=MNFGCache.get('audio:home-friends').then(data=>{if(data)renderConversationFriends(data)}).catch(()=>{});const warmContacts=MNFGCache.get('audio:saved-contacts').then(data=>{if(data)renderSavedContacts(data)}).catch(()=>{});await Promise.all([warmFriends,warmContacts]);const d=await api('/auth/me');if(!d.profile_complete){location.replace('account-complete.html');return}me=d.user.id;MNFGCache.init(me);MNFGCache.trackPage();syncAudioSettings();initChatTranslationSettings();await refreshPushStatus();$('chatTitle').textContent='চ্যাট';setChatComposerEnabled(false);showConversationChooser();const deepParams=new URLSearchParams(location.search),deepConversation=deepParams.get('conversation_id');await Promise.allSettled([primeMessageNotifications(),loadSavedContacts(),loadCallHistory(),loadConversationList()]);if(deepConversation){const deepData=await api('/audio/conversations?conversation_id='+encodeURIComponent(deepConversation));const target=deepData.conversations?.[0];if(target){await openExisting(target);if(deepParams.get('message_id')){await loadMessages(true,deepParams.get('message_id'));const item=document.querySelector('[data-message-id="'+CSS.escape(deepParams.get('message_id'))+'"]');item?.scrollIntoView({behavior:'smooth',block:'center'});}if(deepParams.get('voice_message_id')){await loadVoiceMessages(deepParams.get('voice_message_id'));showMainTab('chats');const item=document.querySelector('#voiceList [data-voice-message-id="'+CSS.escape(deepParams.get('voice_message_id'))+'"]');item?.scrollIntoView({behavior:'smooth',block:'center'});}}}if(deepParams.get('call_id')){const pushedCallId=deepParams.get('call_id');try{const live=await api('/audio/calls');const incomingCall=(live.calls||[]).find(c=>String(c.id)===pushedCallId&&c.callee_id===me&&c.status==='ringing');if(incomingCall){showMainTab('chats');await showIncomingCall(incomingCall)}else{showMainTab('chats');notice('এই কলটি আর চালু নেই। কলের সময় শেষ হয়েছে অথবা অপর পক্ষ কলটি কেটে দিয়েছেন।')}}catch(e){showMainTab('chats');notice('কলের অবস্থা যাচাই করা যায়নি: '+e.message)}}await poll();pollTimer=setInterval(poll,2200);historyTimer=setInterval(loadCallHistory,30000);setInterval(()=>{if(!$('conversationListView').classList.contains('hidden')&&!$('chats').classList.contains('hidden'))loadConversationList()},30000);if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){$('callStatus').textContent='This browser does not support WebRTC audio calling.'}}catch(e){if(e.status===401||e.status===403){location.replace('login.html');return}$('callStatus').textContent='সাময়িক সংযোগ সমস্যা হয়েছে। আপনার লগইন সেশন মুছে যায়নি। ইন্টারনেট পরীক্ষা করে পেজ Refresh করুন।';notice('ইন্টারনেট সংযোগ নেই। সংরক্ষিত চ্যাট ও কন্টাক্ট দেখানো হচ্ছে।')}})();
 </script>  <script src="central-notifications.js?v=2"></script>
   <script src="presence-heartbeat.js?v=1"></script>
 </body></html>
