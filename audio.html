@@ -590,14 +590,17 @@ function initChatTranslationSettings(){
  renderChatTranslationLanguageList();
  applyChatTranslationButtonVisibility();
 }
-async function autoTranslateChatNodes(nodes){
+async function autoTranslateChatNodes(){
  if(!chatTranslationPrefs().entireChat)return;
  const runId=++chatTranslationRunId,conversation=activeConversation,target=chatTranslationPrefs().language;
+ const root=$('messages'),nodes=[...root.children];
  for(const node of nodes){
   if(runId!==chatTranslationRunId||conversation!==activeConversation||!chatTranslationPrefs().entireChat||chatTranslationPrefs().language!==target)return;
   const button=node.querySelector?.('[data-chat-translation-action="main"]');
-  if(button&&typeof button._mnfgTranslate==='function'&&button.textContent==='অনুবাদ'){
+  if(button&&!button.disabled&&!button.dataset.autoTranslating&&typeof button._mnfgTranslate==='function'&&button.textContent==='অনুবাদ'){
+   button.dataset.autoTranslating='true';
    try{await button._mnfgTranslate()}catch(error){notice('চ্যাটের কিছু মেসেজ অনুবাদ করা যায়নি: '+(error.message||''))}
+   finally{delete button.dataset.autoTranslating}
   }
  }
 }
@@ -971,7 +974,7 @@ function renderConversationMessages(d,v,reset=false){
  const newlyAddedNodes=[];
  for(const event of events){const key=chatEventKey(event);if(chatEventNodes.has(key))continue;const node=createChatEventNode(event),stamp=Date.parse(event.created_at)||0;node.dataset.chatSort=String(stamp);const before=[...root.children].find(child=>(Number(child.dataset.chatSort)||0)>stamp);root.insertBefore(node,before||null);chatEventNodes.set(key,node);newlyAddedNodes.push(node);added++}
  if(d.messages.length)lastMessageTime=d.messages[d.messages.length-1].created_at;
- if(newlyAddedNodes.length)autoTranslateChatNodes(newlyAddedNodes);
+ if(newlyAddedNodes.length)autoTranslateChatNodes();
  lastChatEventKey=events.map(chatEventKey).join('|');if(reset||added>0)scrollChatToBottom();
 }
 async function loadMessages(reset=false,messageId=null){
