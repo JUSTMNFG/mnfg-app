@@ -793,6 +793,7 @@ function setChatComposerEnabled(enabled){
 function showConversationChooser(){
  $('chatArea').classList.add('hidden');$('conversationListView').classList.remove('hidden');
  setChatComposerEnabled(false);updateCallTargetButton();
+ updateBottomNavigation('chats');
 }
 function updateBottomNavigation(tab){
  const active=tab==='settingsPanel'?'navSettings':tab==='callHistoryScreen'?'navCalls':'navChats';
