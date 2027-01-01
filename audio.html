@@ -449,6 +449,32 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 .translation-language-empty{padding:12px;text-align:center;color:#607a79;font-size:12px}
 @media(max-width:420px){.translation-language-list{grid-template-columns:1fr}.translation-setting-copy b{font-size:13px}.translation-settings h4{font-size:18px}}
 
+
+/* Compact audio settings layout: keep preview actions beside their selectors. */
+#settingsPanel .settings-content>.setting-group{padding:8px 0}
+#settingsPanel .setting-content-row{display:flex;align-items:center;gap:10px;width:100%;margin-top:7px}
+#settingsPanel .setting-content-row .field{flex:1 1 0;min-width:0;width:0;margin:0}
+#settingsPanel .setting-content-row button{flex:0 1 auto;min-width:0;max-width:58%;white-space:nowrap;padding:11px 12px;min-height:46px}
+#settingsPanel .push-setting{padding:9px 0}
+#settingsPanel .push-setting .muted{margin:5px 0 0}
+#settingsPanel .translation-settings{margin-top:10px;padding-top:10px}
+#settingsPanel .translation-settings h4{margin:10px 0 6px}
+#settingsPanel .translation-setting-row{min-height:54px;padding:7px 0}
+@media(max-width:520px){
+ #settingsPanel .settings-content{padding:0 12px 10px}
+ #settingsPanel .setting-group{padding:7px 0}
+ #settingsPanel .setting-content-row{gap:7px}
+ #settingsPanel .setting-content-row button{max-width:62%;padding:10px 9px;font-size:13px;min-height:44px}
+ #settingsPanel .setting-content-row .field{font-size:14px;padding:11px 8px}
+ #settingsPanel .push-setting{padding:7px 0}
+ #settingsPanel .translation-settings{margin-top:8px;padding-top:8px}
+}
+@media(max-width:350px){
+ #settingsPanel .setting-content-row{gap:5px}
+ #settingsPanel .setting-content-row button{font-size:12px;padding:9px 7px}
+ #settingsPanel .setting-content-row .field{font-size:13px}
+}
+
 </style></head><body><main class="app">
 <div id="notice" class="status hidden"></div>
 
@@ -469,8 +495,8 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 <div id="history"><p class="muted">আপনার কলের রেকর্ড এখানে দেখা যাবে।</p></div>
 </section>
 <section id="settingsPanel" class="panel hidden"><button type="button" id="settingsBack" class="history-back nav-square" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><h3>Audio & Notification Settings</h3><div class="settings-content">
-<div class="setting-group"><label class="setting-label"><input type="checkbox" id="ringEnabled"> Call Ringtone চালু</label><select id="ringTone" class="field"><option value="classic">Classic Ring</option><option value="pulse">Pulse</option><option value="soft">Soft Bell</option></select><button type="button" id="previewRing">▶ Preview Ringtone</button></div>
-<div class="setting-group"><label class="setting-label"><input type="checkbox" id="messageToneEnabled"> Message Tone চালু</label><select id="messageTone" class="field"><option value="chime">Chime</option><option value="pop">Pop</option><option value="bell">Bell</option></select><button type="button" id="previewMessage">▶ Preview Message Tone</button></div>
+<div class="setting-group"><label class="setting-label"><input type="checkbox" id="ringEnabled"> Call Ringtone চালু</label><div class="setting-content-row"><select id="ringTone" class="field"><option value="classic">Classic Ring</option><option value="pulse">Pulse</option><option value="soft">Soft Bell</option></select><button type="button" id="previewRing">▶ Preview Ringtone</button></div></div>
+<div class="setting-group"><label class="setting-label"><input type="checkbox" id="messageToneEnabled"> Message Tone চালু</label><div class="setting-content-row"><select id="messageTone" class="field"><option value="chime">Chime</option><option value="pop">Pop</option><option value="bell">Bell</option></select><button type="button" id="previewMessage">▶ Preview Message Tone</button></div></div>
 <div class="setting-group push-setting"><button type="button" class="primary" id="enablePush">Enable Notifications</button><p class="muted" id="pushStatus">Notifications</p></div>
 <div class="translation-settings" id="chatTranslationSettings">
 <h4>ভাষা / Language</h4>
