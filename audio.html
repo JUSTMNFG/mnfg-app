@@ -1320,9 +1320,11 @@ function renderCallHistory(d){
   const launch=async type=>{
    if(!peerId){notice('এই কলের যোগাযোগের তথ্য পাওয়া যায়নি।');return}
    try{
-    let conversationId=c.conversation_id;
-    if(!conversationId)throw Error('এই কলের চ্যাট তথ্য পাওয়া যায়নি।');
-    activeConversation=conversationId;activeContact={id:peerId,name:c.other_name||'MNFG User',photo:c.other_photo||''};
+    let conversation=knownConversations.find(item=>String(item.other_id)===String(peerId));
+    if(c.conversation_id)conversation=knownConversations.find(item=>String(item.id)===String(c.conversation_id))||{id:c.conversation_id,other_id:peerId,other_name:c.other_name,other_photo:c.other_photo};
+    if(!conversation){const data=await api('/audio/conversations');conversation=(data.conversations||[]).find(item=>String(item.other_id)===String(peerId));}
+    if(!conversation?.id)throw Error('এই ব্যক্তির চ্যাট তথ্য পাওয়া যায়নি।');
+    activeConversation=conversation.id;activeContact={id:peerId,name:c.other_name||conversation.other_name||'MNFG User',photo:c.other_photo||conversation.other_photo||''};
     await startCall(type);
    }catch(error){notice('আবার কল করা যায়নি: '+error.message)}
   };
