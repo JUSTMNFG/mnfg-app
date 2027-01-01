@@ -524,7 +524,7 @@ body[data-mnfg-active-tab="callHistoryScreen"] #navChats,body[data-mnfg-active-t
 #chatArea:not(.hidden)~.mnfg-bottom-nav{display:none!important}
 
  .new-friend-fallback{position:fixed;z-index:12;left:50%;bottom:calc(78px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(calc(100vw - 28px),520px);padding:16px;border:1px solid #b8dedb;border-radius:16px;background:#fffdf0;box-shadow:0 12px 35px #001b2b66;color:#123b40}.new-friend-fallback h3{margin:0 0 10px}.new-friend-fallback label{display:block;font-size:13px;font-weight:750;margin-top:7px}.new-friend-fallback .field{margin:5px 0 8px}.new-friend-actions{display:flex;gap:8px}.new-friend-actions button{flex:1;min-height:44px}.new-friend-fallback.hidden{display:none!important}#conversationListView{padding-top:0!important}#conversationListView .friend-list-head{margin-top:0!important}@media(max-width:520px){#conversationListView{padding-top:0!important}.new-friend-fallback{bottom:calc(76px + env(safe-area-inset-bottom));width:calc(100vw - 24px)}}
-</style><style id="friend-list-final-layout-fix">#conversationListView{padding-top:0!important}#newFriendButton{bottom:max(8px,env(safe-area-inset-bottom))!important}@media(max-width:520px){#conversationListView{padding-top:0!important}#newFriendButton{bottom:max(8px,env(safe-area-inset-bottom))!important}}</style>
+</style><style id="friend-list-final-layout-fix">#conversationListView{padding-top:0!important}#newFriendButton{bottom:max(12px,env(safe-area-inset-bottom))!important;z-index:100!important;display:block!important}@media(max-width:520px){#conversationListView{padding-top:0!important}#newFriendButton{bottom:max(8px,env(safe-area-inset-bottom))!important}}</style>
 </head><body><main class="app">
 <div id="notice" class="status hidden"></div>
 
@@ -783,8 +783,17 @@ function setChatComposerEnabled(enabled){
  $('sendForm').querySelector('.send-btn').disabled=!enabled;
  if(!enabled){clearPendingImage();$('stopVoice').disabled=true}
 }
+function setBottomNavigationHidden(hidden){
+ const navigation=$('bottomNavigation');
+ if(!navigation)return;
+ if(hidden){navigation.style.setProperty('display','none','important');navigation.classList.add('hidden')}
+ else{navigation.style.removeProperty('display');navigation.classList.remove('hidden')}
+}
 function showConversationChooser(){
  $('chatArea').classList.add('hidden');$('conversationListView').classList.remove('hidden');
+ setBottomNavigationHidden(true);
+ const addButton=$('newFriendButton');
+ if(addButton){addButton.style.setProperty('display','block','important');addButton.style.setProperty('z-index','100','important')}
  setChatComposerEnabled(false);updateCallTargetButton();
  updateBottomNavigation('chats');
 }
@@ -792,16 +801,14 @@ function updateBottomNavigation(tab){
  const active=tab==='settingsPanel'?'navSettings':tab==='callHistoryScreen'?'navCalls':'navChats';
  document.body.dataset.mnfgActiveTab=tab;
  ['navChats','navCalls','navSettings'].forEach(id=>{const button=$(id);const selected=id===active;button.classList.toggle('active',selected);if(selected)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current')});
- const onFriendList=tab==='chats'&&!$('conversationListView').classList.contains('hidden')&&$('chatArea').classList.contains('hidden');
- $('bottomNavigation').classList.toggle('hidden',onFriendList||tab==='chats');
 }
 function showMainTab(tab){
  if(activeCall&&!$('callScreen').classList.contains('hidden'))endActiveCall('পেজ পরিবর্তন করায় কল শেষ হয়েছে।','ended',true);
  $('settingsPanel').classList.add('hidden');$('callHistoryScreen').classList.add('hidden');$('chats').classList.add('hidden');
- if(tab==='settingsPanel'){$('settingsPanel').classList.remove('hidden');updateBottomNavigation(tab);return}
- if(tab==='callHistoryScreen'){$('callHistoryScreen').classList.remove('hidden');updateBottomNavigation(tab);loadCallHistory();return}
+ if(tab==='settingsPanel'){setBottomNavigationHidden(false);$('settingsPanel').classList.remove('hidden');updateBottomNavigation(tab);return}
+ if(tab==='callHistoryScreen'){setBottomNavigationHidden(false);$('callHistoryScreen').classList.remove('hidden');updateBottomNavigation(tab);loadCallHistory();return}
  $('chats').classList.remove('hidden');
- if(activeConversation&&activeContact){$('conversationListView').classList.add('hidden');$('chatArea').classList.remove('hidden');setChatComposerEnabled(true)}
+ if(activeConversation&&activeContact){$('conversationListView').classList.add('hidden');$('chatArea').classList.remove('hidden');setBottomNavigationHidden(true);setChatComposerEnabled(true)}
  else showConversationChooser();
  updateBottomNavigation('chats');
 }
@@ -886,7 +893,36 @@ $('newFriendButton').onclick=async()=>{if(!window.isSecureContext||!navigator.co
 $('newFriendForm').onsubmit=event=>{event.preventDefault();addFriendFromPhone($('newFriendName').value,$('newFriendPhone').value)};$('newFriendCancel').onclick=hideNewFriendFallback;
 function renderSavedContactChatRows(data){const root=$('conversationList');if(!root)return;const contacts=Array.isArray(data?.contacts)?data.contacts:[];contacts.forEach(contact=>{const id=String(contact.contact_user_id||'');if(!id||root.querySelector('.friend-row[data-friend-id="'+CSS.escape(id)+'"]'))return;const name=String(contact.display_name||'MNFG Contact'),button=document.createElement('button');button.type='button';button.className='friend-row';button.dataset.friendId=id;button.dataset.friendName=name.toLocaleLowerCase();const avatarWrap=document.createElement('span');avatarWrap.className='friend-avatar-wrap';avatarWrap.append(contactAvatar(name,''));const dot=document.createElement('span');dot.className='friend-presence-dot';dot.setAttribute('aria-label','Offline');avatarWrap.append(dot);const label=document.createElement('span');label.className='friend-row-name';label.textContent=name;button.append(avatarWrap,label);button.onclick=()=>openChat(id,name);root.append(button)})}
 function renderConversationFriends(data){const root=$('conversationList'),friends=Array.isArray(data?.friends)?data.friends:[];root.replaceChildren();friends.forEach(friend=>{const name=String(friend.full_name||'MNFG User'),id=String(friend.id);if(root.querySelector('.friend-row[data-friend-id="'+CSS.escape(id)+'"]'))return;const button=document.createElement('button');button.type='button';button.className='friend-row';button.dataset.friendId=id;button.dataset.friendName=name.toLocaleLowerCase();const avatarWrap=document.createElement('span');avatarWrap.className='friend-avatar-wrap';avatarWrap.append(contactAvatar(name,friend.profile_photo||''));const dot=document.createElement('span');dot.className='friend-presence-dot'+(friend.online===true?' online':'');dot.setAttribute('aria-label',friend.online===true?'Online':'Offline');avatarWrap.append(dot);const label=document.createElement('span');label.className='friend-row-name';label.textContent=name;button.append(avatarWrap,label);button.onclick=()=>openChat(id,name);root.append(button)})}
-async function loadConversationList(){const root=$('conversationList');if(!root)return;const cachedFriends=await MNFGCache.get('audio:home-friends').catch(()=>null),cachedContacts=await MNFGCache.get('audio:saved-contacts').catch(()=>null);if(cachedFriends||cachedContacts){renderConversationFriends(cachedFriends||{friends:[]});renderSavedContactChatRows(cachedContacts||{contacts:[]})}const results=await Promise.allSettled([api('/home-friends/list').then(async d=>{await MNFGCache.set('audio:home-friends',d);return d}),api('/contacts/saved').then(async d=>{await MNFGCache.set('audio:saved-contacts',d);return d})]);const friendError=results[0].status==='rejected'?results[0].reason:null,contactError=results[1].status==='rejected'?results[1].reason:null;if(results[0].status==='fulfilled')renderConversationFriends(results[0].value);if(results[1].status==='fulfilled')renderSavedContactChatRows(results[1].value);if(results[0].status==='fulfilled'&&results[1].status==='fulfilled'&&!root.querySelector('.friend-row')){const empty=document.createElement('p');empty.className='muted';empty.style.cssText='padding:24px 8px;text-align:center';empty.textContent='এখনো কোনো বন্ধু বা কন্টাক্ট যোগ করা হয়নি।';root.append(empty)}else if((friendError||contactError)&&!root.querySelector('.friend-row')){const error=document.createElement('p');error.className='muted';error.style.cssText='padding:18px 8px;text-align:center;color:#ffd2d2';error.textContent='বন্ধুদের তালিকা লোড করা যায়নি। '+[friendError&&('বন্ধু: '+friendError.message),contactError&&('কন্টাক্ট: '+contactError.message)].filter(Boolean).join(' | ');root.append(error)}else if(friendError||contactError){const warning=document.createElement('p');warning.className='muted';warning.style.cssText='padding:8px;color:#ffe1b8';warning.textContent='কিছু তথ্য লোড হয়নি: '+[friendError&&('বন্ধু: '+friendError.message),contactError&&('কন্টাক্ট: '+contactError.message)].filter(Boolean).join(' | ');root.append(warning)}applyFriendSearch();if(!activeConversation)showConversationChooser();return results}
+async function loadConversationList(){
+ const root=$('conversationList');if(!root)return;
+ const cachedFriends=await MNFGCache.get('audio:home-friends').catch(()=>null);
+ const cachedContacts=await MNFGCache.get('audio:saved-contacts').catch(()=>null);
+ const results=await Promise.allSettled([
+  api('/home-friends/list').then(async data=>{await MNFGCache.set('audio:home-friends',data);return data}),
+  api('/contacts/saved').then(async data=>{await MNFGCache.set('audio:saved-contacts',data);return data})
+ ]);
+ const apiFriends=results[0].status==='fulfilled'&&Array.isArray(results[0].value?.friends)?results[0].value.friends:[];
+ const apiContacts=results[1].status==='fulfilled'&&Array.isArray(results[1].value?.contacts)?results[1].value.contacts:[];
+ const oldFriends=Array.isArray(cachedFriends?.friends)?cachedFriends.friends:[];
+ const oldContacts=Array.isArray(cachedContacts?.contacts)?cachedContacts.contacts:[];
+ const merge=(older,newer,key)=>{const map=new Map();older.forEach(item=>{const id=item?.[key];if(id!==undefined&&id!==null)map.set(String(id),item)});newer.forEach(item=>{const id=item?.[key];if(id!==undefined&&id!==null)map.set(String(id),item)});return [...map.values()]};
+ const friends=merge(oldFriends,apiFriends,'id');
+ const contacts=merge(oldContacts,apiContacts,'contact_user_id');
+ renderConversationFriends({friends});
+ renderSavedContactChatRows({contacts});
+ const friendError=results[0].status==='rejected'?results[0].reason:null;
+ const contactError=results[1].status==='rejected'?results[1].reason:null;
+ if(!root.querySelector('.friend-row')){
+  const report=document.createElement('p');report.className='muted';
+  report.style.cssText='padding:18px 8px;text-align:center;color:#fff;white-space:pre-line;line-height:1.7';
+  report.textContent='বন্ধু API: /home-friends/list — '+apiFriends.length+' জন\nকন্টাক্ট API: /contacts/saved — '+apiContacts.length+' জন\n'+(friendError?'বন্ধু API error: '+friendError.message+'\n':'')+(contactError?'কন্টাক্ট API error: '+contactError.message+'\n':'')+(!friendError&&!contactError?'দুই API থেকেই বর্তমানে কোনো তালিকার তথ্য আসেনি।':'');
+  root.append(report);
+ }else if(friendError||contactError){
+  const warning=document.createElement('p');warning.className='muted';warning.style.cssText='padding:8px;color:#ffe1b8';
+  warning.textContent='কিছু তথ্য API থেকে আসেনি: '+[friendError&&('বন্ধু API: '+friendError.message),contactError&&('কন্টাক্ট API: '+contactError.message)].filter(Boolean).join(' | ');root.append(warning);
+ }
+ applyFriendSearch();if(!activeConversation)showConversationChooser();return results;
+}
 $('openVoiceTab').onclick=()=>{};
 let knownConversations=[];
 async function primeMessageNotifications(){
