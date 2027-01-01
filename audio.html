@@ -874,7 +874,7 @@ $('friendSearchToggle').onclick=()=>{
  if(opening){$('friendSearchInput').focus()}else{$('friendSearchInput').value='';applyFriendSearch()}
 };
 $('friendSearchInput').addEventListener('input',applyFriendSearch);
-function normalizeContactPhone(value){return String(value||'').replace(/[^0-9]/g,'').replace(/^0+(?=\\d{10,})/,'')}
+function normalizeContactPhone(value){let digits=String(value||'').replace(/[^0-9]/g,'');if(digits.startsWith('880')&&digits.length===13)digits=digits.slice(3);else if(digits.startsWith('0')&&digits.length>=10)digits=digits.slice(1);return digits}
 function savedFriendPhones(){try{const value=JSON.parse(localStorage.getItem('mnfg_audio_added_friend_phones')||'[]');return Array.isArray(value)?value:[]}catch{return []}}
 function rememberFriendPhone(phone){const list=savedFriendPhones();if(!list.includes(phone)){list.push(phone);localStorage.setItem('mnfg_audio_added_friend_phones',JSON.stringify(list))}}
 function showNewFriendFallback(name='',phone=''){$('newFriendName').value=name;$('newFriendPhone').value=phone;$('newFriendFallback').classList.remove('hidden');$('newFriendName').focus()}
