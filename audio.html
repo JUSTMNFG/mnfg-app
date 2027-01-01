@@ -897,6 +897,7 @@ function renderMessage(m){
     try{
      const conversation=activeConversation;
      const result=await api('/audio/conversations/'+encodeURIComponent(conversation)+'/messages/'+encodeURIComponent(m.id)+'/translate',{method:'POST',body:JSON.stringify({target_language:target})});
+     if(!chatTranslationAllowed(el.dataset.chatTranslationDirection)){translateButton._mnfgResetTranslation();return}
      if(result.skipped){notice(result.message||'এই লেখাটি অনুবাদ করা যায়নি।');return}
      if(!result.translated_text)throw Error('অনুবাদ পাওয়া যায়নি।');
      translatedText=result.translated_text;translatedTarget=target;body.textContent=translatedText;showingTranslation=true;translateButton.textContent='আসল লেখা';
@@ -938,6 +939,7 @@ function voiceCard(v){
    translate.disabled=true;
    try{
     const result=await api('/audio/conversations/'+encodeURIComponent(v.conversation_id)+'/voice/'+encodeURIComponent(v.id)+'/translate',{method:'POST',body:JSON.stringify({target_language:target})});
+    if(!chatTranslationAllowed(box.dataset.chatTranslationDirection)){translate._mnfgResetTranslation();return}
     translated.textContent=result.translated_text||'';
     paid=result.plan_tier==='paid'&&!!result.original_text;
     original.textContent=paid?result.original_text:'';
