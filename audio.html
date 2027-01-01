@@ -501,6 +501,8 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 .mnfg-bottom-tab small{font-size:11px;font-weight:800;line-height:1.2}
 .mnfg-bottom-tab.active{background:#e5f4eb;color:#08783d}
 #callHistoryScreen{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+body[data-mnfg-active-tab="callHistoryScreen"] #navCalls{background:#e5f4eb;color:#08783d}
+body[data-mnfg-active-tab="callHistoryScreen"] #navChats,body[data-mnfg-active-tab="callHistoryScreen"] #navSettings{background:transparent;color:#49615c}
 #callHistoryScreen #history{display:flex;flex-direction:column;gap:9px}
 #callHistoryScreen .callrow{display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px 10px;padding:12px;border:1px solid #dce9e1;border-radius:13px;background:#fffefa}
 #callHistoryScreen .callrow .call-person{grid-column:1;grid-row:1;font-weight:850;color:#173d2a}
@@ -525,18 +527,6 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 <div id="notice" class="status hidden"></div>
 
 <section id="callHistoryScreen" class="panel hidden">
-<button type="button" id="backToCalls" class="history-back nav-square" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
-<h3>কল সেকশন</h3>
-<div class="row" style="flex-wrap:wrap;margin:12px 0">
-<button type="button" class="primary" id="startAudioCallFromHistory" disabled>📞 আগে চ্যাট খুলুন</button>
-</div>
-<div id="incoming" aria-live="polite"></div>
-<div id="callStatus" class="status hidden" aria-live="polite"></div>
-<div class="row" style="margin:10px 0">
-<button type="button" id="hangup" class="hidden">কল কাটুন ✕</button>
-<button type="button" id="mute" class="hidden">🔇 Mute</button>
-</div>
-
 <h3>কল হিস্টরি</h3>
 <div id="history"><p class="muted">আপনার কলের রেকর্ড এখানে দেখা যাবে।</p></div>
 </section>
@@ -797,6 +787,7 @@ function showConversationChooser(){
 }
 function updateBottomNavigation(tab){
  const active=tab==='settingsPanel'?'navSettings':tab==='callHistoryScreen'?'navCalls':'navChats';
+ document.body.dataset.mnfgActiveTab=tab;
  ['navChats','navCalls','navSettings'].forEach(id=>{const button=$(id);const selected=id===active;button.classList.toggle('active',selected);if(selected)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current')});
  $('bottomNavigation').classList.toggle('hidden',tab==='chats'&&!$('chatArea').classList.contains('hidden'));
 }
@@ -1170,7 +1161,7 @@ async function setupPeer(onStage=()=>{},callType='audio'){
  pc.onicecandidate=event=>{if(event.candidate){const candidate=event.candidate.toJSON();if(activeCall)apiWithRetry('/audio/calls/'+activeCall,{method:'PATCH',body:JSON.stringify({candidate})},7).catch(()=>{if(activeCall)$('callPeerStatus').textContent='নেটওয়ার্কে ICE তথ্য পাঠানো যাচ্ছে না—আবার চেষ্টা চলছে…'});else localCandidateQueue.push(candidate)}};
  const watchConnection=()=>{updateCallDiagnostics();if(!activeCall||!pc)return;const state=pc.connectionState||pc.iceConnectionState;if(state==='connected'||state==='completed'){if(iceRecoveryTimer)clearTimeout(iceRecoveryTimer);iceRecoveryTimer=null;if(!callConnectedAt)setCallTimer();return}if(state==='disconnected'||state==='failed'){if(!$('callScreen').classList.contains('hidden'))$('callPeerStatus').textContent='নেটওয়ার্ক দুর্বল—আবার সংযোগের চেষ্টা চলছে…';if(!iceRecoveryTimer)iceRecoveryTimer=setTimeout(()=>{iceRecoveryTimer=null;if(activeCall&&pc&&['disconnected','failed'].includes(pc.connectionState||pc.iceConnectionState))cleanupCall('নেটওয়ার্ক সমস্যা—সংযোগ ফিরিয়ে আনা যায়নি।')},12000)}};
  pc.onconnectionstatechange=watchConnection;pc.oniceconnectionstatechange=watchConnection;remoteTrackEventCount=0;remoteTracks=[];remotePlayError='';remoteMediaStream=null;
- startCallDiagnostics();$('hangup').classList.remove('hidden');$('mute').classList.remove('hidden');return pc;
+ startCallDiagnostics();return pc;
 }
 let callStartInFlight=false;
 function showCallScreen(mode,statusText){
@@ -1264,9 +1255,10 @@ $('callEndButton').onclick=()=>endActiveCall('কল শেষ হয়েছ�
 $('callCloseButton').onclick=()=>{$('callScreen').classList.add('hidden');showMainTab('chats');if(callFinishTimer)clearTimeout(callFinishTimer);callFinishTimer=null};
 async function endActiveCall(message='কল শেষ হয়েছে।',status='ended',keepalive=false){
  const id=activeCall;if(!id){cleanupCall(message);return}
- // Close the local call immediately; send the durable state change to the server.
+ const durationSeconds=callConnectedAt?Math.max(0,Math.floor((Date.now()-callConnectedAt)/1000)):0;
+ const finalStatus=status==='ended'&&!durationSeconds?'rejected':status;
  cleanupCall(message);
- const options={method:'PATCH',body:JSON.stringify({status}),...(keepalive?{keepalive:true}:{})};
+ const options={method:'PATCH',body:JSON.stringify({status:finalStatus,duration_seconds:durationSeconds}),...(keepalive?{keepalive:true}:{})};
  try{await api('/audio/calls/'+id,options);await loadCallHistory()}catch(e){if(!keepalive)notice('কলের স্ক্রিন বন্ধ হয়েছে, তবে সার্ভারে শেষ করার অনুরোধ ব্যর্থ: '+e.message)}
 }
 $('callMuteButton').onclick=()=>{muted=!muted;pc?.getSenders().forEach(x=>{if(x.track?.kind==='audio')x.track.enabled=!muted});$('callMuteButton').classList.toggle('active',muted);$('callMuteButton').querySelector('.icon-slash').style.display=muted?'block':'none';$('callMuteButton').setAttribute('aria-label',muted?'মাইক চালু করুন':'মাইক বন্ধ করুন')};
@@ -1311,11 +1303,12 @@ function renderCallHistory(d){
   const person=document.createElement('div');person.className='call-person';person.textContent=c.other_name||'MNFG User';
   const date=new Date(c.created_at);const validDate=Number.isNaN(date.getTime())?new Date():date;
   const direction=c.caller_id===me?'Outgoing':'Incoming';
-  const directionLabel=missed?'মিসড কল':direction==='Outgoing'?'Outgoing':'Incoming';
+  const directionLabel=missed?'Missed':c.status==='rejected'?'বাতিল':direction==='Outgoing'?'Outgoing':'Incoming';
   const typeLabel=c.call_type==='video'?'ভিডিও কল':'ভয়েস কল';
-  const duration=Math.max(0,Number(c.duration_seconds||0)),durationLabel=String(Math.floor(duration/60)).padStart(2,'0')+':'+String(duration%60).padStart(2,'0');
+  const duration=Math.max(0,Number(c.duration_seconds??c.duration??0)),durationLabel=String(Math.floor(duration/60)).padStart(2,'0')+':'+String(duration%60).padStart(2,'0');
+  const outcomeLabel=missed?'মিসড':duration>0?durationLabel:'বাতিল';
   const summary=document.createElement('div');summary.className='call-summary muted';
-  summary.textContent=directionLabel+' · '+typeLabel+' · '+validDate.toLocaleString()+' · '+(missed?'মিসড':durationLabel);
+  summary.textContent=directionLabel+' · '+typeLabel+' · '+validDate.toLocaleString()+' · '+outcomeLabel;
   const actions=document.createElement('div');actions.className='call-actions';
   const launch=async type=>{
    if(!peerId){notice('এই কলের যোগাযোগের তথ্য পাওয়া যায়নি।');return}
