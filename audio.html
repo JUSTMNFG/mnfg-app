@@ -513,7 +513,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 <h3>কল হিস্টরি</h3>
 <div id="history"><p class="muted">আপনার কলের রেকর্ড এখানে দেখা যাবে।</p></div>
 </section>
-<section id="settingsPanel" class="panel hidden"><button type="button" id="settingsBack" class="history-back nav-square" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6 6"/></svg></button><h3>Audio & Notification Settings</h3><div class="settings-content">
+<section id="settingsPanel" class="panel hidden"><button type="button" id="settingsBack" class="history-back nav-square" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><h3>Audio & Notification Settings</h3><div class="settings-content">
 <div class="translation-settings" id="chatTranslationSettings">
 <h4>ভাষা / Language</h4>
 <div class="translation-language-compact"><label for="chatTranslationLanguageSelect" class="translation-language-label">অনুবাদের ভাষা</label><select id="chatTranslationLanguageSelect" class="field" aria-label="Translation language"></select></div>
@@ -530,7 +530,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 <div id="friendSearchWrap" class="friend-search-wrap hidden"><input id="friendSearchInput" type="search" maxlength="80" placeholder="বন্ধুর নাম লিখুন" autocomplete="off"></div>
 <div id="conversationList"><p class="muted">আপনার বন্ধুদের তালিকা এখানে দেখা যাবে।</p></div>
 <button type="button" id="newFriendButton">নতুন বন্ধু</button>
-</div><div id="chatArea" class="hidden"><div class="chat-head"><button type="button" id="chatBackToList" class="nav-square" aria-label="চ্যাটের তালিকায় ফিরুন" title="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><div id="chatContactAvatar" class="avatar chat-contact-avatar" aria-hidden="true">?</div><div class="chat-head-info"><b id="chatTitle">চ্যাট</b><small>MNFG One Line</small></div><button id="audioCall" class="primary" aria-label="Audio Call">📞</button><button id="videoCall" type="button" aria-label="Video Call">📹</button><button class="home-link" id="settingsToggle" type="button" aria-label="Settings">⚙</button></div><div class="chat-shell"><div id="chatHistoryScroll" class="chat-history-scroll"><div id="messages" class="chatbox"></div><div id="voiceList" aria-hidden="true"></div></div><div id="imagePreview" class="image-preview hidden"><img id="imagePreviewThumb" alt="পাঠানোর আগে ছবির প্রিভিউ"><span id="imagePreviewName"></span><button type="button" id="cancelImage" aria-label="ছবি বাতিল করুন">✕</button></div><div id="voiceRecordingBar" class="voice-recording-bar hidden" role="status" aria-live="off"><span class="voice-recording-dot" aria-hidden="true"></span><span class="voice-recording-label">রেকর্ডিং চলছে</span><span id="voiceRecordingTime" class="voice-recording-time">00:00</span></div><div id="voicePreview" class="voice-preview hidden"><button type="button" id="voicePreviewPlay" aria-label="রেকর্ডিং শুনুন">▶</button><span id="voicePreviewTime">00:00 / 00:00</span><button type="button" id="discardVoice" aria-label="রেকর্ডিং মুছুন">🗑</button><span class="voice-preview-hint">শুনে ঠিক হলে Send চাপুন</span></div><form id="sendForm" class="chat-composer"><input id="imageFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden><input id="messageText" maxlength="5000" placeholder="মেসেজ লিখুন…" autocomplete="off"><button type="button" id="chooseImage" class="voice-btn image-pick-btn" aria-label="ছবি বা ফাইল যোগ করুন">+</button><button type="button" id="recordVoice" class="voice-btn" aria-label="Record voice message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v4M6 6v12M10 3v18M14 7v10M18 5v14M22 10v4"/></svg></button><button type="button" id="stopVoice" class="voice-btn hidden" aria-label="Stop and send voice message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v4M6 6v12M10 3v18M14 7v10M18 5v14M22 10v4"/></svg></button><button type="submit" class="send-btn" aria-label="Send message">➤</button><span id="recordTimer" class="muted">00:00</span></form><div class="voice-inline"><button type="button" id="openVoiceTab" class="hidden">Voice</button></div></div></div></section>
+</div><div id="chatArea" class="hidden"><div class="chat-head"><button type="button" id="chatBackToList" class="nav-square" aria-label="চ্যাটের তালিকায় ফিরুন" title="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><div id="chatContactAvatar" class="avatar chat-contact-avatar" aria-hidden="true">?</div><div class="chat-head-info"><b id="chatTitle">চ্যাট</b><small>MNFG One Line</small></div><button id="audioCall" class="primary" aria-label="Audio Call">📞</button><button id="videoCall" type="button" aria-label="Video Call">📹</button><button class="home-link" id="settingsToggle" type="button" aria-label="Settings">⚙</button></div><div class="chat-shell"><div id="chatHistoryScroll" class="chat-history-scroll"><div id="messages" class="chatbox"></div><div id="voiceList" aria-hidden="true"></div></div><div id="imagePreview" class="image-preview hidden"><img id="imagePreviewThumb" alt="পাঠানোর আগে ছবির প্রিভিউ"><span id="imagePreviewName"></span><button type="button" id="cancelImage" aria-label="ছবি বাতিল করুন">✕</button></div><div id="voiceRecordingBar" class="voice-recording-bar hidden" role="status" aria-live="off"><span class="voice-recording-dot" aria-hidden="true"></span><span class="voice-recording-label">রেকর্ডিং চলছে</span><span id="voiceRecordingTime" class="voice-recording-time">00:00</span></div><div id="voicePreview" class="voice-preview hidden"><button type="button" id="voicePreviewPlay" aria-label="রেকর্ডিং শুনুন">▶</button><span id="voicePreviewTime">00:00 / 00:00</span><button type="button" id="discardVoice" aria-label="রেকর্ডিং মুছুন">🗑</button><span class="voice-preview-hint">শুনে ঠিক হলে Send চাপুন</span></div><form id="sendForm" class="chat-composer"><input id="imageFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden><input id="messageText" maxlength="5000" placeholder="মেসেজ লিখুন…" autocomplete="off"><button type="button" id="chooseImage" class="voice-btn image-pick-btn" aria-label="ছবি বা ফাইল যোগ করুন">+</button><button type="button" id="recordVoice" class="voice-btn" aria-label="Record voice message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v4M6 6v12M10 3v18M14 7v10M18 5v14M22 10v4"/></svg></button><button type="button" id="stopVoice" class="voice-btn hidden" aria-label="Stop and send voice message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v4M6 6v12M10 3v18M14 7v10M18 5v14M22 10v4"/></svg></button><button type="submit" class="send-btn" aria-label="Send message">➤</button><span id="recordTimer" class="muted hidden">00:00</span></form><div class="voice-inline"><button type="button" id="openVoiceTab" class="hidden">Voice</button></div></div></div></section>
 <section id="callScreen" class="call-screen hidden" role="dialog" aria-modal="true" aria-label="কল">
   <div id="callAvatarWrap" class="call-avatar-wrap"><div id="callAvatar" class="avatar call-peer-avatar" aria-hidden="true">?</div></div>
   <h2 id="callPeerName" class="call-peer-name">MNFG Contact</h2>
@@ -588,12 +588,18 @@ const chatTranslationLanguages=[
  ['ລາວ','Lao','lo'],['မြန်မာ','Burmese','my'],['Nederlands','Dutch','nl'],['Svenska','Swedish','sv'],['Polski','Polish','pl']
 ];
 let chatTranslationRunId=0;
+function chatTranslationAllowed(direction,prefs=chatTranslationPrefs()){
+ return direction==='mine'?prefs.translateMine:prefs.translateOthers;
+}
 function applyChatTranslationButtonVisibility(){
  const prefs=chatTranslationPrefs();
- document.querySelectorAll('[data-chat-translation-action="main"]').forEach(button=>{
-  const owner=button.closest('[data-chat-translation-direction]');
-  const mine=owner?.dataset.chatTranslationDirection==='mine';
-  button.hidden=mine?!prefs.translateMine:!prefs.translateOthers;
+ document.querySelectorAll('[data-chat-translation-direction]').forEach(owner=>{
+  const direction=owner.dataset.chatTranslationDirection||(owner.classList.contains('mine')?'mine':'others');
+  const allowed=chatTranslationAllowed(direction,prefs);
+  owner.querySelectorAll('[data-chat-translation-action="main"]').forEach(button=>{
+   button.hidden=!allowed;
+   if(!allowed&&typeof button._mnfgResetTranslation==='function')button._mnfgResetTranslation();
+  });
  });
 }
 function initChatTranslationSettings(){
@@ -881,7 +887,8 @@ function renderMessage(m){
   const original=String(m.body||'');const body=document.createElement('span');body.className='message-body';body.textContent=original;el.append(body);
   if(original.trim()){
    let translatedText='',translatedTarget='',showingTranslation=false;
-   translateButton=document.createElement('button');translateButton.type='button';translateButton.className='message-translate-btn';translateButton.dataset.chatTranslationAction='main';translateButton.textContent='অনুবাদ';translateButton.setAttribute('aria-label','এই মেসেজ অনুবাদ করুন');translateButton.hidden=!chatTranslationPrefs().showButton;
+   translateButton=document.createElement('button');translateButton.type='button';translateButton.className='message-translate-btn';translateButton.dataset.chatTranslationAction='main';translateButton.textContent='অনুবাদ';translateButton.setAttribute('aria-label','এই মেসেজ অনুবাদ করুন');translateButton.hidden=!chatTranslationAllowed(el.dataset.chatTranslationDirection);
+   translateButton._mnfgResetTranslation=()=>{body.textContent=original;showingTranslation=false;translateButton.textContent='অনুবাদ'};
    translateButton.onclick=async()=>{
     if(showingTranslation){body.textContent=original;showingTranslation=false;translateButton.textContent='অনুবাদ';return}
     let target=chatTranslationPrefs().language;
@@ -919,7 +926,7 @@ function voiceCard(v){
  play.onclick=()=>{if(player.paused){player.play().then(()=>setPlaying(true)).catch(()=>notice('Voice Message চালানো যায়নি।'))}else{player.pause();setPlaying(false)}};
  box.append(play,duration,wave,stamp);
  {
-  const translate=document.createElement('button');translate.type='button';translate.className='message-translate-btn';translate.dataset.chatTranslationAction='main';translate.textContent='অনুবাদ';translate.hidden=!chatTranslationPrefs().showButton;
+  const translate=document.createElement('button');translate.type='button';translate.className='message-translate-btn';translate.dataset.chatTranslationAction='main';translate.textContent='অনুবাদ';translate.hidden=!chatTranslationAllowed(box.dataset.chatTranslationDirection);
   const resultWrap=document.createElement('div');resultWrap.className='voice-translation-result';resultWrap.hidden=true;
   const translated=document.createElement('div');translated.className='voice-translated-text';
   const original=document.createElement('div');original.className='voice-original-text';original.hidden=true;
@@ -941,6 +948,7 @@ function voiceCard(v){
    finally{translate.disabled=false}
   };
   translate._mnfgTranslate=()=>translate.onclick();
+  translate._mnfgResetTranslation=()=>{resultWrap.hidden=true;original.hidden=true;originalToggle.hidden=true;showing=false;originalShowing=false;originalToggle.textContent='আসল লেখা';translate.textContent='অনুবাদ'};
   originalToggle.onclick=()=>{originalShowing=!originalShowing;original.hidden=!originalShowing;originalToggle.textContent=originalShowing?'আসল লেখা লুকান':'আসল লেখা'};
   box.append(translate,resultWrap);resultWrap.append(translated,originalToggle,original);
  }
@@ -976,10 +984,10 @@ async function beginVoiceRecording(){
   recorder=mime?new MediaRecorder(recordStream,{mimeType:mime}):new MediaRecorder(recordStream);
   recordChunks=[];recordStarted=Date.now();
   recorder.ondataavailable=e=>{if(e.data&&e.data.size)recordChunks.push(e.data)};
-  recorder.onstop=()=>{stopRecordTimer();$('voiceRecordingBar').classList.add('hidden');recordStream?.getTracks().forEach(t=>t.stop());recordStream=null;const duration=Math.min(120000,Date.now()-recordStarted),blob=new Blob(recordChunks,{type:recorder.mimeType||'audio/webm'});$('recordVoice').disabled=false;$('recordVoice').classList.remove('recording');$('recordTimer').textContent='00:00';if(duration<700||!blob.size){notice('Voice Message খুব ছোট হয়েছে। আবার চেপে ধরে রেকর্ড করুন।');return}if(blob.size>10*1024*1024){notice('Voice Message 10 MB-এর বেশি। ছোট করে আবার রেকর্ড করুন।');return}showVoicePreview(blob,duration);clearNotice()};
-  recorder.start(250);$('recordVoice').classList.add('recording');$('recordTimer').textContent='00:00';$('voiceRecordingTime').textContent='00:00';$('voiceRecordingBar').classList.remove('hidden');
+  recorder.onstop=()=>{stopRecordTimer();$('voiceRecordingBar').classList.add('hidden');recordStream?.getTracks().forEach(t=>t.stop());recordStream=null;const duration=Math.min(120000,Date.now()-recordStarted),blob=new Blob(recordChunks,{type:recorder.mimeType||'audio/webm'});$('recordVoice').disabled=false;$('recordVoice').classList.remove('recording');$('recordTimer').textContent='00:00';$('recordTimer').classList.add('hidden');if(duration<700||!blob.size){notice('Voice Message খুব ছোট হয়েছে। আবার চেপে ধরে রেকর্ড করুন।');return}if(blob.size>10*1024*1024){notice('Voice Message 10 MB-এর বেশি। ছোট করে আবার রেকর্ড করুন।');return}showVoicePreview(blob,duration);clearNotice()};
+  recorder.start(250);$('recordVoice').classList.add('recording');$('recordTimer').textContent='00:00';$('recordTimer').classList.remove('hidden');$('voiceRecordingTime').textContent='00:00';$('voiceRecordingBar').classList.remove('hidden');
   recordTick=setInterval(()=>{showRecordTime();if(Date.now()-recordStarted>=120000&&recorder?.state==='recording'){recordPointerActive=false;finishVoiceRecording()}},250);
- }catch(e){$('voiceRecordingBar').classList.add('hidden');recordStream?.getTracks().forEach(t=>t.stop());recordStream=null;$('recordVoice').disabled=false;notice(e.message)}
+ }catch(e){$('recordTimer').classList.add('hidden');$('voiceRecordingBar').classList.add('hidden');recordStream?.getTracks().forEach(t=>t.stop());recordStream=null;$('recordVoice').disabled=false;notice(e.message)}
 }
 function finishVoiceRecording(){if(recorder&&recorder.state!=='inactive')recorder.stop()}
 $('recordVoice').addEventListener('pointerdown',e=>{if(e.button!==undefined&&e.button!==0)return;e.preventDefault();recordPointerActive=true;try{$('recordVoice').setPointerCapture(e.pointerId)}catch{}beginVoiceRecording()});
