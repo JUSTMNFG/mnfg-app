@@ -494,6 +494,33 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
  #settingsPanel .setting-content-row .field{font-size:13px}
 }
 
+/* Persistent bottom navigation for Chats, Calls and Settings. */
+.mnfg-bottom-nav{position:fixed;z-index:70;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:7px 10px calc(7px + env(safe-area-inset-bottom));background:#fffdf7;border-top:1px solid #cfe2d4;box-shadow:0 -4px 18px #1231}
+.mnfg-bottom-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:52px;padding:5px 4px;border:0;border-radius:12px;background:transparent;color:#49615c;box-shadow:none;text-shadow:none;font:inherit}
+.mnfg-bottom-tab span{font-size:21px;line-height:1.1}
+.mnfg-bottom-tab small{font-size:11px;font-weight:800;line-height:1.2}
+.mnfg-bottom-tab.active{background:#e5f4eb;color:#08783d}
+#callHistoryScreen{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+#callHistoryScreen #history{display:flex;flex-direction:column;gap:9px}
+#callHistoryScreen .callrow{display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px 10px;padding:12px;border:1px solid #dce9e1;border-radius:13px;background:#fffefa}
+#callHistoryScreen .callrow .call-person{grid-column:1;grid-row:1;font-weight:850;color:#173d2a}
+#callHistoryScreen .callrow .call-summary{grid-column:1;grid-row:2;font-size:12px;line-height:1.45}
+#callHistoryScreen .callrow .call-actions{grid-column:2;grid-row:1 / span 2;display:flex;gap:6px;align-items:center}
+#callHistoryScreen .callrow .call-actions button{width:40px;min-width:40px;height:40px;padding:0;border-radius:11px;font-size:17px}
+#callHistoryScreen .callrow.missed{border-color:#efb4b4;background:#fff7f7}
+#callHistoryScreen .callrow.missed .call-summary{color:#c62828!important;font-weight:800}
+#conversationListView{padding-bottom:calc(105px + env(safe-area-inset-bottom))!important}
+#newFriendButton{bottom:calc(76px + env(safe-area-inset-bottom))!important}
+#settingsPanel{padding-bottom:calc(85px + env(safe-area-inset-bottom))}
+@media(max-width:520px){
+ .mnfg-bottom-nav{padding-left:6px;padding-right:6px}
+ .mnfg-bottom-tab{min-height:49px}
+ #callHistoryScreen .callrow{padding:10px;gap:5px 6px}
+ #callHistoryScreen .callrow .call-actions{gap:4px}
+ #callHistoryScreen .callrow .call-actions button{width:36px;min-width:36px;height:38px}
+}
+#chatArea:not(.hidden)~.mnfg-bottom-nav{display:none!important}
+
 </style></head><body><main class="app">
 <div id="notice" class="status hidden"></div>
 
@@ -531,6 +558,11 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 <div id="conversationList"><p class="muted">আপনার বন্ধুদের তালিকা এখানে দেখা যাবে।</p></div>
 <button type="button" id="newFriendButton">নতুন বন্ধু</button>
 </div><div id="chatArea" class="hidden"><div class="chat-head"><button type="button" id="chatBackToList" class="nav-square" aria-label="চ্যাটের তালিকায় ফিরুন" title="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><div id="chatContactAvatar" class="avatar chat-contact-avatar" aria-hidden="true">?</div><div class="chat-head-info"><b id="chatTitle">চ্যাট</b><small>MNFG One Line</small></div><button id="audioCall" class="primary" aria-label="Audio Call">📞</button><button id="videoCall" type="button" aria-label="Video Call">📹</button><button class="home-link" id="settingsToggle" type="button" aria-label="Settings">⚙</button></div><div class="chat-shell"><div id="chatHistoryScroll" class="chat-history-scroll"><div id="messages" class="chatbox"></div><div id="voiceList" aria-hidden="true"></div></div><div id="imagePreview" class="image-preview hidden"><img id="imagePreviewThumb" alt="পাঠানোর আগে ছবির প্রিভিউ"><span id="imagePreviewName"></span><button type="button" id="cancelImage" aria-label="ছবি বাতিল করুন">✕</button></div><div id="voiceRecordingBar" class="voice-recording-bar hidden" role="status" aria-live="off"><span class="voice-recording-dot" aria-hidden="true"></span><span class="voice-recording-label">রেকর্ডিং চলছে</span><span id="voiceRecordingTime" class="voice-recording-time">00:00</span></div><div id="voicePreview" class="voice-preview hidden"><button type="button" id="voicePreviewPlay" aria-label="রেকর্ডিং শুনুন">▶</button><span id="voicePreviewTime">00:00 / 00:00</span><button type="button" id="discardVoice" aria-label="রেকর্ডিং মুছুন">🗑</button><span class="voice-preview-hint">শুনে ঠিক হলে Send চাপুন</span></div><form id="sendForm" class="chat-composer"><input id="imageFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden><input id="messageText" maxlength="5000" placeholder="মেসেজ লিখুন…" autocomplete="off"><button type="button" id="chooseImage" class="voice-btn image-pick-btn" aria-label="ছবি বা ফাইল যোগ করুন">+</button><button type="button" id="recordVoice" class="voice-btn" aria-label="Record voice message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v4M6 6v12M10 3v18M14 7v10M18 5v14M22 10v4"/></svg></button><button type="button" id="stopVoice" class="voice-btn hidden" aria-label="Stop and send voice message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v4M6 6v12M10 3v18M14 7v10M18 5v14M22 10v4"/></svg></button><button type="submit" class="send-btn" aria-label="Send message">➤</button><span id="recordTimer" class="muted hidden">00:00</span></form><div class="voice-inline"><button type="button" id="openVoiceTab" class="hidden">Voice</button></div></div></div></section>
+<nav id="bottomNavigation" class="mnfg-bottom-nav" aria-label="Main navigation">
+<button type="button" id="navChats" class="mnfg-bottom-tab active" aria-current="page"><span aria-hidden="true">▣</span><small>Chats</small></button>
+<button type="button" id="navCalls" class="mnfg-bottom-tab"><span aria-hidden="true">☎</span><small>Calls</small></button>
+<button type="button" id="navSettings" class="mnfg-bottom-tab"><span aria-hidden="true">⚙</span><small>Settings</small></button>
+</nav>
 <section id="callScreen" class="call-screen hidden" role="dialog" aria-modal="true" aria-label="কল">
   <div id="callAvatarWrap" class="call-avatar-wrap"><div id="callAvatar" class="avatar call-peer-avatar" aria-hidden="true">?</div></div>
   <h2 id="callPeerName" class="call-peer-name">MNFG Contact</h2>
@@ -762,15 +794,24 @@ function showConversationChooser(){
  $('chatArea').classList.add('hidden');$('conversationListView').classList.remove('hidden');
  setChatComposerEnabled(false);updateCallTargetButton();
 }
+function updateBottomNavigation(tab){
+ const active=tab==='settingsPanel'?'navSettings':tab==='callHistoryScreen'?'navCalls':'navChats';
+ ['navChats','navCalls','navSettings'].forEach(id=>{const button=$(id);const selected=id===active;button.classList.toggle('active',selected);if(selected)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current')});
+ $('bottomNavigation').classList.toggle('hidden',!$('chatArea').classList.contains('hidden'));
+}
 function showMainTab(tab){
  if(activeCall&&!$('callScreen').classList.contains('hidden'))endActiveCall('পেজ পরিবর্তন করায় কল শেষ হয়েছে।','ended',true);
  $('settingsPanel').classList.add('hidden');$('callHistoryScreen').classList.add('hidden');$('chats').classList.add('hidden');
- if(tab==='settingsPanel'){$('settingsPanel').classList.remove('hidden');return}
- if(tab==='callHistoryScreen'){$('callHistoryScreen').classList.remove('hidden');loadCallHistory();return}
+ if(tab==='settingsPanel'){$('settingsPanel').classList.remove('hidden');updateBottomNavigation(tab);return}
+ if(tab==='callHistoryScreen'){$('callHistoryScreen').classList.remove('hidden');updateBottomNavigation(tab);loadCallHistory();return}
  $('chats').classList.remove('hidden');
  if(activeConversation&&activeContact){$('conversationListView').classList.add('hidden');$('chatArea').classList.remove('hidden');setChatComposerEnabled(true)}
- else showConversationChooser()
+ else showConversationChooser();
+ updateBottomNavigation('chats');
 }
+$('navChats').onclick=()=>showMainTab('chats');
+$('navCalls').onclick=()=>showMainTab('callHistoryScreen');
+$('navSettings').onclick=()=>showMainTab('settingsPanel');
 $('chatBackToList').onclick=()=>{if(activeCall)endActiveCall('পেজ পরিবর্তন করায় কল শেষ হয়েছে।','ended',true);activeConversation=null;activeContact=null;lastMessageTime=null;lastChatEventKey='';chatEventNodes.clear();$('messages').replaceChildren();$('voiceList').replaceChildren();$('chatTitle').textContent='চ্যাট';showConversationChooser();loadConversationList()};
 $('settingsToggle').onclick=()=>showMainTab($('settingsPanel').classList.contains('hidden')?'settingsPanel':'chats');
 $('settingsBack').onclick=()=>showMainTab('chats');
@@ -1225,7 +1266,7 @@ async function endActiveCall(message='কল শেষ হয়েছে।',st
  // Close the local call immediately; send the durable state change to the server.
  cleanupCall(message);
  const options={method:'PATCH',body:JSON.stringify({status}),...(keepalive?{keepalive:true}:{})};
- try{await api('/audio/calls/'+id,options)}catch(e){if(!keepalive)notice('কলের স্ক্রিন বন্ধ হয়েছে, তবে সার্ভারে শেষ করার অনুরোধ ব্যর্থ: '+e.message)}
+ try{await api('/audio/calls/'+id,options);await loadCallHistory()}catch(e){if(!keepalive)notice('কলের স্ক্রিন বন্ধ হয়েছে, তবে সার্ভারে শেষ করার অনুরোধ ব্যর্থ: '+e.message)}
 }
 $('callMuteButton').onclick=()=>{muted=!muted;pc?.getSenders().forEach(x=>{if(x.track?.kind==='audio')x.track.enabled=!muted});$('callMuteButton').classList.toggle('active',muted);$('callMuteButton').querySelector('.icon-slash').style.display=muted?'block':'none';$('callMuteButton').setAttribute('aria-label',muted?'মাইক চালু করুন':'মাইক বন্ধ করুন')};
 $('callVideoToggle').onclick=()=>{const track=localAudioStream?.getVideoTracks()[0];if(!track){notice('ক্যামেরা পাওয়া যাচ্ছে না।');return}videoEnabled=!track.enabled;track.enabled=videoEnabled;$('callVideoToggle').textContent=videoEnabled?'ভিডিও বন্ধ':'ভিডিও চালু';$('callVideoToggle').classList.toggle('active',!videoEnabled);$('callVideoToggle').setAttribute('aria-label',videoEnabled?'ভিডিও বন্ধ করুন':'ভিডিও চালু করুন')};
@@ -1261,8 +1302,33 @@ async function poll(){try{
 function renderCallHistory(d){
  const root=$('history'),uniqueCalls=new Map();for(const call of d.calls||[])if(call.id&&!uniqueCalls.has(call.id))uniqueCalls.set(call.id,call);
  const calls=[...uniqueCalls.values()];root.replaceChildren();
- if(!calls.length){root.textContent='এখনো কোনো কলের রেকর্ড নেই।';return}
- calls.forEach(c=>{const row=document.createElement('div');row.className='callrow';row.dataset.callId=c.id;row.style.display='block';const title=document.createElement('b');const direction=c.caller_id===me?'Outgoing':'Incoming';const state={ringing:'Ringing',accepted:'Answered',ended:c.answered_at?'Completed':'Cancelled',missed:'Missed',rejected:'Rejected'}[c.status]||c.status;title.textContent=(c.call_type==='video'?'📹 ভিডিও কল':'📞 অডিও কল')+' · '+(direction==='Outgoing'?'আপনি করেছেন':'আপনাকে করা হয়েছে')+' · '+({Ringing:'রিং হচ্ছে',Answered:'ধরা হয়েছে',Completed:'শেষ হয়েছে',Cancelled:'বাতিল',Missed:'মিসড',Rejected:'প্রত্যাখ্যান'}[state]||state);const person=document.createElement('div');person.className='muted';person.style.fontWeight='800';person.textContent=c.other_name||'MNFG User';const meta=document.createElement('div');meta.className='muted';const date=new Date(c.created_at);const duration=Number(c.duration_seconds||0);meta.textContent=date.toLocaleString()+' · Duration '+Math.floor(duration/60)+':'+String(duration%60).padStart(2,'0');row.append(title,person,meta);root.append(row)});
+ if(!calls.length){root.textContent='এখনো কোনো কল হয়নি';return}
+ calls.forEach(c=>{
+  const row=document.createElement('div'),missed=c.status==='missed'||(c.status==='rejected'&&c.caller_id!==me);
+  row.className='callrow'+(missed?' missed':'');row.dataset.callId=c.id;
+  const peerId=c.caller_id===me?c.callee_id:c.caller_id;
+  const person=document.createElement('div');person.className='call-person';person.textContent=c.other_name||'MNFG User';
+  const date=new Date(c.created_at);const validDate=Number.isNaN(date.getTime())?new Date():date;
+  const direction=c.caller_id===me?'Outgoing':'Incoming';
+  const directionLabel=missed?'মিসড কল':direction==='Outgoing'?'Outgoing':'Incoming';
+  const typeLabel=c.call_type==='video'?'ভিডিও কল':'ভয়েস কল';
+  const duration=Math.max(0,Number(c.duration_seconds||0)),durationLabel=String(Math.floor(duration/60)).padStart(2,'0')+':'+String(duration%60).padStart(2,'0');
+  const summary=document.createElement('div');summary.className='call-summary muted';
+  summary.textContent=directionLabel+' · '+typeLabel+' · '+validDate.toLocaleString()+' · '+(missed?'মিসড':durationLabel);
+  const actions=document.createElement('div');actions.className='call-actions';
+  const launch=async type=>{
+   if(!peerId){notice('এই কলের যোগাযোগের তথ্য পাওয়া যায়নি।');return}
+   try{
+    let conversationId=c.conversation_id;
+    if(!conversationId)throw Error('এই কলের চ্যাট তথ্য পাওয়া যায়নি।');
+    activeConversation=conversationId;activeContact={id:peerId,name:c.other_name||'MNFG User',photo:c.other_photo||''};
+    await startCall(type);
+   }catch(error){notice('আবার কল করা যায়নি: '+error.message)}
+  };
+  const phone=document.createElement('button');phone.type='button';phone.textContent='📞';phone.setAttribute('aria-label',(c.other_name||'ব্যক্তি')+'-কে ভয়েস কল');phone.title='ভয়েস কল';phone.onclick=()=>launch('audio');
+  const video=document.createElement('button');video.type='button';video.textContent='📹';video.setAttribute('aria-label',(c.other_name||'ব্যক্তি')+'-কে ভিডিও কল');video.title='ভিডিও কল';video.onclick=()=>launch('video');
+  actions.append(phone,video);row.append(person,summary,actions);root.append(row);
+ });
 }
 async function loadCallHistory(){
  const key='audio:call-history',cached=await MNFGCache.get(key);if(cached)renderCallHistory(cached);
