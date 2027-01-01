@@ -798,7 +798,7 @@ function showConversationChooser(){
 function updateBottomNavigation(tab){
  const active=tab==='settingsPanel'?'navSettings':tab==='callHistoryScreen'?'navCalls':'navChats';
  ['navChats','navCalls','navSettings'].forEach(id=>{const button=$(id);const selected=id===active;button.classList.toggle('active',selected);if(selected)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current')});
- $('bottomNavigation').classList.toggle('hidden',!$('chatArea').classList.contains('hidden'));
+ $('bottomNavigation').classList.toggle('hidden',tab==='chats'&&!$('chatArea').classList.contains('hidden'));
 }
 function showMainTab(tab){
  if(activeCall&&!$('callScreen').classList.contains('hidden'))endActiveCall('পেজ পরিবর্তন করায় কল শেষ হয়েছে।','ended',true);
