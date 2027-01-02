@@ -160,6 +160,17 @@
   </style>
 </head>
 <body>
+  <style>
+    body.mnfg-guest .posts-area,body.mnfg-guest .bottom-nav{display:none!important}
+    #inviteGuestPanel{max-width:620px;margin:24px auto;padding:22px 18px;border:1px solid #d7eadc;border-radius:18px;background:#fff;box-shadow:0 10px 30px #164d2912;text-align:center}
+    #inviteGuestPanel[hidden]{display:none!important}
+    #inviteGuestPanel .invite-guest-avatar{width:76px;height:76px;margin:0 auto 12px;border-radius:50%;object-fit:cover;background:#e7f4eb}
+    #inviteGuestPanel h2{margin:8px 0;color:#17452c;font-size:21px}
+    #inviteGuestPanel p{color:#53685b;line-height:1.65}
+    #inviteGuestCallButton{width:100%;max-width:300px;min-height:48px;border:0;border-radius:12px;background:#08783d;color:#fff;font-weight:800;font-size:15px;cursor:pointer}
+    #inviteGuestLoginLink{display:inline-block;margin-top:12px;color:#08783d;font-weight:800}
+    @media(max-width:600px){#inviteGuestPanel{margin:16px 12px;padding:20px 15px}}
+  </style>
   <main aria-label="MNFG One Line">
     <header class="topbar">
       <div class="brand">
@@ -171,6 +182,14 @@
         <h1>MNFG <span>One Line</span></h1>
       </div>
     </header>
+    <section id="inviteGuestPanel" hidden aria-live="polite">
+      <div id="inviteGuestAvatar" class="invite-guest-avatar" aria-hidden="true">M</div>
+      <h2 id="inviteGuestTitle">আপনাকে MNFG One Line-এ আমন্ত্রণ জানানো হয়েছে</h2>
+      <p id="inviteGuestDescription">আপনাকে আমন্ত্রণ জানিয়েছেন এমন ব্যক্তিকে এখানে দেখা যাচ্ছে।</p>
+      <button type="button" id="inviteGuestCallButton">📞 Audio Call</button>
+      <p>Audio Call করতে হলে আগে রেজিস্ট্রেশন অথবা লগইন করতে হবে। এরপর আমন্ত্রণকারীকে Friend Request পাঠাতে হবে। তিনি গ্রহণ করলেই কল করা যাবে।</p>
+      <a id="inviteGuestLoginLink" href="login.html">রেজিস্ট্রেশন / লগইন</a>
+    </section>
     <section class="posts-area" aria-label="Posts">
       <form class="post-composer is-collapsed" id="postForm" accept-charset="UTF-8">
         <div class="post-composer-collapsed" id="postComposerCollapsed">
@@ -233,10 +252,63 @@
 
  </script>
   <script src="mnfg-cache.js?v=2"></script>
-  <script>(async()=>{try{MNFGCache.init();MNFGCache.trackPage();const r=await fetch('https://mnfg-app.onrender.com/auth/me',{credentials:'include',headers:{Accept:'application/json'}});if(!r.ok){location.replace('login.html');return;}const d=await r.json();MNFGCache.init(d.user?.id||d.id);MNFGCache.trackPage();if(!d.profile_complete){location.replace('account-complete.html');return;}const profileResponse=await fetch('https://mnfg-app.onrender.com/account/me',{credentials:'include',headers:{Accept:'application/json'}});if(!profileResponse.ok)throw Error('Profile load failed');const profileData=await profileResponse.json(),profile=profileData.profile||{};await MNFGCache.set('account:profile',profileData).catch(()=>{});const composerAvatar=document.getElementById('postComposerAvatar');if(composerAvatar){if(profile.profile_photo){const composerImage=document.createElement('img');composerImage.src=profile.profile_photo;composerImage.alt='';composerAvatar.replaceChildren(composerImage)}else composerAvatar.textContent=(profile.full_name||'C').trim().charAt(0).toUpperCase()||'C';}document.body.style.visibility='visible';window.MNFGI18N?.apply();window.__mnfgAuthReadyFlag=true;document.dispatchEvent(new Event('mnfg:auth-ready'));
-    const warmMNFGData=async(key,path)=>{try{if(await MNFGCache.isFresh(key,15000))return;const response=await fetch('https://mnfg-app.onrender.com'+path,{credentials:'include',headers:{Accept:'application/json'}});if(response.ok)await MNFGCache.set(key,await response.json())}catch(_){}};
-    const warm=()=>{warmMNFGData('home-friends:list','/home-friends/list');warmMNFGData('home-friends:incoming','/home-friends/requests/incoming');warmMNFGData('audio:home-friends','/home-friends/list');warmMNFGData('audio:conversations','/audio/conversations');warmMNFGData('audio:saved-contacts','/contacts/saved')};
-    if('requestIdleCallback'in window)requestIdleCallback(warm,{timeout:2500});else setTimeout(warm,1200);}catch(_){document.body.style.visibility='visible';window.__mnfgAuthReadyFlag=true;document.dispatchEvent(new Event('mnfg:auth-ready'));}})();</script>
+  <script>
+(async()=>{
+ const API='https://mnfg-app.onrender.com';
+ const params=new URLSearchParams(location.search);
+ const inviteCode=params.get('invite');
+ let guestToken='';
+ try{guestToken=sessionStorage.getItem('mnfg_invite_guest_token')||''}catch{}
+ const panel=document.getElementById('inviteGuestPanel');
+ const finishReady=()=>{window.__mnfgAuthReadyFlag=true;document.dispatchEvent(new Event('mnfg:auth-ready'))};
+ const showGuest=async token=>{
+  const response=await fetch(API+'/invites/guest',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({guest_token:token})});
+  if(!response.ok)throw Error('ইনভাইট সেশন যাচাই করা যায়নি। লিংকটি বাতিল বা মেয়াদোত্তীর্ণ হতে পারে।');
+  const data=await response.json(),inviter=data.inviter||{},name=String(inviter.full_name||'MNFG User');
+  try{sessionStorage.setItem('mnfg_invite_guest_token',token)}catch{}
+  document.getElementById('inviteGuestTitle').textContent='আপনাকে আমন্ত্রণ জানিয়েছেন';
+  document.getElementById('inviteGuestDescription').textContent=name;
+  const avatar=document.getElementById('inviteGuestAvatar');
+  if(inviter.profile_photo){const image=document.createElement('img');image.className='invite-guest-avatar';image.src=inviter.profile_photo;image.alt='';avatar.replaceWith(image);image.id='inviteGuestAvatar'}else avatar.textContent=Array.from(name)[0]||'M';
+  document.body.classList.add('mnfg-guest');window.__mnfgGuestMode=true;panel.hidden=false;
+  document.getElementById('inviteGuestCallButton').onclick=()=>{alert('Audio Call করার আগে রেজিস্ট্রেশন অথবা লগইন করতে হবে। তারপর আমন্ত্রণকারীকে Friend Request পাঠাতে হবে।');location.href='login.html'};
+  document.body.style.visibility='visible';window.MNFGI18N?.apply();finishReady();
+ };
+ try{
+  if(inviteCode){
+   const redeemed=await fetch(API+'/invites/redeem',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({invite_code:inviteCode})});
+   if(!redeemed.ok){const failure=await redeemed.json().catch(()=>({}));throw Error(failure.detail||'ইনভাইট লিংকটি আর ব্যবহার করা যাচ্ছে না।')}
+   const result=await redeemed.json();guestToken=String(result.guest_token||'');
+   if(!guestToken)throw Error('ইনভাইট সেশন তৈরি করা যায়নি।');
+   try{sessionStorage.setItem('mnfg_invite_guest_token',guestToken)}catch{}
+   history.replaceState(null,'',location.pathname+location.hash);
+  }
+  MNFGCache.init();MNFGCache.trackPage();
+  const auth=await fetch(API+'/auth/me',{credentials:'include',headers:{Accept:'application/json'}});
+  if(!auth.ok){
+   if(guestToken){await showGuest(guestToken);return}
+   location.replace('login.html');return;
+  }
+  const authData=await auth.json();
+  MNFGCache.init(authData.user?.id||authData.id);MNFGCache.trackPage();
+  if(!authData.profile_complete){location.replace('account-complete.html');return}
+  const profileResponse=await fetch(API+'/account/me',{credentials:'include',headers:{Accept:'application/json'}});
+  if(!profileResponse.ok)throw Error('Profile load failed');
+  const profileData=await profileResponse.json(),profile=profileData.profile||{};
+  await MNFGCache.set('account:profile',profileData).catch(()=>{});
+  const composerAvatar=document.getElementById('postComposerAvatar');
+  if(composerAvatar){if(profile.profile_photo){const composerImage=document.createElement('img');composerImage.src=profile.profile_photo;composerImage.alt='';composerAvatar.replaceChildren(composerImage)}else composerAvatar.textContent=(profile.full_name||'C').trim().charAt(0).toUpperCase()||'C'}
+  window.__mnfgGuestMode=false;document.body.classList.remove('mnfg-guest');
+  document.body.style.visibility='visible';window.MNFGI18N?.apply();finishReady();
+  const warmMNFGData=async(key,path)=>{try{if(await MNFGCache.isFresh(key,15000))return;const response=await fetch(API+path,{credentials:'include',headers:{Accept:'application/json'}});if(response.ok)await MNFGCache.set(key,await response.json())}catch(_){}};
+  const warm=()=>{warmMNFGData('home-friends:list','/home-friends/list');warmMNFGData('home-friends:incoming','/home-friends/requests/incoming');warmMNFGData('audio:home-friends','/home-friends/list');warmMNFGData('audio:conversations','/audio/conversations');warmMNFGData('audio:saved-contacts','/contacts/saved')};
+  if('requestIdleCallback'in window)requestIdleCallback(warm,{timeout:2500});else setTimeout(warm,1200);
+ }catch(error){
+  if(guestToken){try{await showGuest(guestToken);return}catch(guestError){document.getElementById('inviteGuestTitle').textContent='ইনভাইট লিংক যাচাই করা যায়নি';document.getElementById('inviteGuestDescription').textContent=guestError.message;panel.hidden=false;document.body.classList.add('mnfg-guest');window.__mnfgGuestMode=true;document.body.style.visibility='visible';finishReady();return}}
+  document.body.style.visibility='visible';window.__mnfgGuestMode=false;finishReady();
+ }
+})();
+</script>
   <script>
   (() => {
     const api='https://mnfg-app.onrender.com', form=document.getElementById('postForm');
@@ -549,7 +621,9 @@
       count.textContent=input.value.length+' / 5000';previewImage.alt=t('postImagePreview');publish.textContent=t('postPublish');updateDeleteDialogText();
       if(state==='ready')render();else if(state==='loading'){}else if(state==='empty')showState('empty','postEmpty');else if(state==='error')showState('error','postLoadError');
     });
-    publish.disabled=true;load();
+    publish.disabled=true;
+    const startFeed=()=>{if(!window.__mnfgGuestMode)load()};
+    if(window.__mnfgAuthReadyFlag)startFeed();else document.addEventListener('mnfg:auth-ready',startFeed,{once:true});
   })();
   </script>
   <script src="central-notifications.js?v=2"></script>
