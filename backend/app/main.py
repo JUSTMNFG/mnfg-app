@@ -209,6 +209,14 @@ class FriendRequestCreateRequest(BaseModel):
     recipient_user_id: str = Field(min_length=36, max_length=36)
 
 
+class InviteRedeemRequest(BaseModel):
+    invite_code: str = Field(min_length=30, max_length=120)
+
+
+class InviteGuestRequest(BaseModel):
+    guest_token: str = Field(min_length=30, max_length=120)
+
+
 class ResetPasswordRequest(BaseModel):
     email: str = Field(min_length=6, max_length=254)
     otp: str = Field(pattern=r"^[0-9]{6}$")
@@ -892,6 +900,35 @@ async def ensure_post_images_bucket(http: httpx.AsyncClient, settings: Settings)
         )
 
 
+async def ensure_invite_tables(pool: asyncpg.Pool) -> None:
+    async with pool.acquire() as connection:
+        await connection.execute("""
+            CREATE TABLE IF NOT EXISTS public.mnfg_invite_links (
+                id uuid PRIMARY KEY,
+                code_hash text NOT NULL UNIQUE,
+                inviter_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+                created_at timestamptz NOT NULL DEFAULT NOW(),
+                expires_at timestamptz NOT NULL,
+                revoked_at timestamptz,
+                redeemed_at timestamptz,
+                guest_token_hash text UNIQUE,
+                guest_expires_at timestamptz,
+                claimed_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+                claimed_at timestamptz
+            )
+        """)
+        await connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_mnfg_invite_links_inviter
+            ON public.mnfg_invite_links(inviter_id, created_at DESC)
+        """)
+        await connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_mnfg_invite_links_guest_expiry
+            ON public.mnfg_invite_links(guest_token_hash, guest_expires_at)
+        """)
+        await connection.execute("ALTER TABLE public.mnfg_invite_links ENABLE ROW LEVEL SECURITY")
+        await connection.execute("REVOKE ALL ON TABLE public.mnfg_invite_links FROM anon, authenticated")
+
+
 # ---------------------------------------------------------------------------
 # FastAPI lifecycle and app
 # --------------------------------------------------------------------------------------
@@ -915,6 +952,7 @@ async def lifespan(app: FastAPI):
 
     try:
         await create_otp_table(pool)
+        await ensure_invite_tables(pool)
         await ensure_call_type_column(pool)
         await ensure_translation_tables(pool)
         await ensure_post_images_bucket(http, settings)
@@ -1621,6 +1659,158 @@ def _stored_phone_e164(phone: str, country: str) -> str | None:
     except phonenumbers.NumberParseException:
         return None
     return None
+
+
+@app.post("/contacts/invite-link")
+async def create_contact_invite_link(
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    code = secrets.token_urlsafe(32)
+    code_hash = hashlib.sha256(code.encode("utf-8")).hexdigest()
+    invite_id = uuid.uuid4()
+    inviter_id = uuid.UUID(current.user_id)
+    async with pool.acquire() as connection:
+        async with connection.transaction():
+            # Keep only one active invite per inviter; this also invalidates any
+            # guest sessions created from the inviter's previous link.
+            await connection.execute(
+                "UPDATE public.mnfg_invite_links SET revoked_at=NOW() WHERE inviter_id=$1 AND revoked_at IS NULL",
+                inviter_id,
+            )
+            row = await connection.fetchrow("""
+                INSERT INTO public.mnfg_invite_links
+                    (id, code_hash, inviter_id, expires_at)
+                VALUES ($1, $2, $3, NOW() + interval '7 days')
+                RETURNING expires_at
+            """, invite_id, code_hash, inviter_id)
+    invite_url = "https://justmnfg.github.io/mnfg-app/home.html?invite=" + code
+    return {"invite_url": invite_url, "expires_at": row["expires_at"].isoformat(), "single_use": True}
+
+
+@app.post("/contacts/invite-link/revoke")
+async def revoke_contact_invite_link(
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    async with pool.acquire() as connection:
+        result = await connection.execute(
+            "UPDATE public.mnfg_invite_links SET revoked_at=NOW() WHERE inviter_id=$1 AND revoked_at IS NULL",
+            uuid.UUID(current.user_id),
+        )
+    return {"revoked": not result.endswith(" 0")}
+
+
+@app.post("/invites/redeem")
+async def redeem_contact_invite(
+    body: InviteRedeemRequest,
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    code_hash = hashlib.sha256(body.invite_code.encode("utf-8")).hexdigest()
+    guest_token = secrets.token_urlsafe(32)
+    guest_token_hash = hashlib.sha256(guest_token.encode("utf-8")).hexdigest()
+    async with pool.acquire() as connection:
+        async with connection.transaction():
+            row = await connection.fetchrow("""
+                UPDATE public.mnfg_invite_links
+                SET redeemed_at=NOW(),
+                    guest_token_hash=$2,
+                    guest_expires_at=LEAST(expires_at, NOW() + interval '7 days')
+                WHERE code_hash=$1
+                  AND revoked_at IS NULL
+                  AND redeemed_at IS NULL
+                  AND expires_at > NOW()
+                RETURNING inviter_id, guest_expires_at
+            """, code_hash, guest_token_hash)
+            if not row:
+                raise HTTPException(status_code=410, detail="ইনভাইট লিংকটি মেয়াদোত্তীর্ণ, বাতিল অথবা আগে ব্যবহার করা হয়েছে।")
+            inviter = await connection.fetchrow(
+                "SELECT raw_user_meta_data FROM auth.users WHERE id=$1",
+                row["inviter_id"],
+            )
+    metadata = inviter["raw_user_meta_data"] if inviter else {}
+    if isinstance(metadata, str):
+        try: metadata = json.loads(metadata)
+        except ValueError: metadata = {}
+    if not isinstance(metadata, dict) or not metadata.get("full_name"):
+        raise HTTPException(status_code=410, detail="আমন্ত্রণকারীর Account এখন পাওয়া যাচ্ছে না।")
+    return {
+        "guest_token": guest_token,
+        "expires_at": row["guest_expires_at"].isoformat(),
+        "inviter": {
+            "full_name": str(metadata.get("full_name") or "MNFG User")[:120],
+            "profile_photo": str(metadata.get("profile_photo") or "")[:2000],
+        },
+    }
+
+
+@app.post("/invites/guest")
+async def get_invite_guest_home(
+    body: InviteGuestRequest,
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    token_hash = hashlib.sha256(body.guest_token.encode("utf-8")).hexdigest()
+    async with pool.acquire() as connection:
+        row = await connection.fetchrow("""
+            SELECT u.raw_user_meta_data, l.guest_expires_at
+            FROM public.mnfg_invite_links l
+            JOIN auth.users u ON u.id=l.inviter_id
+            WHERE l.guest_token_hash=$1
+              AND l.revoked_at IS NULL
+              AND l.guest_expires_at > NOW()
+        """, token_hash)
+    if not row:
+        raise HTTPException(status_code=410, detail="অতিথি সেশনটির মেয়াদ শেষ হয়েছে অথবা ইনভাইট বাতিল করা হয়েছে।")
+    metadata = row["raw_user_meta_data"] or {}
+    if isinstance(metadata, str):
+        try: metadata = json.loads(metadata)
+        except ValueError: metadata = {}
+    return {
+        "inviter": {
+            "full_name": str(metadata.get("full_name") or "MNFG User")[:120],
+            "profile_photo": str(metadata.get("profile_photo") or "")[:2000],
+        },
+        "expires_at": row["guest_expires_at"].isoformat(),
+    }
+
+
+@app.post("/invites/claim")
+async def claim_invite_after_registration(
+    body: InviteGuestRequest,
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    token_hash = hashlib.sha256(body.guest_token.encode("utf-8")).hexdigest()
+    user_id = uuid.UUID(current.user_id)
+    async with pool.acquire() as connection:
+        row = await connection.fetchrow("""
+            UPDATE public.mnfg_invite_links
+            SET claimed_by=COALESCE(claimed_by,$2),
+                claimed_at=COALESCE(claimed_at,NOW())
+            WHERE guest_token_hash=$1
+              AND revoked_at IS NULL
+              AND guest_expires_at > NOW()
+              AND inviter_id <> $2
+              AND (claimed_by IS NULL OR claimed_by=$2)
+            RETURNING inviter_id
+        """, token_hash, user_id)
+        if not row:
+            raise HTTPException(status_code=410, detail="এই ইনভাইটটি আর ব্যবহার করা যাবে না।")
+        inviter = await connection.fetchrow(
+            "SELECT raw_user_meta_data FROM auth.users WHERE id=$1",
+            row["inviter_id"],
+        )
+    metadata = inviter["raw_user_meta_data"] if inviter else {}
+    if isinstance(metadata, str):
+        try: metadata = json.loads(metadata)
+        except ValueError: metadata = {}
+    return {
+        "inviter": {
+            "id": str(row["inviter_id"]),
+            "full_name": str(metadata.get("full_name") or "MNFG User")[:120],
+            "profile_photo": str(metadata.get("profile_photo") or "")[:2000],
+        }
+    }
 
 
 @app.post("/contacts/match")
