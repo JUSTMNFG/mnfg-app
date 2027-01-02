@@ -1423,10 +1423,23 @@ async def register(
             )
 
     http = get_http(request)
+    invite_valid = False
+    if body.invite_guest_token:
+        token_hash = hashlib.sha256(body.invite_guest_token.encode("utf-8")).hexdigest()
+        async with pool.acquire() as connection:
+            invite_valid = bool(await connection.fetchval("""
+                SELECT EXISTS(
+                    SELECT 1 FROM public.mnfg_invite_links
+                    WHERE guest_token_hash=$1
+                      AND revoked_at IS NULL
+                      AND guest_expires_at > NOW()
+                )
+            """, token_hash))
+        if not invite_valid:
+            raise HTTPException(status_code=410, detail="ইনভাইট লিংকটি আর ব্যবহারযোগ্য নয়। নতুন Invite Link নিন।")
 
-    # Recover an interrupted registration safely: if this same verified OTP
-    # was used to create the Auth user moments earlier with matching metadata,
-    # finish that registration instead of attempting a duplicate user create.
+    # Recover interrupted registration, or attach a separately registered
+    # Audio identity to an existing Home Auth principal after password proof.
     async with pool.acquire() as connection:
         existing_user = await connection.fetchrow(
             """
@@ -1445,31 +1458,37 @@ async def register(
             and existing_metadata.get("full_name") == body.full_name
             and existing_metadata.get("address") == body.address
         )
-        if not same_pending_registration:
+        auth_user_id = str(existing_user["id"])
+        if same_pending_registration:
+            try:
+                await supabase_request(
+                    http, settings, "PUT",
+                    f"/auth/v1/admin/users/{quote(auth_user_id, safe='')}",
+                    admin=True, json_body={"password": body.password},
+                )
+            except HTTPException as exc:
+                logger.error("Registration retry password finalization failed: status=%s detail=%s",
+                             exc.status_code, str(exc.detail)[:1000])
+                raise
+        elif body.domain == "audio":
+            # Audio identity registration may be separate from an existing Home
+            # identity. Verify the existing credential; do not create/merge Auth users.
+            await supabase_request(
+                http, settings, "POST", "/auth/v1/token?grant_type=password",
+                json_body={"email": email, "password": body.password},
+            )
+            async with pool.acquire() as connection:
+                already = await connection.fetchval("""
+                    SELECT EXISTS(SELECT 1 FROM public.mnfg_domain_accounts
+                                  WHERE domain='audio' AND auth_user_id=$1)
+                """, uuid.UUID(auth_user_id))
+            if already:
+                raise HTTPException(status_code=409, detail="এই Audio Account আগে থেকেই আছে। Audio Login করুন।")
+        else:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="এই Gmail দিয়ে আগে থেকেই অ্যাকাউন্ট আছে। Login করুন।",
+                detail="এই Gmail দিয়ে আগে থেকেই Home Account আছে। Login করুন।",
             )
-        auth_user_id = str(existing_user["id"])
-        try:
-            # The mailbox OTP was verified, so restore the password submitted
-            # for this still-pending registration before completing its session.
-            await supabase_request(
-                http,
-                settings,
-                "PUT",
-                f"/auth/v1/admin/users/{quote(auth_user_id, safe='')}",
-                admin=True,
-                json_body={"password": body.password},
-            )
-        except HTTPException as exc:
-            logger.error(
-                "Registration retry password finalization failed: status=%s email=%s detail=%s",
-                exc.status_code,
-                email,
-                str(exc.detail)[:1000],
-            )
-            raise
         user_id = auth_user_id
     else:
         try:
@@ -1537,9 +1556,18 @@ async def register(
             detail="Supabase Auth user তৈরি হয়েছে বলে response দিয়েছে, কিন্তু auth.users-এ record পাওয়া যায়নি।",
         )
 
-    session_id = await create_application_session(pool, str(user_id))
+    account_id = await ensure_domain_account(pool, str(user_id), body.domain)
+    audio_invite_account_created = False
+    if body.domain == "home" and invite_valid:
+        await ensure_domain_account(pool, str(user_id), "audio")
+        audio_invite_account_created = True
+    session_id = await create_application_session(pool, str(user_id), body.domain)
+    audio_session_id = (
+        await create_application_session(pool, str(user_id), "audio")
+        if audio_invite_account_created else None
+    )
 
-    # Consume the OTP only after the Auth user and application session exist.
+    # Consume the OTP only after the domain account(s) and application session(s) exist.
     async with pool.acquire() as connection:
         async with connection.transaction():
             consumed = await connection.fetchrow(
@@ -1568,19 +1596,31 @@ async def register(
                     """,
                     uuid.UUID(session_id),
                 )
+                if audio_session_id:
+                    await connection.execute("""
+                        UPDATE public.mnfg_auth_sessions
+                        SET revoked_at=NOW(), revocation_reason='security_action'
+                        WHERE id=$1 AND revoked_at IS NULL
+                    """, uuid.UUID(audio_session_id))
                 raise HTTPException(
                     status_code=status.HTTP_409_CONFLICT,
                     detail="Registration OTP ইতিমধ্যে ব্যবহার হয়েছে অথবা মেয়াদ শেষ। আবার OTP নিন।",
                 )
 
-    set_auth_cookie(response, settings, session_id)
+    set_auth_cookie(response, settings, session_id, body.domain)
+    if audio_session_id:
+        set_auth_cookie(response, settings, audio_session_id, "audio")
 
     return {
         "message": "Registration সফল হয়েছে।",
+        "domain": body.domain,
+        "audio_account_created": body.domain == "audio" or audio_invite_account_created,
+        "account_id": account_id,
         "profile_complete": False,
-        "redirectUrl": "account-complete.html",
+        "redirectUrl": "account-complete.html?domain=audio" if body.domain == "audio" else "account-complete.html",
         "user": {
             "id": user_id,
+            "account_id": account_id,
             "email": email,
             "full_name": body.full_name,
         },
@@ -1597,6 +1637,7 @@ async def login(
 ):
     email = normalize_email(body.email)
     http = get_http(request)
+    domain = body.domain
 
     # Supabase verifies the password. Its short-lived JWT is not used as the
     # MNFG browser session; MNFG creates its own persistent DB-backed session.
