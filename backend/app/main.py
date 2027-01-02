@@ -167,11 +167,14 @@ class RegisterRequest(BaseModel):
     password: str = Field(min_length=6, max_length=128)
     full_name: str | None = Field(default=None, max_length=120)
     address: str | None = Field(default=None, max_length=300)
+    domain: Literal["home", "audio"] = "home"
+    invite_guest_token: str | None = Field(default=None, max_length=256)
 
 
 class LoginRequest(BaseModel):
     email: str = Field(min_length=6, max_length=254)
     password: str = Field(min_length=1, max_length=128)
+    domain: Literal["home", "audio"] = "home"
 
 
 class AccountCompletionRequest(BaseModel):
@@ -207,6 +210,14 @@ class RenameContactRequest(BaseModel):
 
 class FriendRequestCreateRequest(BaseModel):
     recipient_user_id: str = Field(min_length=36, max_length=36)
+
+
+class InviteRedeemRequest(BaseModel):
+    invite_code: str = Field(min_length=30, max_length=120)
+
+
+class InviteGuestRequest(BaseModel):
+    guest_token: str = Field(min_length=30, max_length=120)
 
 
 class ResetPasswordRequest(BaseModel):
@@ -285,9 +296,10 @@ def verify_signed_session_id(settings: Settings, cookie_value: str | None) -> st
         return None
 
 
-def set_auth_cookie(response: Response, settings: Settings, session_id: str) -> None:
+def set_auth_cookie(response: Response, settings: Settings, session_id: str, domain: str = "home") -> None:
+    cookie_name = "mnfg_audio_session" if domain == "audio" else "mnfg_home_session"
     response.set_cookie(
-        key=settings.session_cookie_name,
+        key=cookie_name,
         value=sign_session_id(settings, session_id),
         expires=COOKIE_EXPIRES,
         httponly=True,
@@ -626,6 +638,8 @@ async def latest_verified_otp(
 class CurrentSession:
     session_id: str
     user_id: str
+    domain: str
+    account_id: str
 
 
 async def get_current_session(
@@ -633,35 +647,38 @@ async def get_current_session(
     settings: Annotated[Settings, Depends(get_app_settings)],
     pool: Annotated[asyncpg.Pool, Depends(get_pool)],
 ) -> CurrentSession:
-    cookie_value = request.cookies.get(settings.session_cookie_name)
+    domain = request_account_domain(request)
+    cookie_name = "mnfg_audio_session" if domain == "audio" else "mnfg_home_session"
+    cookie_value = request.cookies.get(cookie_name)
+    # Backward compatibility: the former shared cookie is accepted for Home only.
+    if domain == "home" and not cookie_value:
+        cookie_value = request.cookies.get(settings.session_cookie_name)
     session_id = verify_signed_session_id(settings, cookie_value)
     if not session_id:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Login required.",
-        )
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Login required.")
 
     async with pool.acquire() as connection:
         row = await connection.fetchrow(
             """
-            SELECT id, user_id
+            SELECT id, user_id, domain, domain_account_id
             FROM public.mnfg_auth_sessions
-            WHERE id = $1
-              AND revoked_at IS NULL
+            WHERE id = $1 AND domain = $2 AND revoked_at IS NULL
             LIMIT 1
             """,
-            uuid.UUID(session_id),
+            uuid.UUID(session_id), domain,
         )
 
-    if not row:
+    if not row or not row["domain_account_id"]:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Session is not active. Please log in again.",
+            detail="এই Section-এর আলাদা Account দিয়ে Login করুন।",
         )
 
     return CurrentSession(
         session_id=str(row["id"]),
         user_id=str(row["user_id"]),
+        domain=str(row["domain"]),
+        account_id=str(row["domain_account_id"]),
     )
 
 
@@ -701,14 +718,12 @@ def account_profile_complete(metadata: dict | None) -> bool:
 async def get_completed_session(
     request: Request,
     current: Annotated[CurrentSession, Depends(get_current_session)],
-    settings: Annotated[Settings, Depends(get_app_settings)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
 ) -> CurrentSession:
-    user = await fetch_auth_user(request, settings, current.user_id)
-    metadata = user.get("user_metadata") or {}
-    if not account_profile_complete(metadata):
+    if not await domain_profile_complete(pool, current.account_id):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Account Complete না করা পর্যন্ত এই অংশে প্রবেশ করা যাবে না।",
+            detail="এই Section-এর Account Profile Complete করুন।",
         )
     return current
 
@@ -716,42 +731,34 @@ async def get_completed_session(
 async def create_application_session(
     pool: asyncpg.Pool,
     user_id: str,
+    domain: str = "home",
 ) -> str:
     session_id = uuid.uuid4()
-    # device_hash remains a required unique identifier in the existing Phase-1
-    # table. It is random per session and is NOT used as a device lock.
     device_hash = hashlib.sha256(secrets.token_bytes(32)).hexdigest()
-
     async with pool.acquire() as connection:
         async with connection.transaction():
-            auth_user = await connection.fetchrow(
+            account = await connection.fetchrow(
                 """
-                SELECT id
-                FROM auth.users
-                WHERE id = $1
+                SELECT id FROM public.mnfg_domain_accounts
+                WHERE domain=$1 AND auth_user_id=$2
                 LIMIT 1
                 """,
-                uuid.UUID(user_id),
+                domain, uuid.UUID(user_id),
             )
-            if not auth_user:
-                logger.error(
-                    "Cannot create application session: Auth user row is missing (user_id=%s).",
-                    user_id,
-                )
+            if not account:
                 raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail="Supabase Auth user record was not found; session was not created.",
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail=("এই Audio Account এখনো তৈরি হয়নি। Audio Account Registration করুন।"
+                            if domain == "audio" else "Home Account পাওয়া যায়নি।"),
                 )
             await connection.execute(
                 """
                 INSERT INTO public.mnfg_auth_sessions
-                    (id, user_id, device_hash, created_at, last_seen_at, expires_at)
-                VALUES
-                    ($1, $2, $3, NOW(), NOW(), 'infinity'::timestamptz)
+                    (id, user_id, domain, domain_account_id, device_hash,
+                     created_at, last_seen_at, expires_at)
+                VALUES ($1, $2, $3, $4, $5, NOW(), NOW(), 'infinity'::timestamptz)
                 """,
-                session_id,
-                uuid.UUID(user_id),
-                device_hash,
+                session_id, uuid.UUID(user_id), domain, account["id"], device_hash,
             )
     return str(session_id)
 
@@ -892,6 +899,223 @@ async def ensure_post_images_bucket(http: httpx.AsyncClient, settings: Settings)
         )
 
 
+async def ensure_domain_account_tables(pool: asyncpg.Pool) -> None:
+    """
+    Add independent Home/Audio account identities without rewriting or deleting
+    legacy Auth users, posts, friendships, conversations, messages, or calls.
+    Existing Audio records stay attached to their original Auth principal and
+    receive a separate Audio account mapping.
+    """
+    test_ids = (
+        uuid.UUID("4a0caa58-7c6e-460f-a6f5-d345f330e6af"),
+        uuid.UUID("835f36a1-0e37-4b60-a38d-cd63b749fd23"),
+    )
+    async with pool.acquire() as connection:
+        await connection.execute("""
+            CREATE TABLE IF NOT EXISTS public.mnfg_domain_accounts (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                domain TEXT NOT NULL CHECK (domain IN ('home','audio')),
+                auth_user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+                is_test_account BOOLEAN NOT NULL DEFAULT FALSE,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                UNIQUE(domain, auth_user_id)
+            )
+        """)
+        await connection.execute("""
+            CREATE TABLE IF NOT EXISTS public.mnfg_domain_profiles (
+                account_id UUID PRIMARY KEY REFERENCES public.mnfg_domain_accounts(id) ON DELETE CASCADE,
+                full_name TEXT NOT NULL DEFAULT '',
+                phone_number TEXT NOT NULL DEFAULT '',
+                country TEXT NOT NULL DEFAULT '',
+                district TEXT NOT NULL DEFAULT '',
+                birthdate TEXT NOT NULL DEFAULT '',
+                gender TEXT NOT NULL DEFAULT '',
+                address TEXT NOT NULL DEFAULT '',
+                profile_photo TEXT NOT NULL DEFAULT '',
+                profile_complete BOOLEAN NOT NULL DEFAULT FALSE,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        """)
+        await connection.execute("""
+            ALTER TABLE public.mnfg_auth_sessions
+            ADD COLUMN IF NOT EXISTS domain TEXT NOT NULL DEFAULT 'home'
+        """)
+        await connection.execute("""
+            ALTER TABLE public.mnfg_auth_sessions
+            ADD COLUMN IF NOT EXISTS domain_account_id UUID
+        """)
+        await connection.execute("""
+            INSERT INTO public.mnfg_domain_accounts(domain, auth_user_id, is_test_account)
+            SELECT 'home', u.id, u.id = ANY($1::uuid[])
+            FROM auth.users u
+            ON CONFLICT(domain, auth_user_id) DO UPDATE
+            SET is_test_account = public.mnfg_domain_accounts.is_test_account OR EXCLUDED.is_test_account
+        """, list(test_ids))
+        await connection.execute("""
+            INSERT INTO public.mnfg_domain_accounts(domain, auth_user_id, is_test_account)
+            SELECT 'audio', legacy.user_id, legacy.user_id = ANY($1::uuid[])
+            FROM (
+                SELECT id AS user_id FROM auth.users WHERE id = ANY($1::uuid[])
+                UNION SELECT user_id FROM public.mnfg_conversation_members
+                UNION SELECT sender_id FROM public.mnfg_messages
+                UNION SELECT caller_id FROM public.mnfg_calls
+                UNION SELECT callee_id FROM public.mnfg_calls
+                UNION SELECT sender_id FROM public.mnfg_voice_messages
+                UNION SELECT owner_id FROM public.mnfg_saved_contacts
+                UNION SELECT contact_user_id FROM public.mnfg_saved_contacts
+                UNION SELECT sender_id FROM public.mnfg_audio_messages
+                UNION SELECT recipient_id FROM public.mnfg_audio_messages
+                UNION SELECT caller_id FROM public.mnfg_audio_calls
+                UNION SELECT callee_id FROM public.mnfg_audio_calls
+            ) AS legacy
+            JOIN auth.users u ON u.id = legacy.user_id
+            ON CONFLICT(domain, auth_user_id) DO UPDATE
+            SET is_test_account = public.mnfg_domain_accounts.is_test_account OR EXCLUDED.is_test_account
+        """, list(test_ids))
+        await connection.execute("""
+            INSERT INTO public.mnfg_domain_profiles
+                (account_id, full_name, phone_number, country, district, birthdate,
+                 gender, address, profile_photo, profile_complete)
+            SELECT a.id,
+                   COALESCE(u.raw_user_meta_data->>'full_name',''),
+                   COALESCE(u.raw_user_meta_data->>'phone_number',''),
+                   COALESCE(u.raw_user_meta_data->>'country',''),
+                   COALESCE(u.raw_user_meta_data->>'district',''),
+                   COALESCE(u.raw_user_meta_data->>'birthdate',''),
+                   COALESCE(u.raw_user_meta_data->>'gender',''),
+                   COALESCE(u.raw_user_meta_data->>'address',''),
+                   COALESCE(u.raw_user_meta_data->>'profile_photo',''),
+                   (
+                     COALESCE(u.raw_user_meta_data->>'full_name','') <> '' AND
+                     COALESCE(u.raw_user_meta_data->>'phone_number','') <> '' AND
+                     COALESCE(u.raw_user_meta_data->>'country','') <> '' AND
+                     COALESCE(u.raw_user_meta_data->>'district','') <> '' AND
+                     COALESCE(u.raw_user_meta_data->>'birthdate','') <> '' AND
+                     COALESCE(u.raw_user_meta_data->>'gender','') <> '' AND
+                     COALESCE(u.raw_user_meta_data->>'address','') <> ''
+                   )
+            FROM public.mnfg_domain_accounts a
+            JOIN auth.users u ON u.id = a.auth_user_id
+            ON CONFLICT(account_id) DO NOTHING
+        """)
+        await connection.execute("""
+            UPDATE public.mnfg_auth_sessions s
+            SET domain = COALESCE(NULLIF(s.domain,''),'home'),
+                domain_account_id = a.id
+            FROM public.mnfg_domain_accounts a
+            WHERE a.domain = 'home'
+              AND a.auth_user_id = s.user_id
+              AND s.domain_account_id IS NULL
+        """)
+        await connection.execute("""
+            DO $migration$
+            BEGIN
+                IF NOT EXISTS (
+                    SELECT 1 FROM pg_constraint
+                    WHERE conname = 'mnfg_auth_sessions_domain_check'
+                      AND conrelid = 'public.mnfg_auth_sessions'::regclass
+                ) THEN
+                    ALTER TABLE public.mnfg_auth_sessions
+                    ADD CONSTRAINT mnfg_auth_sessions_domain_check
+                    CHECK (domain IN ('home','audio'));
+                END IF;
+                IF NOT EXISTS (
+                    SELECT 1 FROM pg_constraint
+                    WHERE conname = 'mnfg_auth_sessions_domain_account_fkey'
+                      AND conrelid = 'public.mnfg_auth_sessions'::regclass
+                ) THEN
+                    ALTER TABLE public.mnfg_auth_sessions
+                    ADD CONSTRAINT mnfg_auth_sessions_domain_account_fkey
+                    FOREIGN KEY (domain_account_id)
+                    REFERENCES public.mnfg_domain_accounts(id) ON DELETE CASCADE;
+                END IF;
+            END
+            $migration$;
+        """)
+        await connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_mnfg_domain_accounts_auth
+            ON public.mnfg_domain_accounts(domain, auth_user_id)
+        """)
+        await connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_mnfg_auth_sessions_domain
+            ON public.mnfg_auth_sessions(domain, domain_account_id, revoked_at)
+        """)
+
+
+async def ensure_domain_account(
+    pool: asyncpg.Pool,
+    auth_user_id: str,
+    domain: str,
+) -> str:
+    if domain not in {"home", "audio"}:
+        raise HTTPException(status_code=400, detail="Invalid account section.")
+    account_id = None
+    async with pool.acquire() as connection:
+        async with connection.transaction():
+            row = await connection.fetchrow("""
+                INSERT INTO public.mnfg_domain_accounts(domain, auth_user_id)
+                VALUES ($1, $2)
+                ON CONFLICT(domain, auth_user_id) DO UPDATE SET auth_user_id=EXCLUDED.auth_user_id
+                RETURNING id
+            """, domain, uuid.UUID(auth_user_id))
+            account_id = str(row["id"])
+            await connection.execute("""
+                INSERT INTO public.mnfg_domain_profiles(account_id)
+                VALUES ($1)
+                ON CONFLICT(account_id) DO NOTHING
+            """, uuid.UUID(account_id))
+    return account_id
+
+
+async def domain_profile_complete(pool: asyncpg.Pool, account_id: str) -> bool:
+    async with pool.acquire() as connection:
+        return bool(await connection.fetchval(
+            "SELECT profile_complete FROM public.mnfg_domain_profiles WHERE account_id=$1",
+            uuid.UUID(account_id),
+        ))
+
+
+def request_account_domain(request: Request) -> str:
+    path = request.url.path
+    if path.startswith(("/audio/", "/friends/", "/contacts/")) or path == "/invites/claim":
+        return "audio"
+    if path in {"/auth/me", "/account/me", "/account/complete",
+                "/account/profile-name", "/account/profile-photo",
+                "/auth/heartbeat", "/auth/logout"}:
+        requested = request.query_params.get("domain", "home").strip().lower()
+        return requested if requested in {"home", "audio"} else "home"
+    return "home"
+
+
+async def ensure_invite_tables(pool: asyncpg.Pool) -> None:
+    async with pool.acquire() as connection:
+        await connection.execute("""
+            CREATE TABLE IF NOT EXISTS public.mnfg_invite_links (
+                id uuid PRIMARY KEY,
+                code_hash text NOT NULL UNIQUE,
+                inviter_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+                created_at timestamptz NOT NULL DEFAULT NOW(),
+                expires_at timestamptz NOT NULL,
+                revoked_at timestamptz,
+                redeemed_at timestamptz,
+                guest_token_hash text UNIQUE,
+                guest_expires_at timestamptz,
+                claimed_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+                claimed_at timestamptz
+            )
+        """)
+        await connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_mnfg_invite_links_inviter
+            ON public.mnfg_invite_links(inviter_id, created_at DESC)
+        """)
+        await connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_mnfg_invite_links_guest_expiry
+            ON public.mnfg_invite_links(guest_token_hash, guest_expires_at)
+        """)
+        await connection.execute("ALTER TABLE public.mnfg_invite_links ENABLE ROW LEVEL SECURITY")
+        await connection.execute("REVOKE ALL ON TABLE public.mnfg_invite_links FROM anon, authenticated")
+
+
 # ---------------------------------------------------------------------------
 # FastAPI lifecycle and app
 # --------------------------------------------------------------------------------------
@@ -915,6 +1139,8 @@ async def lifespan(app: FastAPI):
 
     try:
         await create_otp_table(pool)
+        await ensure_domain_account_tables(pool)
+        await ensure_invite_tables(pool)
         await ensure_call_type_column(pool)
         await ensure_translation_tables(pool)
         await ensure_post_images_bucket(http, settings)
@@ -1197,10 +1423,23 @@ async def register(
             )
 
     http = get_http(request)
+    invite_valid = False
+    if body.invite_guest_token:
+        token_hash = hashlib.sha256(body.invite_guest_token.encode("utf-8")).hexdigest()
+        async with pool.acquire() as connection:
+            invite_valid = bool(await connection.fetchval("""
+                SELECT EXISTS(
+                    SELECT 1 FROM public.mnfg_invite_links
+                    WHERE guest_token_hash=$1
+                      AND revoked_at IS NULL
+                      AND guest_expires_at > NOW()
+                )
+            """, token_hash))
+        if not invite_valid:
+            raise HTTPException(status_code=410, detail="ইনভাইট লিংকটি আর ব্যবহারযোগ্য নয়। নতুন Invite Link নিন।")
 
-    # Recover an interrupted registration safely: if this same verified OTP
-    # was used to create the Auth user moments earlier with matching metadata,
-    # finish that registration instead of attempting a duplicate user create.
+    # Recover interrupted registration, or attach a separately registered
+    # Audio identity to an existing Home Auth principal after password proof.
     async with pool.acquire() as connection:
         existing_user = await connection.fetchrow(
             """
@@ -1219,31 +1458,37 @@ async def register(
             and existing_metadata.get("full_name") == body.full_name
             and existing_metadata.get("address") == body.address
         )
-        if not same_pending_registration:
+        auth_user_id = str(existing_user["id"])
+        if same_pending_registration:
+            try:
+                await supabase_request(
+                    http, settings, "PUT",
+                    f"/auth/v1/admin/users/{quote(auth_user_id, safe='')}",
+                    admin=True, json_body={"password": body.password},
+                )
+            except HTTPException as exc:
+                logger.error("Registration retry password finalization failed: status=%s detail=%s",
+                             exc.status_code, str(exc.detail)[:1000])
+                raise
+        elif body.domain == "audio":
+            # Audio identity registration may be separate from an existing Home
+            # identity. Verify the existing credential; do not create/merge Auth users.
+            await supabase_request(
+                http, settings, "POST", "/auth/v1/token?grant_type=password",
+                json_body={"email": email, "password": body.password},
+            )
+            async with pool.acquire() as connection:
+                already = await connection.fetchval("""
+                    SELECT EXISTS(SELECT 1 FROM public.mnfg_domain_accounts
+                                  WHERE domain='audio' AND auth_user_id=$1)
+                """, uuid.UUID(auth_user_id))
+            if already:
+                raise HTTPException(status_code=409, detail="এই Audio Account আগে থেকেই আছে। Audio Login করুন।")
+        else:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="এই Gmail দিয়ে আগে থেকেই অ্যাকাউন্ট আছে। Login করুন।",
+                detail="এই Gmail দিয়ে আগে থেকেই Home Account আছে। Login করুন।",
             )
-        auth_user_id = str(existing_user["id"])
-        try:
-            # The mailbox OTP was verified, so restore the password submitted
-            # for this still-pending registration before completing its session.
-            await supabase_request(
-                http,
-                settings,
-                "PUT",
-                f"/auth/v1/admin/users/{quote(auth_user_id, safe='')}",
-                admin=True,
-                json_body={"password": body.password},
-            )
-        except HTTPException as exc:
-            logger.error(
-                "Registration retry password finalization failed: status=%s email=%s detail=%s",
-                exc.status_code,
-                email,
-                str(exc.detail)[:1000],
-            )
-            raise
         user_id = auth_user_id
     else:
         try:
@@ -1311,9 +1556,18 @@ async def register(
             detail="Supabase Auth user তৈরি হয়েছে বলে response দিয়েছে, কিন্তু auth.users-এ record পাওয়া যায়নি।",
         )
 
-    session_id = await create_application_session(pool, str(user_id))
+    account_id = await ensure_domain_account(pool, str(user_id), body.domain)
+    audio_invite_account_created = False
+    if body.domain == "home" and invite_valid:
+        await ensure_domain_account(pool, str(user_id), "audio")
+        audio_invite_account_created = True
+    session_id = await create_application_session(pool, str(user_id), body.domain)
+    audio_session_id = (
+        await create_application_session(pool, str(user_id), "audio")
+        if audio_invite_account_created else None
+    )
 
-    # Consume the OTP only after the Auth user and application session exist.
+    # Consume the OTP only after the domain account(s) and application session(s) exist.
     async with pool.acquire() as connection:
         async with connection.transaction():
             consumed = await connection.fetchrow(
@@ -1342,19 +1596,31 @@ async def register(
                     """,
                     uuid.UUID(session_id),
                 )
+                if audio_session_id:
+                    await connection.execute("""
+                        UPDATE public.mnfg_auth_sessions
+                        SET revoked_at=NOW(), revocation_reason='security_action'
+                        WHERE id=$1 AND revoked_at IS NULL
+                    """, uuid.UUID(audio_session_id))
                 raise HTTPException(
                     status_code=status.HTTP_409_CONFLICT,
                     detail="Registration OTP ইতিমধ্যে ব্যবহার হয়েছে অথবা মেয়াদ শেষ। আবার OTP নিন।",
                 )
 
-    set_auth_cookie(response, settings, session_id)
+    set_auth_cookie(response, settings, session_id, body.domain)
+    if audio_session_id:
+        set_auth_cookie(response, settings, audio_session_id, "audio")
 
     return {
         "message": "Registration সফল হয়েছে।",
+        "domain": body.domain,
+        "audio_account_created": body.domain == "audio" or audio_invite_account_created,
+        "account_id": account_id,
         "profile_complete": False,
-        "redirectUrl": "account-complete.html",
+        "redirectUrl": "account-complete.html?domain=audio" if body.domain == "audio" else "account-complete.html",
         "user": {
             "id": user_id,
+            "account_id": account_id,
             "email": email,
             "full_name": body.full_name,
         },
@@ -1371,6 +1637,7 @@ async def login(
 ):
     email = normalize_email(body.email)
     http = get_http(request)
+    domain = body.domain
 
     # Supabase verifies the password. Its short-lived JWT is not used as the
     # MNFG browser session; MNFG creates its own persistent DB-backed session.
@@ -1390,17 +1657,20 @@ async def login(
             detail="ইমেইল অথবা পাসওয়ার্ড সঠিক নয়।",
         )
 
-    session_id = await create_application_session(pool, user_id)
-    set_auth_cookie(response, settings, session_id)
-
-    metadata = user.get("user_metadata") or {}
-    profile_complete = account_profile_complete(metadata)
+    domain = body.domain
+    session_id = await create_application_session(pool, user_id, domain)
+    set_auth_cookie(response, settings, session_id, domain)
+    account_id = await ensure_domain_account(pool, user_id, domain)
+    profile_complete = await domain_profile_complete(pool, account_id)
     return {
         "message": "Login সফল হয়েছে।",
+        "domain": domain,
         "profile_complete": profile_complete,
-        "redirectUrl": "home.html" if profile_complete else "account-complete.html",
+        "redirectUrl": ("audio.html" if domain == "audio" else "home.html") if profile_complete
+                       else ("account-complete.html?domain=audio" if domain == "audio" else "account-complete.html"),
         "user": {
             "id": user_id,
+            "account_id": account_id,
             "email": user.get("email", email),
             "profile_complete": profile_complete,
         },
@@ -1421,15 +1691,24 @@ async def me(
         f"/auth/v1/admin/users/{quote(current.user_id, safe='')}",
         admin=True,
     )
-    metadata = user.get("user_metadata") or {}
+    async with request.app.state.pool.acquire() as connection:
+        profile = await connection.fetchrow(
+            "SELECT full_name, profile_photo, profile_complete FROM public.mnfg_domain_profiles WHERE account_id=$1",
+            uuid.UUID(current.account_id),
+        )
     return {
         "authenticated": True,
-        "profile_complete": account_profile_complete(metadata),
+        "domain": current.domain,
+        "account_id": current.account_id,
+        "profile_complete": bool(profile["profile_complete"]) if profile else False,
         "user": {
             "id": user.get("id", current.user_id),
+            "account_id": current.account_id,
+            "full_name": profile["full_name"] if profile else "",
+            "profile_photo": profile["profile_photo"] if profile else "",
             "email": user.get("email"),
         },
-        "session": {"id": current.session_id},
+        "session": {"id": current.session_id, "domain": current.domain},
     }
 
 
@@ -1438,23 +1717,32 @@ async def account_me(
     request: Request,
     current: Annotated[CurrentSession, Depends(get_current_session)],
     settings: Annotated[Settings, Depends(get_app_settings)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
 ):
     user = await fetch_auth_user(request, settings, current.user_id)
-    metadata = user.get("user_metadata") or {}
+    async with pool.acquire() as connection:
+        profile = await connection.fetchrow(
+            "SELECT * FROM public.mnfg_domain_profiles WHERE account_id=$1",
+            uuid.UUID(current.account_id),
+        )
+    p = dict(profile) if profile else {}
     return {
-        "profile_complete": account_profile_complete(metadata),
+        "domain": current.domain,
+        "account_id": current.account_id,
+        "profile_complete": bool(p.get("profile_complete")),
         "profile": {
-            "id": current.user_id,
+            "id": current.account_id,
+            "auth_user_id": current.user_id,
             "email": user.get("email"),
-            "full_name": metadata.get("full_name", ""),
-            "phone_number": metadata.get("phone_number", ""),
-            "country": metadata.get("country", ""),
-            "district": metadata.get("district", ""),
-            "birthdate": metadata.get("birthdate", ""),
-            "gender": metadata.get("gender", ""),
-            "age": calculate_age(metadata.get("birthdate", "")),
-            "address": metadata.get("address", ""),
-            "profile_photo": metadata.get("profile_photo", ""),
+            "full_name": p.get("full_name", ""),
+            "phone_number": p.get("phone_number", ""),
+            "country": p.get("country", ""),
+            "district": p.get("district", ""),
+            "birthdate": p.get("birthdate", ""),
+            "gender": p.get("gender", ""),
+            "age": calculate_age(p.get("birthdate", "")),
+            "address": p.get("address", ""),
+            "profile_photo": p.get("profile_photo", ""),
         },
     }
 
@@ -1465,6 +1753,7 @@ async def account_complete(
     request: Request,
     current: Annotated[CurrentSession, Depends(get_current_session)],
     settings: Annotated[Settings, Depends(get_app_settings)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
 ):
     name = body.full_name.strip()
     phone = re.sub(r"[\s().-]", "", body.phone_number.strip())
@@ -1485,26 +1774,55 @@ async def account_complete(
     if photo and not re.fullmatch(r"data:image/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+", photo):
         raise HTTPException(status_code=422, detail="JPG, PNG অথবা WebP Profile Photo দিন।")
 
-    existing = await fetch_auth_user(request, settings, current.user_id)
-    metadata = existing.get("user_metadata") or {}
-    metadata.update({
-        "full_name": name,
-        "phone_number": phone,
-        "country": country,
-        "district": district,
-        "birthdate": birthdate,
-        "gender": gender,
-        "address": address,
+    profile_values = (name, phone, country, district, birthdate, gender, address, photo, uuid.UUID(current.account_id))
+    async with pool.acquire() as connection:
+        await connection.execute("""
+            UPDATE public.mnfg_domain_profiles
+            SET full_name=$1, phone_number=$2, country=$3, district=$4,
+                birthdate=$5, gender=$6, address=$7,
+                profile_photo=CASE WHEN $8='' THEN profile_photo ELSE $8 END,
+                profile_complete=TRUE, updated_at=NOW()
+            WHERE account_id=$9
+        """, *profile_values)
+
+        # An invite registration creates both identities. Copy the initial
+        # completed details once into its separate Audio profile; subsequent
+        # edits remain independent and never sync across sections.
+        if current.domain == "home":
+            await connection.execute("""
+                UPDATE public.mnfg_domain_profiles ap
+                SET full_name=$1, phone_number=$2, country=$3, district=$4,
+                    birthdate=$5, gender=$6, address=$7,
+                    profile_photo=CASE WHEN $8='' THEN ap.profile_photo ELSE $8 END,
+                    profile_complete=TRUE, updated_at=NOW()
+                FROM public.mnfg_domain_accounts aa
+                WHERE aa.id=ap.account_id AND aa.domain='audio'
+                  AND aa.auth_user_id=$9 AND ap.profile_complete=FALSE
+            """, *profile_values)
+
+    # Keep legacy Auth metadata aligned with Home only for backward compatibility.
+    # Audio profile edits never modify the Home identity or shared Auth metadata.
+    if current.domain == "home":
+        existing = await fetch_auth_user(request, settings, current.user_id)
+        metadata = existing.get("user_metadata") or {}
+        metadata.update({
+            "full_name": name, "phone_number": phone, "country": country,
+            "district": district, "birthdate": birthdate, "gender": gender,
+            "address": address, "profile_complete": True,
+        })
+        if photo:
+            metadata["profile_photo"] = photo
+        await supabase_request(
+            get_http(request), settings, "PUT",
+            f"/auth/v1/admin/users/{quote(current.user_id, safe='')}",
+            admin=True, json_body={"user_metadata": metadata},
+        )
+    return {
         "profile_complete": True,
-    })
-    if photo:
-        metadata["profile_photo"] = photo
-    await supabase_request(
-        get_http(request), settings, "PUT",
-        f"/auth/v1/admin/users/{quote(current.user_id, safe='')}",
-        admin=True, json_body={"user_metadata": metadata},
-    )
-    return {"profile_complete": True, "redirectUrl": "home.html", "message": "Account Complete সফল হয়েছে।"}
+        "domain": current.domain,
+        "redirectUrl": "audio.html" if current.domain == "audio" else "home.html",
+        "message": "Account Complete সফল হয়েছে।",
+    }
 
 
 @app.post("/account/profile-name")
@@ -1518,15 +1836,21 @@ async def update_profile_name(
     name = body.full_name.strip()
     if not name or len(name) > 120:
         raise HTTPException(status_code=422, detail="নাম ১ থেকে ১২০ অক্ষরের মধ্যে হতে হবে।")
-    existing = await fetch_auth_user(request, settings, current.user_id)
-    metadata = existing.get("user_metadata") or {}
-    metadata["full_name"] = name
-    await supabase_request(
-        get_http(request), settings, "PUT",
-        f"/auth/v1/admin/users/{quote(current.user_id, safe='')}",
-        admin=True, json_body={"user_metadata": metadata},
-    )
-    return {"updated": True, "full_name": name}
+    async with request.app.state.pool.acquire() as connection:
+        await connection.execute(
+            "UPDATE public.mnfg_domain_profiles SET full_name=$1, updated_at=NOW() WHERE account_id=$2",
+            name, uuid.UUID(current.account_id),
+        )
+    if current.domain == "home":
+        existing = await fetch_auth_user(request, settings, current.user_id)
+        metadata = existing.get("user_metadata") or {}
+        metadata["full_name"] = name
+        await supabase_request(
+            get_http(request), settings, "PUT",
+            f"/auth/v1/admin/users/{quote(current.user_id, safe='')}",
+            admin=True, json_body={"user_metadata": metadata},
+        )
+    return {"updated": True, "full_name": name, "domain": current.domain}
 
 
 @app.post("/account/profile-photo")
@@ -1539,15 +1863,21 @@ async def update_profile_photo(
     photo = body.profile_photo.strip()
     if not re.fullmatch(r"data:image/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+", photo):
         raise HTTPException(status_code=422, detail="JPG, PNG অথবা WebP Profile Photo দিন।")
-    existing = await fetch_auth_user(request, settings, current.user_id)
-    metadata = existing.get("user_metadata") or {}
-    metadata["profile_photo"] = photo
-    await supabase_request(
-        get_http(request), settings, "PUT",
-        f"/auth/v1/admin/users/{quote(current.user_id, safe='')}",
-        admin=True, json_body={"user_metadata": metadata},
-    )
-    return {"updated": True, "profile_photo": photo}
+    async with request.app.state.pool.acquire() as connection:
+        await connection.execute(
+            "UPDATE public.mnfg_domain_profiles SET profile_photo=$1, updated_at=NOW() WHERE account_id=$2",
+            photo, uuid.UUID(current.account_id),
+        )
+    if current.domain == "home":
+        existing = await fetch_auth_user(request, settings, current.user_id)
+        metadata = existing.get("user_metadata") or {}
+        metadata["profile_photo"] = photo
+        await supabase_request(
+            get_http(request), settings, "PUT",
+            f"/auth/v1/admin/users/{quote(current.user_id, safe='')}",
+            admin=True, json_body={"user_metadata": metadata},
+        )
+    return {"updated": True, "profile_photo": photo, "domain": current.domain}
 
 
 @app.get("/profiles/{user_id}")
@@ -1556,28 +1886,30 @@ async def get_profile(
     request: Request,
     current: Annotated[CurrentSession, Depends(get_completed_session)],
     settings: Annotated[Settings, Depends(get_app_settings)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
 ):
-    user = await fetch_auth_user(request, settings, user_id)
-    metadata = user.get("user_metadata") or {}
-    if not account_profile_complete(metadata):
+    try:
+        auth_uuid = uuid.UUID(user_id)
+    except ValueError:
         raise HTTPException(status_code=404, detail="Profile পাওয়া যায়নি।")
-    public_profile = {
-        "id": user.get("id", user_id),
-        "full_name": metadata.get("full_name", ""),
-        "profile_photo": metadata.get("profile_photo", ""),
-    }
-    if user_id == current.user_id:
-        public_profile.update({
-            "email": user.get("email"),
-            "phone_number": metadata.get("phone_number", ""),
-            "country": metadata.get("country", ""),
-            "district": metadata.get("district", ""),
-            "birthdate": metadata.get("birthdate", ""),
-            "gender": metadata.get("gender", ""),
-            "age": calculate_age(metadata.get("birthdate", "")),
-            "address": metadata.get("address", ""),
-        })
-    return {"profile": public_profile}
+    async with pool.acquire() as connection:
+        row = await connection.fetchrow("""
+            SELECT a.id AS account_id, p.full_name, p.profile_photo, p.profile_complete
+            FROM public.mnfg_domain_accounts a
+            JOIN public.mnfg_domain_profiles p ON p.account_id=a.id
+            WHERE a.domain=$1 AND a.auth_user_id=$2
+            LIMIT 1
+        """, current.domain, auth_uuid)
+    if not row or not row["profile_complete"]:
+        raise HTTPException(status_code=404, detail="এই Section-এর Profile পাওয়া যায়নি।")
+    # Public profiles expose only the display name and profile photo.
+    return {"profile": {
+        "id": str(auth_uuid),
+        "account_id": str(row["account_id"]),
+        "domain": current.domain,
+        "full_name": row["full_name"],
+        "profile_photo": row["profile_photo"],
+    }}
 
 
 def _country_region(value: str) -> str | None:
@@ -1621,6 +1953,158 @@ def _stored_phone_e164(phone: str, country: str) -> str | None:
     except phonenumbers.NumberParseException:
         return None
     return None
+
+
+@app.post("/contacts/invite-link")
+async def create_contact_invite_link(
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    code = secrets.token_urlsafe(32)
+    code_hash = hashlib.sha256(code.encode("utf-8")).hexdigest()
+    invite_id = uuid.uuid4()
+    inviter_id = uuid.UUID(current.user_id)
+    async with pool.acquire() as connection:
+        async with connection.transaction():
+            # Keep only one active invite per inviter; this also invalidates any
+            # guest sessions created from the inviter's previous link.
+            await connection.execute(
+                "UPDATE public.mnfg_invite_links SET revoked_at=NOW() WHERE inviter_id=$1 AND revoked_at IS NULL",
+                inviter_id,
+            )
+            row = await connection.fetchrow("""
+                INSERT INTO public.mnfg_invite_links
+                    (id, code_hash, inviter_id, expires_at)
+                VALUES ($1, $2, $3, NOW() + interval '7 days')
+                RETURNING expires_at
+            """, invite_id, code_hash, inviter_id)
+    invite_url = "https://justmnfg.github.io/mnfg-app/home.html?invite=" + code
+    return {"invite_url": invite_url, "expires_at": row["expires_at"].isoformat(), "single_use": True}
+
+
+@app.post("/contacts/invite-link/revoke")
+async def revoke_contact_invite_link(
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    async with pool.acquire() as connection:
+        result = await connection.execute(
+            "UPDATE public.mnfg_invite_links SET revoked_at=NOW() WHERE inviter_id=$1 AND revoked_at IS NULL",
+            uuid.UUID(current.user_id),
+        )
+    return {"revoked": not result.endswith(" 0")}
+
+
+@app.post("/invites/redeem")
+async def redeem_contact_invite(
+    body: InviteRedeemRequest,
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    code_hash = hashlib.sha256(body.invite_code.encode("utf-8")).hexdigest()
+    guest_token = secrets.token_urlsafe(32)
+    guest_token_hash = hashlib.sha256(guest_token.encode("utf-8")).hexdigest()
+    async with pool.acquire() as connection:
+        async with connection.transaction():
+            row = await connection.fetchrow("""
+                UPDATE public.mnfg_invite_links
+                SET redeemed_at=NOW(),
+                    guest_token_hash=$2,
+                    guest_expires_at=LEAST(expires_at, NOW() + interval '7 days')
+                WHERE code_hash=$1
+                  AND revoked_at IS NULL
+                  AND redeemed_at IS NULL
+                  AND expires_at > NOW()
+                RETURNING inviter_id, guest_expires_at
+            """, code_hash, guest_token_hash)
+            if not row:
+                raise HTTPException(status_code=410, detail="ইনভাইট লিংকটি মেয়াদোত্তীর্ণ, বাতিল অথবা আগে ব্যবহার করা হয়েছে।")
+            inviter = await connection.fetchrow(
+                "SELECT raw_user_meta_data FROM auth.users WHERE id=$1",
+                row["inviter_id"],
+            )
+    metadata = inviter["raw_user_meta_data"] if inviter else {}
+    if isinstance(metadata, str):
+        try: metadata = json.loads(metadata)
+        except ValueError: metadata = {}
+    if not isinstance(metadata, dict) or not metadata.get("full_name"):
+        raise HTTPException(status_code=410, detail="আমন্ত্রণকারীর Account এখন পাওয়া যাচ্ছে না।")
+    return {
+        "guest_token": guest_token,
+        "expires_at": row["guest_expires_at"].isoformat(),
+        "inviter": {
+            "full_name": str(metadata.get("full_name") or "MNFG User")[:120],
+            "profile_photo": str(metadata.get("profile_photo") or "")[:2000],
+        },
+    }
+
+
+@app.post("/invites/guest")
+async def get_invite_guest_home(
+    body: InviteGuestRequest,
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    token_hash = hashlib.sha256(body.guest_token.encode("utf-8")).hexdigest()
+    async with pool.acquire() as connection:
+        row = await connection.fetchrow("""
+            SELECT u.raw_user_meta_data, l.guest_expires_at
+            FROM public.mnfg_invite_links l
+            JOIN auth.users u ON u.id=l.inviter_id
+            WHERE l.guest_token_hash=$1
+              AND l.revoked_at IS NULL
+              AND l.guest_expires_at > NOW()
+        """, token_hash)
+    if not row:
+        raise HTTPException(status_code=410, detail="অতিথি সেশনটির মেয়াদ শেষ হয়েছে অথবা ইনভাইট বাতিল করা হয়েছে।")
+    metadata = row["raw_user_meta_data"] or {}
+    if isinstance(metadata, str):
+        try: metadata = json.loads(metadata)
+        except ValueError: metadata = {}
+    return {
+        "inviter": {
+            "full_name": str(metadata.get("full_name") or "MNFG User")[:120],
+            "profile_photo": str(metadata.get("profile_photo") or "")[:2000],
+        },
+        "expires_at": row["guest_expires_at"].isoformat(),
+    }
+
+
+@app.post("/invites/claim")
+async def claim_invite_after_registration(
+    body: InviteGuestRequest,
+    current: Annotated[CurrentSession, Depends(get_completed_session)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
+):
+    token_hash = hashlib.sha256(body.guest_token.encode("utf-8")).hexdigest()
+    user_id = uuid.UUID(current.user_id)
+    async with pool.acquire() as connection:
+        row = await connection.fetchrow("""
+            UPDATE public.mnfg_invite_links
+            SET claimed_by=COALESCE(claimed_by,$2),
+                claimed_at=COALESCE(claimed_at,NOW())
+            WHERE guest_token_hash=$1
+              AND revoked_at IS NULL
+              AND guest_expires_at > NOW()
+              AND inviter_id <> $2
+              AND (claimed_by IS NULL OR claimed_by=$2)
+            RETURNING inviter_id
+        """, token_hash, user_id)
+        if not row:
+            raise HTTPException(status_code=410, detail="এই ইনভাইটটি আর ব্যবহার করা যাবে না।")
+        inviter = await connection.fetchrow(
+            "SELECT raw_user_meta_data FROM auth.users WHERE id=$1",
+            row["inviter_id"],
+        )
+    metadata = inviter["raw_user_meta_data"] if inviter else {}
+    if isinstance(metadata, str):
+        try: metadata = json.loads(metadata)
+        except ValueError: metadata = {}
+    return {
+        "inviter": {
+            "id": str(row["inviter_id"]),
+            "full_name": str(metadata.get("full_name") or "MNFG User")[:120],
+            "profile_photo": str(metadata.get("profile_photo") or "")[:2000],
+        }
+    }
 
 
 @app.post("/contacts/match")
