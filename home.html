@@ -259,6 +259,7 @@
  const inviteCode=params.get('invite');
  let guestToken='';
  try{guestToken=sessionStorage.getItem('mnfg_invite_guest_token')||''}catch{}
+ if(inviteCode){guestToken='';try{sessionStorage.removeItem('mnfg_invite_guest_token')}catch{}}
  const panel=document.getElementById('inviteGuestPanel');
  const finishReady=()=>{window.__mnfgAuthReadyFlag=true;document.dispatchEvent(new Event('mnfg:auth-ready'))};
  const showGuest=async token=>{
@@ -305,6 +306,15 @@
   if('requestIdleCallback'in window)requestIdleCallback(warm,{timeout:2500});else setTimeout(warm,1200);
  }catch(error){
   if(guestToken){try{await showGuest(guestToken);return}catch(guestError){document.getElementById('inviteGuestTitle').textContent='ইনভাইট লিংক যাচাই করা যায়নি';document.getElementById('inviteGuestDescription').textContent=guestError.message;panel.hidden=false;document.body.classList.add('mnfg-guest');window.__mnfgGuestMode=true;document.body.style.visibility='visible';finishReady();return}}
+  if(inviteCode){
+   history.replaceState(null,'',location.pathname+location.hash);
+   document.getElementById('inviteGuestTitle').textContent='ইনভাইট লিংকটি ব্যবহার করা যাচ্ছে না';
+   document.getElementById('inviteGuestDescription').textContent=error.message||'লিংকটি বাতিল, মেয়াদোত্তীর্ণ অথবা আগে ব্যবহার করা হয়েছে।';
+   document.getElementById('inviteGuestCallButton').hidden=true;
+   document.getElementById('inviteGuestLoginLink').hidden=true;
+   panel.hidden=false;document.body.classList.add('mnfg-guest');window.__mnfgGuestMode=true;
+   document.body.style.visibility='visible';finishReady();return;
+  }
   document.body.style.visibility='visible';window.__mnfgGuestMode=false;finishReady();
  }
 })();
