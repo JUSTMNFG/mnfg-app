@@ -1886,28 +1886,30 @@ async def get_profile(
     request: Request,
     current: Annotated[CurrentSession, Depends(get_completed_session)],
     settings: Annotated[Settings, Depends(get_app_settings)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
 ):
-    user = await fetch_auth_user(request, settings, user_id)
-    metadata = user.get("user_metadata") or {}
-    if not account_profile_complete(metadata):
+    try:
+        auth_uuid = uuid.UUID(user_id)
+    except ValueError:
         raise HTTPException(status_code=404, detail="Profile পাওয়া যায়নি।")
-    public_profile = {
-        "id": user.get("id", user_id),
-        "full_name": metadata.get("full_name", ""),
-        "profile_photo": metadata.get("profile_photo", ""),
-    }
-    if user_id == current.user_id:
-        public_profile.update({
-            "email": user.get("email"),
-            "phone_number": metadata.get("phone_number", ""),
-            "country": metadata.get("country", ""),
-            "district": metadata.get("district", ""),
-            "birthdate": metadata.get("birthdate", ""),
-            "gender": metadata.get("gender", ""),
-            "age": calculate_age(metadata.get("birthdate", "")),
-            "address": metadata.get("address", ""),
-        })
-    return {"profile": public_profile}
+    async with pool.acquire() as connection:
+        row = await connection.fetchrow("""
+            SELECT a.id AS account_id, p.full_name, p.profile_photo, p.profile_complete
+            FROM public.mnfg_domain_accounts a
+            JOIN public.mnfg_domain_profiles p ON p.account_id=a.id
+            WHERE a.domain=$1 AND a.auth_user_id=$2
+            LIMIT 1
+        """, current.domain, auth_uuid)
+    if not row or not row["profile_complete"]:
+        raise HTTPException(status_code=404, detail="এই Section-এর Profile পাওয়া যায়নি।")
+    # Public profiles expose only the display name and profile photo.
+    return {"profile": {
+        "id": str(auth_uuid),
+        "account_id": str(row["account_id"]),
+        "domain": current.domain,
+        "full_name": row["full_name"],
+        "profile_photo": row["profile_photo"],
+    }}
 
 
 def _country_region(value: str) -> str | None:
