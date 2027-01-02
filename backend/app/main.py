@@ -167,11 +167,14 @@ class RegisterRequest(BaseModel):
     password: str = Field(min_length=6, max_length=128)
     full_name: str | None = Field(default=None, max_length=120)
     address: str | None = Field(default=None, max_length=300)
+    domain: Literal["home", "audio"] = "home"
+    invite_guest_token: str | None = Field(default=None, max_length=256)
 
 
 class LoginRequest(BaseModel):
     email: str = Field(min_length=6, max_length=254)
     password: str = Field(min_length=1, max_length=128)
+    domain: Literal["home", "audio"] = "home"
 
 
 class AccountCompletionRequest(BaseModel):
@@ -293,9 +296,10 @@ def verify_signed_session_id(settings: Settings, cookie_value: str | None) -> st
         return None
 
 
-def set_auth_cookie(response: Response, settings: Settings, session_id: str) -> None:
+def set_auth_cookie(response: Response, settings: Settings, session_id: str, domain: str = "home") -> None:
+    cookie_name = "mnfg_audio_session" if domain == "audio" else "mnfg_home_session"
     response.set_cookie(
-        key=settings.session_cookie_name,
+        key=cookie_name,
         value=sign_session_id(settings, session_id),
         expires=COOKIE_EXPIRES,
         httponly=True,
@@ -634,6 +638,8 @@ async def latest_verified_otp(
 class CurrentSession:
     session_id: str
     user_id: str
+    domain: str
+    account_id: str
 
 
 async def get_current_session(
@@ -641,35 +647,38 @@ async def get_current_session(
     settings: Annotated[Settings, Depends(get_app_settings)],
     pool: Annotated[asyncpg.Pool, Depends(get_pool)],
 ) -> CurrentSession:
-    cookie_value = request.cookies.get(settings.session_cookie_name)
+    domain = request_account_domain(request)
+    cookie_name = "mnfg_audio_session" if domain == "audio" else "mnfg_home_session"
+    cookie_value = request.cookies.get(cookie_name)
+    # Backward compatibility: the former shared cookie is accepted for Home only.
+    if domain == "home" and not cookie_value:
+        cookie_value = request.cookies.get(settings.session_cookie_name)
     session_id = verify_signed_session_id(settings, cookie_value)
     if not session_id:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Login required.",
-        )
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Login required.")
 
     async with pool.acquire() as connection:
         row = await connection.fetchrow(
             """
-            SELECT id, user_id
+            SELECT id, user_id, domain, domain_account_id
             FROM public.mnfg_auth_sessions
-            WHERE id = $1
-              AND revoked_at IS NULL
+            WHERE id = $1 AND domain = $2 AND revoked_at IS NULL
             LIMIT 1
             """,
-            uuid.UUID(session_id),
+            uuid.UUID(session_id), domain,
         )
 
-    if not row:
+    if not row or not row["domain_account_id"]:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Session is not active. Please log in again.",
+            detail="এই Section-এর আলাদা Account দিয়ে Login করুন।",
         )
 
     return CurrentSession(
         session_id=str(row["id"]),
         user_id=str(row["user_id"]),
+        domain=str(row["domain"]),
+        account_id=str(row["domain_account_id"]),
     )
 
 
@@ -709,14 +718,12 @@ def account_profile_complete(metadata: dict | None) -> bool:
 async def get_completed_session(
     request: Request,
     current: Annotated[CurrentSession, Depends(get_current_session)],
-    settings: Annotated[Settings, Depends(get_app_settings)],
+    pool: Annotated[asyncpg.Pool, Depends(get_pool)],
 ) -> CurrentSession:
-    user = await fetch_auth_user(request, settings, current.user_id)
-    metadata = user.get("user_metadata") or {}
-    if not account_profile_complete(metadata):
+    if not await domain_profile_complete(pool, current.account_id):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Account Complete না করা পর্যন্ত এই অংশে প্রবেশ করা যাবে না।",
+            detail="এই Section-এর Account Profile Complete করুন।",
         )
     return current
 
@@ -724,42 +731,34 @@ async def get_completed_session(
 async def create_application_session(
     pool: asyncpg.Pool,
     user_id: str,
+    domain: str = "home",
 ) -> str:
     session_id = uuid.uuid4()
-    # device_hash remains a required unique identifier in the existing Phase-1
-    # table. It is random per session and is NOT used as a device lock.
     device_hash = hashlib.sha256(secrets.token_bytes(32)).hexdigest()
-
     async with pool.acquire() as connection:
         async with connection.transaction():
-            auth_user = await connection.fetchrow(
+            account = await connection.fetchrow(
                 """
-                SELECT id
-                FROM auth.users
-                WHERE id = $1
+                SELECT id FROM public.mnfg_domain_accounts
+                WHERE domain=$1 AND auth_user_id=$2
                 LIMIT 1
                 """,
-                uuid.UUID(user_id),
+                domain, uuid.UUID(user_id),
             )
-            if not auth_user:
-                logger.error(
-                    "Cannot create application session: Auth user row is missing (user_id=%s).",
-                    user_id,
-                )
+            if not account:
                 raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail="Supabase Auth user record was not found; session was not created.",
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail=("এই Audio Account এখনো তৈরি হয়নি। Audio Account Registration করুন।"
+                            if domain == "audio" else "Home Account পাওয়া যায়নি।"),
                 )
             await connection.execute(
                 """
                 INSERT INTO public.mnfg_auth_sessions
-                    (id, user_id, device_hash, created_at, last_seen_at, expires_at)
-                VALUES
-                    ($1, $2, $3, NOW(), NOW(), 'infinity'::timestamptz)
+                    (id, user_id, domain, domain_account_id, device_hash,
+                     created_at, last_seen_at, expires_at)
+                VALUES ($1, $2, $3, $4, $5, NOW(), NOW(), 'infinity'::timestamptz)
                 """,
-                session_id,
-                uuid.UUID(user_id),
-                device_hash,
+                session_id, uuid.UUID(user_id), domain, account["id"], device_hash,
             )
     return str(session_id)
 
@@ -900,6 +899,194 @@ async def ensure_post_images_bucket(http: httpx.AsyncClient, settings: Settings)
         )
 
 
+async def ensure_domain_account_tables(pool: asyncpg.Pool) -> None:
+    """
+    Add independent Home/Audio account identities without rewriting or deleting
+    legacy Auth users, posts, friendships, conversations, messages, or calls.
+    Existing Audio records stay attached to their original Auth principal and
+    receive a separate Audio account mapping.
+    """
+    test_ids = (
+        uuid.UUID("4a0caa58-7c6e-460f-a6f5-d345f330e6af"),
+        uuid.UUID("835f36a1-0e37-4b60-a38d-cd63b749fd23"),
+    )
+    async with pool.acquire() as connection:
+        await connection.execute("""
+            CREATE TABLE IF NOT EXISTS public.mnfg_domain_accounts (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                domain TEXT NOT NULL CHECK (domain IN ('home','audio')),
+                auth_user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+                is_test_account BOOLEAN NOT NULL DEFAULT FALSE,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                UNIQUE(domain, auth_user_id)
+            )
+        """)
+        await connection.execute("""
+            CREATE TABLE IF NOT EXISTS public.mnfg_domain_profiles (
+                account_id UUID PRIMARY KEY REFERENCES public.mnfg_domain_accounts(id) ON DELETE CASCADE,
+                full_name TEXT NOT NULL DEFAULT '',
+                phone_number TEXT NOT NULL DEFAULT '',
+                country TEXT NOT NULL DEFAULT '',
+                district TEXT NOT NULL DEFAULT '',
+                birthdate TEXT NOT NULL DEFAULT '',
+                gender TEXT NOT NULL DEFAULT '',
+                address TEXT NOT NULL DEFAULT '',
+                profile_photo TEXT NOT NULL DEFAULT '',
+                profile_complete BOOLEAN NOT NULL DEFAULT FALSE,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        """)
+        await connection.execute("""
+            ALTER TABLE public.mnfg_auth_sessions
+            ADD COLUMN IF NOT EXISTS domain TEXT NOT NULL DEFAULT 'home'
+        """)
+        await connection.execute("""
+            ALTER TABLE public.mnfg_auth_sessions
+            ADD COLUMN IF NOT EXISTS domain_account_id UUID
+        """)
+        await connection.execute("""
+            INSERT INTO public.mnfg_domain_accounts(domain, auth_user_id, is_test_account)
+            SELECT 'home', u.id, u.id = ANY($1::uuid[])
+            FROM auth.users u
+            ON CONFLICT(domain, auth_user_id) DO UPDATE
+            SET is_test_account = public.mnfg_domain_accounts.is_test_account OR EXCLUDED.is_test_account
+        """, list(test_ids))
+        await connection.execute("""
+            INSERT INTO public.mnfg_domain_accounts(domain, auth_user_id, is_test_account)
+            SELECT 'audio', legacy.user_id, legacy.user_id = ANY($1::uuid[])
+            FROM (
+                SELECT id AS user_id FROM auth.users WHERE id = ANY($1::uuid[])
+                UNION SELECT user_id FROM public.mnfg_conversation_members
+                UNION SELECT sender_id FROM public.mnfg_messages
+                UNION SELECT caller_id FROM public.mnfg_calls
+                UNION SELECT callee_id FROM public.mnfg_calls
+                UNION SELECT sender_id FROM public.mnfg_voice_messages
+                UNION SELECT owner_id FROM public.mnfg_saved_contacts
+                UNION SELECT contact_user_id FROM public.mnfg_saved_contacts
+                UNION SELECT sender_id FROM public.mnfg_audio_messages
+                UNION SELECT recipient_id FROM public.mnfg_audio_messages
+                UNION SELECT caller_id FROM public.mnfg_audio_calls
+                UNION SELECT callee_id FROM public.mnfg_audio_calls
+            ) AS legacy
+            JOIN auth.users u ON u.id = legacy.user_id
+            ON CONFLICT(domain, auth_user_id) DO UPDATE
+            SET is_test_account = public.mnfg_domain_accounts.is_test_account OR EXCLUDED.is_test_account
+        """, list(test_ids))
+        await connection.execute("""
+            INSERT INTO public.mnfg_domain_profiles
+                (account_id, full_name, phone_number, country, district, birthdate,
+                 gender, address, profile_photo, profile_complete)
+            SELECT a.id,
+                   COALESCE(u.raw_user_meta_data->>'full_name',''),
+                   COALESCE(u.raw_user_meta_data->>'phone_number',''),
+                   COALESCE(u.raw_user_meta_data->>'country',''),
+                   COALESCE(u.raw_user_meta_data->>'district',''),
+                   COALESCE(u.raw_user_meta_data->>'birthdate',''),
+                   COALESCE(u.raw_user_meta_data->>'gender',''),
+                   COALESCE(u.raw_user_meta_data->>'address',''),
+                   COALESCE(u.raw_user_meta_data->>'profile_photo',''),
+                   (
+                     COALESCE(u.raw_user_meta_data->>'full_name','') <> '' AND
+                     COALESCE(u.raw_user_meta_data->>'phone_number','') <> '' AND
+                     COALESCE(u.raw_user_meta_data->>'country','') <> '' AND
+                     COALESCE(u.raw_user_meta_data->>'district','') <> '' AND
+                     COALESCE(u.raw_user_meta_data->>'birthdate','') <> '' AND
+                     COALESCE(u.raw_user_meta_data->>'gender','') <> '' AND
+                     COALESCE(u.raw_user_meta_data->>'address','') <> ''
+                   )
+            FROM public.mnfg_domain_accounts a
+            JOIN auth.users u ON u.id = a.auth_user_id
+            ON CONFLICT(account_id) DO NOTHING
+        """)
+        await connection.execute("""
+            UPDATE public.mnfg_auth_sessions s
+            SET domain = COALESCE(NULLIF(s.domain,''),'home'),
+                domain_account_id = a.id
+            FROM public.mnfg_domain_accounts a
+            WHERE a.domain = 'home'
+              AND a.auth_user_id = s.user_id
+              AND s.domain_account_id IS NULL
+        """)
+        await connection.execute("""
+            DO $migration$
+            BEGIN
+                IF NOT EXISTS (
+                    SELECT 1 FROM pg_constraint
+                    WHERE conname = 'mnfg_auth_sessions_domain_check'
+                      AND conrelid = 'public.mnfg_auth_sessions'::regclass
+                ) THEN
+                    ALTER TABLE public.mnfg_auth_sessions
+                    ADD CONSTRAINT mnfg_auth_sessions_domain_check
+                    CHECK (domain IN ('home','audio'));
+                END IF;
+                IF NOT EXISTS (
+                    SELECT 1 FROM pg_constraint
+                    WHERE conname = 'mnfg_auth_sessions_domain_account_fkey'
+                      AND conrelid = 'public.mnfg_auth_sessions'::regclass
+                ) THEN
+                    ALTER TABLE public.mnfg_auth_sessions
+                    ADD CONSTRAINT mnfg_auth_sessions_domain_account_fkey
+                    FOREIGN KEY (domain_account_id)
+                    REFERENCES public.mnfg_domain_accounts(id) ON DELETE CASCADE;
+                END IF;
+            END
+            $migration$;
+        """)
+        await connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_mnfg_domain_accounts_auth
+            ON public.mnfg_domain_accounts(domain, auth_user_id)
+        """)
+        await connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_mnfg_auth_sessions_domain
+            ON public.mnfg_auth_sessions(domain, domain_account_id, revoked_at)
+        """)
+
+
+async def ensure_domain_account(
+    pool: asyncpg.Pool,
+    auth_user_id: str,
+    domain: str,
+) -> str:
+    if domain not in {"home", "audio"}:
+        raise HTTPException(status_code=400, detail="Invalid account section.")
+    account_id = None
+    async with pool.acquire() as connection:
+        async with connection.transaction():
+            row = await connection.fetchrow("""
+                INSERT INTO public.mnfg_domain_accounts(domain, auth_user_id)
+                VALUES ($1, $2)
+                ON CONFLICT(domain, auth_user_id) DO UPDATE SET auth_user_id=EXCLUDED.auth_user_id
+                RETURNING id
+            """, domain, uuid.UUID(auth_user_id))
+            account_id = str(row["id"])
+            await connection.execute("""
+                INSERT INTO public.mnfg_domain_profiles(account_id)
+                VALUES ($1)
+                ON CONFLICT(account_id) DO NOTHING
+            """, uuid.UUID(account_id))
+    return account_id
+
+
+async def domain_profile_complete(pool: asyncpg.Pool, account_id: str) -> bool:
+    async with pool.acquire() as connection:
+        return bool(await connection.fetchval(
+            "SELECT profile_complete FROM public.mnfg_domain_profiles WHERE account_id=$1",
+            uuid.UUID(account_id),
+        ))
+
+
+def request_account_domain(request: Request) -> str:
+    path = request.url.path
+    if path.startswith(("/audio/", "/friends/", "/contacts/")) or path == "/invites/claim":
+        return "audio"
+    if path in {"/auth/me", "/account/me", "/account/complete",
+                "/account/profile-name", "/account/profile-photo",
+                "/auth/heartbeat", "/auth/logout"}:
+        requested = request.query_params.get("domain", "home").strip().lower()
+        return requested if requested in {"home", "audio"} else "home"
+    return "home"
+
+
 async def ensure_invite_tables(pool: asyncpg.Pool) -> None:
     async with pool.acquire() as connection:
         await connection.execute("""
@@ -952,6 +1139,7 @@ async def lifespan(app: FastAPI):
 
     try:
         await create_otp_table(pool)
+        await ensure_domain_account_tables(pool)
         await ensure_invite_tables(pool)
         await ensure_call_type_column(pool)
         await ensure_translation_tables(pool)
@@ -1428,17 +1616,20 @@ async def login(
             detail="ইমেইল অথবা পাসওয়ার্ড সঠিক নয়।",
         )
 
-    session_id = await create_application_session(pool, user_id)
-    set_auth_cookie(response, settings, session_id)
-
-    metadata = user.get("user_metadata") or {}
-    profile_complete = account_profile_complete(metadata)
+    domain = body.domain
+    session_id = await create_application_session(pool, user_id, domain)
+    set_auth_cookie(response, settings, session_id, domain)
+    account_id = await ensure_domain_account(pool, user_id, domain)
+    profile_complete = await domain_profile_complete(pool, account_id)
     return {
         "message": "Login সফল হয়েছে।",
+        "domain": domain,
         "profile_complete": profile_complete,
-        "redirectUrl": "home.html" if profile_complete else "account-complete.html",
+        "redirectUrl": ("audio.html" if domain == "audio" else "home.html") if profile_complete
+                       else ("account-complete.html?domain=audio" if domain == "audio" else "account-complete.html"),
         "user": {
             "id": user_id,
+            "account_id": account_id,
             "email": user.get("email", email),
             "profile_complete": profile_complete,
         },
@@ -1459,15 +1650,24 @@ async def me(
         f"/auth/v1/admin/users/{quote(current.user_id, safe='')}",
         admin=True,
     )
-    metadata = user.get("user_metadata") or {}
+    async with request.app.state.pool.acquire() as connection:
+        profile = await connection.fetchrow(
+            "SELECT full_name, profile_photo, profile_complete FROM public.mnfg_domain_profiles WHERE account_id=$1",
+            uuid.UUID(current.account_id),
+        )
     return {
         "authenticated": True,
-        "profile_complete": account_profile_complete(metadata),
+        "domain": current.domain,
+        "account_id": current.account_id,
+        "profile_complete": bool(profile["profile_complete"]) if profile else False,
         "user": {
             "id": user.get("id", current.user_id),
+            "account_id": current.account_id,
+            "full_name": profile["full_name"] if profile else "",
+            "profile_photo": profile["profile_photo"] if profile else "",
             "email": user.get("email"),
         },
-        "session": {"id": current.session_id},
+        "session": {"id": current.session_id, "domain": current.domain},
     }
 
 
